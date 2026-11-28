@@ -31,6 +31,7 @@ struct lifecycle : service<lifecycle>, hce::printable, hce_lifecycle_t {
      */
     struct config : hce_lifecycle_config_t {
         config();
+        config(const hce_lifecycle_config_t&);
 
         using logging = hce_lifecycle_config_logging_t;
         using allocator = hce_lifecycle_allocator_config_t;

@@ -24,6 +24,7 @@ namespace scheduler {
  */
 struct config : hce_scheduler_config_t {
     config();
+    config(const hce_scheduler_config_t&);
 };
 
 namespace global {

@@ -35,6 +35,7 @@ set(HCE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hcec/hcec_scheduler.h
     ${HCE_INCLUDE_DIR}/hcec/hcec_threadpool.h
     ${HCE_INCLUDE_DIR}/hcec/hcec.h
+    ${HCE_INCLUDE_DIR}/hce/utility/defines.hpp
     ${HCE_INCLUDE_DIR}/hce/base.hpp
     ${HCE_INCLUDE_DIR}/hce/utility.hpp
     ${HCE_INCLUDE_DIR}/hce/expected.hpp

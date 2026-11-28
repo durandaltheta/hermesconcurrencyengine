@@ -1,4 +1,5 @@
 #include <sstream>
+#include <cstring>
 
 #include "hcec/hcec.h"
 #include "hce/logging.hpp"
@@ -14,6 +15,10 @@
 
 hce::lifecycle::config::config() {
     hce_lifecycle_config_initialize(this);
+}
+
+hce::lifecycle::config::config(const hce_lifecycle_config_t& rhs) {
+    std::memcpy((hce_lifecycle_config_t*)this, rhs, sizeof(ce_lifecycle_config_t));
 }
 
 struct erased_impl : hce::lifecycle::erased {
