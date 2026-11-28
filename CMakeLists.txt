@@ -32,6 +32,10 @@ endfunction()
 
 set(HCE_HEADER_FILES 
     ${LOGURU_DIR}/loguru.hpp
+    ${HCE_INCLUDE_DIR}/hcec/hcec_scheduler.h
+    ${HCE_INCLUDE_DIR}/hcec/hcec_threadpool.h
+    ${HCE_INCLUDE_DIR}/hcec/hcec.h
+    ${HCE_INCLUDE_DIR}/hce/utility/defines.hpp
     ${HCE_INCLUDE_DIR}/hce/base.hpp
     ${HCE_INCLUDE_DIR}/hce/utility.hpp
     ${HCE_INCLUDE_DIR}/hce/expected.hpp
@@ -208,6 +212,18 @@ target_link_libraries(hce PRIVATE ${STD_LIB})
 target_include_directories(hce PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
 target_compile_definitions(hce PRIVATE ${HCE_COMPILE_DEFINES})
 
+# add c frontend library
+add_library(hcec 
+    STATIC 
+    ${HCE_INCLUDE_DIR}/hcec/hcec_scheduler.h
+    ${HCE_INCLUDE_DIR}/hcec/hcec_threadpool.h
+    ${HCE_INCLUDE_DIR}/hcec/hcec.h
+    ${HCE_SOURCE_DIR}/hcec/hcec_scheduler.cpp 
+    ${HCE_SOURCE_DIR}/hcec/hcec_threadpool.cpp 
+    ${HCE_SOURCE_DIR}/hcec/hcec.cpp 
+)
+target_link_libraries(hcec PUBLIC hce)
+
 SplitOnWhitespace("${HCE_HEADER_FILES}" PRETTY_HCE_HEADER_FILES)
 SplitOnWhitespace("${HCE_SOURCE_FILES}" PRETTY_HCE_SOURCE_FILES)
 SplitOnWhitespace("${HCE_COMPILE_DEFINES}" PRETTY_HCE_COMPILE_DEFINES)
@@ -234,6 +250,7 @@ message("-- HCE LIBRARY COMPILE DEFINES -- ")
 foreach(item IN LISTS PRETTY_HCE_COMPILE_DEFINES)
     message("${item}")
 endforeach()
+
 
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 

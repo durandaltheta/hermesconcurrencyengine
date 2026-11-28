@@ -16,8 +16,11 @@
 #include <memory>
 #include <vector>
 #include <stdexcept>
+#include <cstring>
 
+#include "hcec/hcec.h"
 #include "hce/utility.hpp"
+#include "hce/logging.hpp"
 #include "hce/chrono.hpp"
 #include "hce/thread.hpp"
 #include "hce/memory.hpp"
@@ -29,6 +32,18 @@
 #include "hce/network/config.hpp"
 #include "hce/thread_key_map.hpp"
 #include "hce/lifecycle.hpp"
+
+int hce::config::logging::default_log_level() { 
+    return hce_default_log_level(); 
+}
+
+hce::config::scheduler::config::config() {
+    hce_scheduler_config_initialize(this);
+}
+
+hce::config::scheduler::config::config(const hce_scheduler_config_t& rhs) {
+    std::memcpy((hce_scheduler_config_t*)this, rhs, sizeof(hce_scheduler_config_t));
+}
 
 size_t hce::config::pool_allocator::default_block_limit() {
     return hce::service<hce::lifecycle>::get().get_config().alloc.pool_allocator_default_block_limit;
