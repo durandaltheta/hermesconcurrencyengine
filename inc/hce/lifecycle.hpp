@@ -35,7 +35,7 @@ struct lifecycle : service<lifecycle>, hce::printable, hce_lifecycle_t {
         using logging = hce_lifecycle_config_logging_t;
         using allocator = hce_lifecycle_allocator_config_t;
         using scheduler = hce_lifecycle_scheduler_config_t;
-        using threadpool = hce_threadpool_config_t;
+        using threadpool = hce_lifecycle_threadpool_config_t;
         using blocking = hce_lifecycle_blocking_config_t;
         using timer = hce_lifecycle_timer_config_t;
         using network = hce_lifecycle_network_config_t;

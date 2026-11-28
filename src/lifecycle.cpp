@@ -2,14 +2,23 @@
 
 #include "hcec/hcec.h"
 #include "hce/logging.hpp"
+#include "hce/owner.hpp"
 #include "hce/lifecycle.hpp"
+#include "hce/memory.hpp"
+#include "hce/chrono.hpp"
+#include "hce/scheduler.hpp"
+#include "hce/threadpool.hpp"
+#include "hce/blocking.hpp"
+#include "hce/timer.hpp"
+#include "hce/network.hpp"
 
 hce::lifecycle::config::config() {
     hce_lifecycle_config_initialize(this);
 }
 
 struct erased_impl : hce::lifecycle::erased {
-    erased_impl(std::unique_ptr<hce::thread::local>&& l) : local_(std::move(l)) { 
+    erased_impl(std::unique_ptr<hce::thread::local>&& l) : 
+        local_(std::move(l)) { 
     }
 
     ~erased_impl() { }

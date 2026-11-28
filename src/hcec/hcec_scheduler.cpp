@@ -2,14 +2,19 @@
 #include "hcec/hcec.h"
 #include "hce/scheduler.hpp"
 
+// the default coroutine resource limit in a scheduler
+#ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
+#define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
+#endif 
+
 void hce_scheduler_config_initialize(hce_scheduler_config_t* cfg) {
     if(!cfg) { return; }
     auto& c = *cfg;
 
     // scheduler
     {
-        c.sch.loglevel = hce_default_log_level();
-        c.sch.reusable_coroutine_handle_limit = 
+        c.loglevel = hce_default_log_level();
+        c.reusable_coroutine_handle_limit = 
             HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT;
     }
 }

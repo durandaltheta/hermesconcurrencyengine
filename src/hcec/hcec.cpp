@@ -1,17 +1,9 @@
-#include "hcec/hcec.h"
-#include "hce/core.h"
+#include <memory>
 
-#include "hce/logging.hpp"
+#include "hcec/hcec.h"
+#include "hce/core.hpp"
 #include "hce/owner.hpp"
-#include "hce/lifecycle.hpp"
-#include "hce/memory.hpp"
-#include "hce/chrono.hpp"
-#include "hce/scheduler.hpp"
-#include "hce/threadpool.hpp"
-#include "hce/blocking.hpp"
-#include "hce/timer.hpp"
-#include "hce/network.hpp"
-#include "hce/module.h"
+#include "hce/module.hpp"
 
 #ifndef HCELOGLEVEL
 /*
@@ -36,14 +28,9 @@
 #define HCEPOOLALLOCATORDEFAULTBLOCKLIMIT 64
 #endif
 
-// the default coroutine resource limit in a scheduler
-#ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
-#define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
-#endif 
-
 // the limit of reusable coroutine resources for in the global scheduler
 #ifndef HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT
-#define HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
+#define HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
 #endif 
 
 // the limit of reusable block workers shared among the entire process
@@ -73,7 +60,7 @@
 
 // the limit of reusable coroutine resources for in threadpool schedulers
 #ifndef HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT
-#define HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
+#define HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
 #endif 
 
 #ifndef HCETIMERBUSYWAITMICROSECONDTHRESHOLD
@@ -194,15 +181,6 @@ void hce_lifecycle_destroy(hce_lifecycle_t* lifecycle) {
 hce_scheduler_t* hce_global_scheduler() {
     return (hce_scheduler_t*)
         &(hce::service<hce::scheduler::global>::get().get_scheduler());
-}
-
-size_t hce_threadpool_scheduler_count() {
-    return hce::service<hce::threadpool>::get().schedulers()size();
-}
-
-hce_scheduler_t* hce_threadpool_scheduler(size_t idx) {
-    return (hce_scheduler_t*)
-        hce::service<hce::threadpool>::get().schedulers()[idx].get();
 }
 
 void* hce_module_import(const char* filepath, void* context, hce_scheduler_t* sch) {

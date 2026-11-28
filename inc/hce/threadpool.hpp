@@ -8,6 +8,7 @@
 
 // local
 #include "hcec/hcec_scheduler.h"
+#include "hcec/hcec_threadpool.h"
 #include "hce/base.hpp"
 #include "hce/owner.hpp"
 #include "hce/service.hpp"
@@ -99,7 +100,7 @@ private:
     threadpool& operator=(threadpool&&) = delete;
 
     const std::vector<std::shared_ptr<hce::scheduler>> schedulers_;
-    hce::scheduler& (*algorithm_)();
+    hce_threadpool_algorithm_function_ptr_t algorithm_ = nullptr;
 
     friend struct hce::owner<threadpool>;
 };

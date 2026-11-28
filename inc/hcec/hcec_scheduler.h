@@ -2,6 +2,8 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis  
 
+#include <stddef.h>
+
 /// used to tag hce::scheduler instances
 struct hce_scheduler_t {};
 
@@ -56,3 +58,6 @@ void hce_scheduler_lifecycle_destroy(hce_scheduler_lifecycle_t* lifecycle);
  @return the scheduler
  */
 hce_scheduler_t* hce_scheduler_lifecycle_get_scheduler(hce_scheduler_lifecycle_t* lifecycle);
+
+/// return the default global scheduler
+hce_scheduler_t* hce_global_scheduler();

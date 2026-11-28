@@ -11,12 +11,10 @@
 
 #include <stddef.h>
 #include "hcec/hcec_scheduler.h"
+#include "hcec/hcec_threadpool.h"
 
 /// used to tag hce::lifecycle instances
 struct hce_lifecycle_t { };
-
-/// used for threadpool algorithm abstraction
-typedef hce_scheduler_t* (*hce_threadpool_algorithm_function_ptr_t)();
 
 struct hce_lifecycle_config_logging_t {
     /**
@@ -176,18 +174,6 @@ hce_lifecycle_t* hce_lifecycle_initialize(hce_lifecycle_config_t* cfg);
  @param lifecycle the lifecycle pointer returned form hce_lifecycle_initialize()
  */
 void hce_lifecycle_destroy(hce_lifecycle_t* lifecycle);
-
-/// return the default global scheduler
-hce_scheduler_t* hce_global_scheduler();
-
-/// return the count of threadpool schedulers
-size_t hce_threadpool_scheduler_count();
-
-/**
- @param the index of the scheduler 
- @return the scheduler pointer
- */
-hce_scheduler_t* hce_threadpool_scheduler(size_t idx);
 
 /**
  @brief import and start an HCE module .so library  
