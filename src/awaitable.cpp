@@ -120,6 +120,7 @@ void hce::awaitable::interface::resume(void* m) {
     // acquire the lock
     if(rp == resume::policy::lock){ this->lock(); }
 
+
     // call the custom resumption code
     this->on_resume(m); 
 
@@ -133,21 +134,12 @@ void hce::awaitable::interface::resume(void* m) {
         // otherwise in "no-lock" scenarios.
         auto h = this->handle_;
 
-        // take a stack copy of this memory as it is about to become volatile 
-        auto orph = (hce::scheduler::orphanage*)this->orphanage_;
-
         this->handle_ = std::coroutine_handle<>();
 
         if(rp != resume::policy::no_lock) { this->unlock(); }
 
         // resume the coroutine
         this->to_destination(h);
-
-        if(orph) [[unlikely]] {
-            // WARNING this deletes this memory and the coroutine is resumed, 
-            // so NO FURTHER reads or writes to members of `this` are legal!
-            orph->graduate(this);
-        }
     } else [[unlikely]] {
         if(this->tt_) [[unlikely]] { 
             HCE_TRACE_METHOD_BODY("resume","unblock");
@@ -156,8 +148,21 @@ void hce::awaitable::interface::resume(void* m) {
             this->tt_ = nullptr;
             if(rp == resume::policy::no_lock) { tt->unblock(); }
             else { tt->unblock(*this); }
+        } else if(this->orphanage_) [[unlikely]] {
+            HCE_TRACE_METHOD_BODY("resume","detached");
+
+            // take a stack copy of this memory as it may become volatile 
+            auto orph = (hce::scheduler::orphanage*)this->orphanage_;
+
+            // this was called on a detached awaitable
+            if(rp != resume::policy::no_lock) { this->unlock(); }
+
+            // WARNING this deletes this memory so NO FURTHER reads or writes to 
+            // members of `this` are legal!
+            orph->graduate(this);
         } else [[likely]] {
             HCE_TRACE_METHOD_BODY("resume","not blocked");
+
             // this was called before blocking occurred
             if(rp != resume::policy::no_lock) { this->unlock(); }
         }
@@ -186,11 +191,11 @@ void hce::awaitable::interface::detach() {
 
     // source an orphanage
     this->orphanage_ = (void*)&(hce::scheduler::get().orphanage_);
-
-    ((hce::scheduler::orphanage*)(this->orphanage_))->orphan(this);
+    auto orph = ((hce::scheduler::orphanage*)(this->orphanage_));
 
     if(rp == resume::policy::lock){ this->unlock(); }
 
+    orph->orphan(this);
 }
 
 bool hce::awaitable::interface::detached() {
@@ -272,24 +277,8 @@ void hce::awaitable::wait() {
 void hce::awaitable::detach() {
     HCE_MIN_METHOD_ENTER("detach");
     if(impl_) {
-        struct local {
-            static hce::co<void> op(hce::awaitable::interface* i) {
-                co_return co_await hce::awt<void>(i);
-            }
-        };
-
-        /*
-         Have to do some schenanigans to guarantee things will resolve properly.
-
-         Only coroutines that are hce::schedule()d have a joiner which 
-         guarantees resume() is called on *destructor*, not just an operation 
-         finishing.
-
-         Therefore to ensure cleanup we need to embed whatever this awaitable 
-         is inside another hce::schedule()d coroutine and detach *that* 
-         interface.
-         */
-        hce::schedule(local::op(impl_.release())).release()->detach();
+        impl_->detach();
+        impl_.release();
     }
 }
 

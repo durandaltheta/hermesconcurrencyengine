@@ -127,8 +127,12 @@ struct joiner : joiner_base<T> {
     }
 
     inline T get_result() { 
-        if(!t_ && !this->detached()) [[unlikely]] { 
-            throw awaitable_destroyed_without_joining_result(this->address(), this); 
+        if(!t_) [[unlikely]] { 
+            if(this->detached()) [[likely]] {
+                t_.reset(new T{});
+            } else [[unlikely]] {
+                throw awaitable_destroyed_without_joining_result(this->address(), this); 
+            }
         }
 
         return std::move(*t_); 

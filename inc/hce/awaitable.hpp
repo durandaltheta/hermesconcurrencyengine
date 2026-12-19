@@ -184,10 +184,6 @@ struct awaitable : public printable {
          Orphan this awaitable to the scheduler returned by 
          `hce::scheduler::get()`. That scheduler will *block* until all orphaned 
          awaitables are completed.
-
-         After detach, this memory needs to be managed in such a way that 
-         resume() is guaranteed to be called and this memory stays valid until 
-         that point.
          */
         void detach();
 
@@ -364,7 +360,7 @@ private:
 
  Likewise, when a coroutine `co_await`s on this object the coroutine will 
  suspend until the operation completes. If a coroutine fails to `co_await` the 
- object and it is destroyed within a coroutine then an exception will be thrown.
+ object and it is destroyed within a coroutine then the program will terminate.
 
  The result of the awaitable operation is of type `T`, which will be returned 
  to a coroutine from the `co_await` expression or can be converted directly to 
