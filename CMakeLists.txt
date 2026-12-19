@@ -92,6 +92,7 @@ set(HCE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/network/interface.cpp
     ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
     ${HCE_SOURCE_DIR}/network/socket.cpp
+    ${HCE_SOURCE_DIR}/interprocess.cpp
     ${HCE_SOURCE_DIR}/thread.cpp
     ${HCE_SOURCE_DIR}/threadpool.cpp
     ${HCE_SOURCE_DIR}/transmit.cpp

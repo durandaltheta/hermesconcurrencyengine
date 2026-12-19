@@ -53,7 +53,7 @@ protocol::length_prefixed::byte::recv(hce::transmit::connection& conn) {
 hce::co<std::error_code>
 protocol::length_prefixed::byte::send(
         hce::transmit::connection& conn, 
-        std::vector<std::byte> msg) 
+        std::span<const std::byte> msg) 
 {
     if(msg.size() > max_payload) {
         co_return std::make_error_code(std::errc::message_size);

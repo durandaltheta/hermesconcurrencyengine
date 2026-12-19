@@ -2,6 +2,13 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
 
+#include <cstddef>
+#include <system_error>
+
+#include "hce/core.hpp"
+#include "hce/transmit.hpp"
+#include "hce/network.hpp"
+
 namespace hce {
 
 /**
@@ -31,7 +38,7 @@ struct config {
  @param tcp a tcp connection with some client 
  @param cfg the configuration for this interprocess 
  */
-hce::co<hce::expected<hce::connection, std::error_code>>
+hce::co<hce::expected<interprocess::connection, std::error_code>>
 host(network::connection tcp, config cfg = {});
 
 /**
@@ -42,7 +49,7 @@ host(network::connection tcp, config cfg = {});
 
  @param tcp a tcp connection with some host
  */
-hce::co<hce::expected<connection, std::error_code>>
+hce::co<hce::expected<interprocess::connection, std::error_code>>
 join(network::connection tcp);
 
 /**
