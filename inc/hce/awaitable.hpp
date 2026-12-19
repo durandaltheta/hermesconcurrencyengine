@@ -181,11 +181,15 @@ struct awaitable : public printable {
         /**
          @brief set the awaitable as detached 
 
-         This method should called internally by any overrides.
+         Orphan this awaitable to the scheduler returned by 
+         `hce::scheduler::get()`. That scheduler will *block* until all orphaned 
+         awaitables are completed.
 
-         Should not be called from on_ready()/on_resume().
+         After detach, this memory needs to be managed in such a way that 
+         resume() is guaranteed to be called and this memory stays valid until 
+         that point.
          */
-        virtual void detach();
+        void detach();
 
         /**
          @brief returns true if detach() was called, handling is implementation specific

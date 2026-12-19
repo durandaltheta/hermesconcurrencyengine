@@ -272,8 +272,24 @@ void hce::awaitable::wait() {
 void hce::awaitable::detach() {
     HCE_MIN_METHOD_ENTER("detach");
     if(impl_) {
-        impl_->detach();
-        impl_.release();
+        struct local {
+            static hce::co<void> op(hce::awaitable::interface* i) {
+                co_return co_await hce::awt<void>(i);
+            }
+        };
+
+        /*
+         Have to do some schenanigans to guarantee things will resolve properly.
+
+         Only coroutines that are hce::schedule()d have a joiner which 
+         guarantees resume() is called on *destructor*, not just an operation 
+         finishing.
+
+         Therefore to ensure cleanup we need to embed whatever this awaitable 
+         is inside another hce::schedule()d coroutine and detach *that* 
+         interface.
+         */
+        hce::schedule(local::op(impl_.release())).release()->detach();
     }
 }
 
