@@ -22,10 +22,11 @@ join(network::connection tcp) {
 }
 
 
-connection::connection(connection::connection&& other) noexcept {
+connection::connection(connection&& other) noexcept {
 }
 
-connection::connection& operator=(connection::connection&& other) noexcept {
+connection& connection::operator=(connection&& other) noexcept {
+    return *this;
 }
 
 connection::~connection() {
@@ -40,35 +41,36 @@ std::string connection::name() const {
 }
 
 hce::awt<std::error_code> 
-connection::send(std::span<const std::byte>) override {
+connection::send(std::span<const std::byte>) {
     return {};
 }
 
 hce::awt<std::error_code> 
-connection::send_all(std::span<const std::byte>) override {
+connection::send_all(std::span<const std::byte>) {
     return {};
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
-connection::recv(std::span<std::byte>) override {
+connection::recv(std::span<std::byte>) {
     return {};
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
-connection::recv_all(std::span<std::byte>) override {
+connection::recv_all(std::span<std::byte>) {
     return {};
 }
 
-void connection::shutdown_read() override { 
+void connection::shutdown_read() { 
 }
 
-void connection::shutdown_write() override {
+void connection::shutdown_write() {
 }
 
-void connection::close() override {
+void connection::close() {
 }
 
-bool connection::valid() const override {
+bool connection::valid() const {
+    return true;
 }
 
 } //interprocess
