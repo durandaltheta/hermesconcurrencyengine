@@ -750,8 +750,8 @@ A common and simple framing scheme is a fixed-size length prefix followed by tha
 #include "hce/transmit.hpp"
 #include "hce/network.hpp"
 
-struct hce::network::protocol::length_prefixed::byte
-    : public hce::network::protocol<std::vector<std::byte>>
+struct hce::transmit::protocol::length_prefixed::byte
+    : public hce::transmit::protocol<std::vector<std::byte>>
 {
     static constexpr size_t max_payload = 16 * 1024 * 1024; // safety limit
 
@@ -782,7 +782,7 @@ struct hce::network::protocol::length_prefixed::byte
 #include "hce/network.hpp"
 
 hce::co<void> handle_client(hce::network::connection conn) {
-    hce::network::protocol::length_prefixed::byte proto;
+    hce::transmit::protocol::length_prefixed::byte proto;
 
     while (conn.valid()) {
         auto msg_exp = co_await hce::schedule(proto.recv(conn));
@@ -814,7 +814,7 @@ hce::co<void> client() {
     if (!conn_exp) co_return;
 
     auto conn = std::move(conn_exp.value());
-    hce::network::protocol::length_prefixed::byte proto;
+    hce::transmit::protocol::length_prefixed::byte proto;
 
     std::vector<std::byte> payload{/* ... */};
     if (auto ec = co_await hce::schedule(proto.send(conn, payload))) {
@@ -837,14 +837,14 @@ Any type that implements the two methods above is a valid protocol. Common patte
 - **Length-prefixed with a different integer size or endianness**.
 - **Serialized objects** — length prefix + FlatBuffers / custom binary / etc., returning your domain type instead of `std::vector<std::byte>`.
 
-A minimal line-based example (illustrative, there's already a `hce::network::protocol::length_prefixed::base64`):
+A minimal line-based example (illustrative, there's already a `hce::transmit::protocol::length_prefixed::base64`):
 
 ```cpp
 #include "hce/core.hpp"
 #include "hce/transmit.hpp"
 #include "hce/network.hpp"
 
-struct line_protocol : hce::network::protocol<std::string> {
+struct line_protocol : hce::transmit::protocol<std::string> {
     hce::co<hce::expected<std::string, std::error_code>>
     recv(hce::network::connection& conn) override {
         std::string line;
@@ -900,7 +900,7 @@ struct hce::transmit::pump {
     /// when both directions finish.
     template<typename T>
     static state launch(
-        hce::network::protocol<T>& proto,
+        hce::transmit::protocol<T>& proto,
         hce::network::connection& conn,
         hce::chan<T> inbound,   // connection -> user
         hce::chan<T> outbound); // user -> connection
@@ -926,7 +926,7 @@ The `in` and `out` channels in `state` report why each direction stopped. An emp
 hce::co<void> handle_client(hce::network::connection conn) {
     auto inbound  = hce::chan<std::vector<std::byte>>::make();
     auto outbound = hce::chan<std::vector<std::byte>>::make();
-    hce::network::protocol::length_prefixed::byte proto;
+    hce::transmit::protocol::length_prefixed::byte proto;
 
     // Pump runs in the background; we talk only to the channels.
     auto state = hce::transmit::pump::launch<std::vector<std::byte>>(
@@ -956,7 +956,7 @@ The base64 protocol frames strings by first base64-encoding them, then applying 
 #include "hce/network.hpp"
 
 hce::co<void> handle_client(hce::network::connection conn) {
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
 
     while(conn.valid()) {
         auto msg_exp = co_await hce::schedule(proto.recv(conn));
@@ -992,7 +992,7 @@ hce::co<void> client() {
     }
 
     auto conn = std::move(conn_exp.value());
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
 
     std::string payload = "Hello, base64-framed world!";
 
@@ -1013,7 +1013,7 @@ The same protocol works with the pump (channels carry `std::string`):
 ```cpp
 auto inbound  = hce::chan<std::string>::make();
 auto outbound = hce::chan<std::string>::make();
-hce::network::protocol::length_prefixed::base64<> proto;
+hce::transmit::protocol::length_prefixed::base64<> proto;
 
 auto state = hce::transmit::pump::launch<std::string>(
     proto, conn, inbound, outbound);

@@ -37,12 +37,14 @@ hce::co<void> echo_once(hce::network::acceptor acc,
                         size_t expected,
                         test::queue<std::string>& status) {
     auto conn_exp = co_await acc.accept();
+
     if(!conn_exp) {
         status.push("accept failed: " + conn_exp.error().message());
         co_return;
     }
 
     auto conn = std::move(conn_exp.value());
+
     if(!conn.valid()) {
         status.push("connection not valid after accept");
         co_return;
@@ -50,16 +52,19 @@ hce::co<void> echo_once(hce::network::acceptor acc,
 
     std::vector<std::byte> buf(expected);
     auto recv_exp = co_await conn.recv_all(std::span(buf));
+
     if(!recv_exp) {
         status.push("recv_all failed: " + recv_exp.error().message());
         co_return;
     }
+
     if(recv_exp.value() != expected) {
         status.push("server size mismatch");
         co_return;
     }
 
     auto send_ec = co_await conn.send_all(std::span(buf));
+
     if(send_ec) {
         status.push("send_all failed: " + send_ec.message());
         co_return;
@@ -76,6 +81,7 @@ hce::co<void> client_echo(hce::network::address addr,
                           test::queue<std::string>& status) {
     auto& net = hce::service<hce::network>::get();
     auto conn_exp = co_await net.connect(addr);
+
     if(!conn_exp) {
         status.push("connect failed: " + conn_exp.error().message());
         co_return;
@@ -127,27 +133,33 @@ hce::co<void> multi_echo(hce::network::acceptor acc,
                          test::queue<std::string>& status) {
     for(size_t i = 0; i < count; ++i) {
         auto conn_exp = co_await acc.accept();
+
         if(!conn_exp) {
             status.push("accept failed");
             co_return;
         }
-        auto conn = std::move(conn_exp.value());
 
+        auto conn = std::move(conn_exp.value());
         std::vector<std::byte> buf(expected);
+
         auto recv_exp = co_await conn.recv_all(std::span(buf));
         if(!recv_exp) {
             status.push("recv_all failed");
             co_return;
         }
+
         if(recv_exp.value() != expected) {
             status.push("server size mismatch");
             co_return;
         }
+
         auto send_ec = co_await conn.send_all(std::span(buf));
+
         if(send_ec) {
             status.push("send_all failed");
             co_return;
         }
+
         conn.close();
     }
     status.push("ok");
@@ -158,11 +170,13 @@ hce::co<void> try_connect_refused(hce::network::address addr,
                                   test::queue<std::string>& status) {
     auto& net = hce::service<hce::network>::get();
     auto conn_exp = co_await net.connect(addr);
+
     if(conn_exp) {
         status.push("unexpected success");
     } else {
         status.push("failed as expected: " + conn_exp.error().message());
     }
+
     co_return;
 }
 
@@ -270,6 +284,7 @@ TEST(network, send_recv_modest_payload) {
     test::queue<std::string> client_status;
 
     std::string payload(128, 'x');
+
     for(size_t i = 0; i < payload.size(); ++i) {
         payload[i] = static_cast<char>('a' + (i % 26));
     }
@@ -485,20 +500,22 @@ TEST(network, udp_connect_and_send_recv) {
     auto client_awt = hce::schedule(
         [](uint16_t port,
            std::string payload,
-           test::queue<std::string>& status) -> hce::co<void> {
+           test::queue<std::string>& status) -> hce::co<void> 
+        {
             auto& net = hce::service<hce::network>::get();
             auto conn_exp = co_await net.connect(
                 {"127.0.0.1", port, hce::network::address::type_e::udp});
+
             if(!conn_exp) {
                 status.push("connect failed: " + conn_exp.error().message());
                 co_return;
             }
-            auto conn = std::move(conn_exp.value());
 
+            auto conn = std::move(conn_exp.value());
             std::vector<std::byte> buf(payload.size());
             std::memcpy(buf.data(), payload.data(), payload.size());
-
             auto send_ec = co_await conn.send_all(std::span(buf));
+
             if(send_ec) {
                 status.push("send failed: " + send_ec.message());
                 co_return;
@@ -526,7 +543,7 @@ namespace {
 
 hce::co<void> lp_echo_once(hce::network::acceptor acc,
                            test::queue<std::string>& status) {
-    hce::network::protocol::length_prefixed::byte len_pref;
+    hce::transmit::protocol::length_prefixed::byte len_pref;
     auto conn_exp = co_await acc.accept();
 
     if(!conn_exp) {
@@ -555,7 +572,7 @@ hce::co<void> lp_client(hce::network::address addr,
                         std::vector<std::byte> payload,
                         test::queue<std::string>& status) {
     auto& net = hce::service<hce::network>::get();
-    hce::network::protocol::length_prefixed::byte len_pref;
+    hce::transmit::protocol::length_prefixed::byte len_pref;
     auto conn_exp = co_await net.connect(addr);
 
     if(!conn_exp) {
@@ -601,7 +618,7 @@ hce::co<void> pump_echo_once(hce::network::acceptor acc,
 
     auto inbound  = hce::chan<std::vector<std::byte>>::make();
     auto outbound = hce::chan<std::vector<std::byte>>::make();
-    hce::network::protocol::length_prefixed::byte len_pref;
+    hce::transmit::protocol::length_prefixed::byte len_pref;
 
     // Pump runs until both directions finish.
     auto state = hce::transmit::pump::launch<std::vector<std::byte>>(
@@ -642,7 +659,7 @@ hce::co<void> pump_client(hce::network::address addr,
     auto conn = std::move(conn_exp.value());
     auto inbound  = hce::chan<std::vector<std::byte>>::make();
     auto outbound = hce::chan<std::vector<std::byte>>::make();
-    hce::network::protocol::length_prefixed::byte len_pref;
+    hce::transmit::protocol::length_prefixed::byte len_pref;
 
     auto state = hce::transmit::pump::launch<std::vector<std::byte>>(
             len_pref,
@@ -734,7 +751,7 @@ namespace {
 /// Echo one message using protocol::length_prefixed::base64.
 hce::co<void> lp_base64_echo_once(hce::network::acceptor acc,
                                   test::queue<std::string>& status) {
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
     auto conn_exp = co_await acc.accept();
     if(!conn_exp) {
         status.push("accept failed: " + conn_exp.error().message());
@@ -762,7 +779,7 @@ hce::co<void> lp_base64_client(hce::network::address addr,
                                std::string payload,
                                test::queue<std::string>& status) {
     auto& net = hce::service<hce::network>::get();
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
     auto conn_exp = co_await net.connect(addr);
     if(!conn_exp) {
         status.push("connect failed: " + conn_exp.error().message());
@@ -803,7 +820,7 @@ hce::co<void> pump_base64_echo_once(hce::network::acceptor acc,
     auto conn = std::move(conn_exp.value());
     auto inbound  = hce::chan<std::string>::make();
     auto outbound = hce::chan<std::string>::make();
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
 
     auto state = hce::transmit::pump::launch<std::string>(
         proto, conn, inbound, outbound);
@@ -837,7 +854,7 @@ hce::co<void> pump_base64_client(hce::network::address addr,
     auto conn = std::move(conn_exp.value());
     auto inbound  = hce::chan<std::string>::make();
     auto outbound = hce::chan<std::string>::make();
-    hce::network::protocol::length_prefixed::base64<> proto;
+    hce::transmit::protocol::length_prefixed::base64<> proto;
 
     auto state = hce::transmit::pump::launch<std::string>(
         proto, conn, inbound, outbound);
@@ -846,6 +863,7 @@ hce::co<void> pump_base64_client(hce::network::address addr,
         status.push("outbound send failed");
         co_return;
     }
+
     outbound.close();
 
     std::string echoed;
@@ -901,20 +919,24 @@ TEST(network, length_prefixed_byte_multiple_messages) {
 
     auto server = [](hce::network::acceptor acc,
                      test::queue<std::string>& status) -> hce::co<void> {
-        hce::network::protocol::length_prefixed::byte proto;
+        hce::transmit::protocol::length_prefixed::byte proto;
         auto conn_exp = co_await acc.accept();
+
         if(!conn_exp) {
             status.push("accept failed");
             co_return;
         }
+
         auto conn = std::move(conn_exp.value());
 
         for(int i = 0; i < 3; ++i) {
             auto msg_exp = co_await hce::schedule(proto.recv(conn));
+
             if(!msg_exp) {
                 status.push("recv failed");
                 co_return;
             }
+
             if(auto ec = co_await hce::schedule(proto.send(conn, std::move(msg_exp.value())))) {
                 status.push("send failed");
                 co_return;
@@ -927,7 +949,7 @@ TEST(network, length_prefixed_byte_multiple_messages) {
     auto client = [](hce::network::address addr,
                      test::queue<std::string>& status) -> hce::co<void> {
         auto& net = hce::service<hce::network>::get();
-        hce::network::protocol::length_prefixed::byte proto;
+        hce::transmit::protocol::length_prefixed::byte proto;
         auto conn_exp = co_await net.connect(addr);
         if(!conn_exp) {
             status.push("connect failed");
@@ -944,7 +966,9 @@ TEST(network, length_prefixed_byte_multiple_messages) {
                 status.push("send failed");
                 co_return;
             }
+
             auto recv_exp = co_await hce::schedule(proto.recv(conn));
+
             if(!recv_exp || recv_exp.value() != msg) {
                 status.push("mismatch");
                 co_return;
@@ -975,15 +999,17 @@ TEST(network, length_prefixed_byte_oversized_rejected) {
 
     auto server = [](hce::network::acceptor acc,
                      test::queue<std::string>& status) -> hce::co<void> {
-        hce::network::protocol::length_prefixed::byte proto;
+        hce::transmit::protocol::length_prefixed::byte proto;
         auto conn_exp = co_await acc.accept();
+
         if(!conn_exp) {
             status.push("accept failed");
             co_return;
         }
-        auto conn = std::move(conn_exp.value());
 
+        auto conn = std::move(conn_exp.value());
         auto msg_exp = co_await hce::schedule(proto.recv(conn));
+
         if(msg_exp) {
             status.push("unexpected success");
         } else if(msg_exp.error() == std::errc::message_size) {
@@ -991,6 +1017,7 @@ TEST(network, length_prefixed_byte_oversized_rejected) {
         } else {
             status.push("wrong error: " + msg_exp.error().message());
         }
+
         conn.close();
     };
 
@@ -1002,11 +1029,12 @@ TEST(network, length_prefixed_byte_oversized_rejected) {
             status.push("connect failed");
             co_return;
         }
+
         auto conn = std::move(conn_exp.value());
 
         // Advertise a length just over the limit (do not send the body).
         const uint32_t too_big = static_cast<uint32_t>(
-            hce::network::protocol::length_prefixed::byte::max_payload + 1);
+            hce::transmit::protocol::length_prefixed::byte::max_payload + 1);
         const uint32_t len_be = htonl(too_big);
         auto len_span = std::as_bytes(std::span(&len_be, 1));
         (void)co_await conn.send_all(len_span);
@@ -1102,21 +1130,25 @@ TEST(network, length_prefixed_base64_invalid_on_wire) {
 
     auto server = [](hce::network::acceptor acc,
                      test::queue<std::string>& status) -> hce::co<void> {
-        hce::network::protocol::length_prefixed::base64<> proto;
+        hce::transmit::protocol::length_prefixed::base64<> proto;
+
         auto conn_exp = co_await acc.accept();
+
         if(!conn_exp) {
             status.push("accept failed");
             co_return;
         }
-        auto conn = std::move(conn_exp.value());
 
+        auto conn = std::move(conn_exp.value());
         auto msg_exp = co_await hce::schedule(proto.recv(conn));
+
         if(msg_exp) {
             status.push("unexpected success");
         } else {
             // decode failure should surface as an error_code
             status.push("ok");
         }
+
         conn.close();
     };
 
