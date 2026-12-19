@@ -58,6 +58,7 @@ set(HCE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
     ${HCE_INCLUDE_DIR}/hce/network/socket.hpp
     ${HCE_INCLUDE_DIR}/hce/network.hpp
+    ${HCE_INCLUDE_DIR}/hce/interprocess.hpp
     ${HCE_INCLUDE_DIR}/hce/synchronized_list.hpp
     ${HCE_INCLUDE_DIR}/hce/coroutine.hpp
     ${HCE_INCLUDE_DIR}/hce/awaitable.hpp
