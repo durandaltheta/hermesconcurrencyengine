@@ -29,6 +29,7 @@ set(HCE_UT_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/synchronization_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/base64_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/interprocess_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
     )
 
