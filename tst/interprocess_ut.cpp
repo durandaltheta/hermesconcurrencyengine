@@ -466,3 +466,200 @@ TEST(interprocess, bidirectional_transfer) {
     (void)join_awt;
     (void)xfer_awt;
 }
+
+// ---------------------------------------------------------------------------
+// Protocol + pump tests over interprocess connections
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::vector<std::byte> to_bytes(std::string_view s) {
+    std::vector<std::byte> out(s.size());
+    std::memcpy(out.data(), s.data(), s.size());
+    return out;
+}
+
+} // namespace
+
+/// Protocol-level one-way: host sends a framed message, joiner receives it.
+hce::co<void> proto_one_way(
+    hce::interprocess::connection host_conn,
+    hce::interprocess::connection join_conn,
+    std::vector<std::byte> payload,
+    test::queue<std::string>& status)
+{
+    hce::transmit::protocol::length_prefixed::byte proto;
+
+    if(auto ec = co_await hce::schedule(proto.send(host_conn, payload))) {
+        status.push("proto send failed: " + ec.message());
+        co_return;
+    }
+
+    auto msg_exp = co_await hce::schedule(proto.recv(join_conn));
+    if(!msg_exp) {
+        status.push("proto recv failed: " + msg_exp.error().message());
+        co_return;
+    }
+    if(msg_exp.value() != payload) {
+        status.push("proto data mismatch");
+        co_return;
+    }
+    status.push("ok");
+    co_return;
+}
+
+/// Pump-based echo: joiner side pumps into channels, echoes the message back.
+hce::co<void> pump_echo_server(
+    hce::interprocess::connection conn,
+    test::queue<std::string>& status)
+{
+    hce::transmit::protocol::length_prefixed::byte proto;
+    auto inbound  = hce::chan<std::vector<std::byte>>::make();
+    auto outbound = hce::chan<std::vector<std::byte>>::make();
+
+    auto state = hce::transmit::pump::launch(proto, conn, inbound, outbound);
+
+    std::vector<std::byte> msg;
+    if(!co_await inbound.recv(msg)) {
+        status.push("inbound closed early");
+        co_await state.awt;
+        co_return;
+    }
+    if(!co_await outbound.send(std::move(msg))) {
+        status.push("outbound send failed");
+        co_await state.awt;
+        co_return;
+    }
+
+    // Close outbound to signal end; pump will shut down.
+    outbound.close();
+    co_await state.awt;
+    status.push("ok");
+    co_return;
+}
+
+/// Pump client: send one message via outbound, receive echo on inbound.
+hce::co<void> pump_echo_client(
+    hce::interprocess::connection conn,
+    std::vector<std::byte> payload,
+    test::queue<std::string>& status)
+{
+    hce::transmit::protocol::length_prefixed::byte proto;
+    auto inbound  = hce::chan<std::vector<std::byte>>::make();
+    auto outbound = hce::chan<std::vector<std::byte>>::make();
+
+    auto state = hce::transmit::pump::launch(proto, conn, inbound, outbound);
+
+    if(!co_await outbound.send(payload)) {
+        status.push("client outbound send failed");
+        co_await state.awt;
+        co_return;
+    }
+
+    outbound.close(); // done sending
+
+    std::vector<std::byte> reply;
+
+    if(!co_await inbound.recv(reply)) {
+        status.push("client inbound closed early");
+        co_await state.awt;
+        co_return;
+    }
+
+    if(reply != payload) {
+        status.push("echo mismatch");
+        co_await state.awt;
+        co_return;
+    }
+
+    co_await state.awt;
+    status.push("ok");
+    co_return;
+}
+
+TEST(interprocess, length_prefixed_protocol_transfer) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp) << acc_exp.error().message();
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+    ASSERT_TRUE(host_conn.valid());
+    ASSERT_TRUE(join_conn.valid());
+
+    const auto payload = to_bytes("framed interprocess message");
+
+    test::queue<std::string> xfer_status;
+    auto xfer_awt = hce::schedule(
+        proto_one_way(
+            std::move(host_conn), std::move(join_conn),
+            payload, xfer_status));
+
+    EXPECT_EQ(xfer_status.pop(), "ok");
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)xfer_awt;
+}
+
+TEST(interprocess, transmit_pump_echo) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp) << acc_exp.error().message();
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+    ASSERT_TRUE(host_conn.valid());
+    ASSERT_TRUE(join_conn.valid());
+
+    const auto payload = to_bytes("pump echo over shared memory");
+
+    test::queue<std::string> server_status;
+    test::queue<std::string> client_status;
+
+    // Joiner acts as the echo server (pumps both directions).
+    auto server_awt = hce::schedule(
+        pump_echo_server(std::move(join_conn), server_status));
+
+    // Host is the client.
+    auto client_awt = hce::schedule(
+        pump_echo_client(std::move(host_conn), payload, client_status));
+
+    EXPECT_EQ(server_status.pop(), "ok");
+    EXPECT_EQ(client_status.pop(), "ok");
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)server_awt;
+    (void)client_awt;
+}
