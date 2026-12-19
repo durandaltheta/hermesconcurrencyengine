@@ -551,16 +551,6 @@ struct scheduler : public printable {
         return awt;
     }
 
-    typedef void (*callback)(void*);
-
-    /**
-     @brief schedule a non-coroutine 
-
-     It is occasionally useful to schedule non-coroutine function pointer 
-     callback to do some work.
-     */
-    void schedule(callback c, void* arg);
-
     /**
      When this awaitable returns from being `co_await`ed, the calling coroutine 
      will be executing on this scheduler.

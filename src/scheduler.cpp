@@ -373,38 +373,6 @@ void hce::scheduler::finalize_(std::shared_ptr<scheduler>& self) {
     // set the weak_ptr
     self_wptr_ = self;
 }
-    
-void hce::scheduler::schedule(hce::scheduler::callback c, void* arg) {
-    struct local {
-        static hce::co<void> thunk(callback c, void* arg) {
-            // the callback needs to execute "as a POD function" so we unset 
-            // the environment temporarily
-            struct unwind_guard {
-                unwind_guard() :
-                    co_stash(hce::detail::coroutine::tl_this_coroutine()),
-                    sch_stash(hce::detail::scheduler::tl_this_scheduler())
-                {
-                    hce::detail::coroutine::tl_this_coroutine() = nullptr;
-                    hce::detail::scheduler::tl_this_scheduler() = nullptr;
-                }
-
-                ~unwind_guard() {
-                    hce::detail::coroutine::tl_this_coroutine() = co_stash;
-                    hce::detail::scheduler::tl_this_scheduler() = sch_stash;
-                }
-
-                hce::coroutine* co_stash;
-                hce::scheduler* sch_stash;
-            };
-
-            unwind_guard ug;
-            c(arg);
-            co_return;
-        }
-    };
-
-    schedule_(local::thunk(c,arg).release());
-}
 
 void hce::scheduler::schedule_(std::coroutine_handle<> h) {
     if(this == detail::scheduler::tl_this_scheduler()) [[likely]] {
