@@ -22,78 +22,69 @@ namespace test::interprocess {
 uint16_t get_local_port(hce::network::acceptor& acc) {
     sockaddr_in sa{};
     socklen_t len = sizeof(sa);
-    if (::getsockname(acc.get_socket().fd(),
+ 
+    if(::getsockname(acc.get_socket().fd(),
                       reinterpret_cast<sockaddr*>(&sa),
                       &len) < 0) {
         return 0;
     }
+
     return ntohs(sa.sin_port);
 }
 
-/// Establish a TCP pair, call host() on the accepted side and join() on the
-/// connecting side, then report the resulting interprocess connections
-/// (or an error string) via the status queue.
-///
-/// On success the queue receives "ok" followed by nothing else; the
-/// connections themselves are moved into the two optional out-parameters
-/// via a second queue of expecteds (kept simple for the test harness).
-hce::co<void> negotiate(
-    test::queue<std::string>& status,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& host_out,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& join_out,
-    hce::interprocess::config cfg = {})
+/// Host side: accept one TCP connection, then call interprocess::host.
+hce::co<void> host_side(
+    hce::network::acceptor acc,
+    hce::interprocess::config cfg,
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out,
+    test::queue<std::string>& status)
 {
-    auto& net = hce::service<hce::network>::get();
+    auto tcp_exp = co_await acc.accept();
 
-    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
-    if (!acc_exp) {
-        status.push("listen failed: " + acc_exp.error().message());
-        co_return;
-    }
-    auto acc = std::move(acc_exp.value());
-    const uint16_t port = get_local_port(acc);
-    if (port == 0) {
-        status.push("could not obtain local port");
+    if(!tcp_exp) {
+        status.push("accept failed: " + tcp_exp.error().message());
+        out.push(hce::unexpected(tcp_exp.error()));
         co_return;
     }
 
-    // Kick off the client connect in parallel.
-    auto client_awt = hce::schedule(
-        [&net, port]() -> hce::co<hce::expected<hce::network::connection, std::error_code>> {
-            co_return co_await net.connect(
-                {"127.0.0.1", port, hce::network::address::type_e::tcp});
-        }());
+    auto conn_exp = co_await hce::schedule(hce::interprocess::host(
+        std::move(tcp_exp.value()), cfg));
 
-    auto server_tcp_exp = co_await acc.accept();
-    if (!server_tcp_exp) {
-        status.push("accept failed: " + server_tcp_exp.error().message());
-        (void)client_awt;
-        co_return;
+    if(!conn_exp) {
+        status.push("host failed: " + conn_exp.error().message());
     }
 
-    auto client_tcp_exp = co_await client_awt;
-    if (!client_tcp_exp) {
-        status.push("connect failed: " + client_tcp_exp.error().message());
-        co_return;
-    }
-
-    // Negotiate interprocess over the TCP pair.
-    auto host_awt = hce::schedule(hce::interprocess::host(
-        std::move(server_tcp_exp.value()), cfg));
-    auto join_awt = hce::schedule(hce::interprocess::join(
-        std::move(client_tcp_exp.value())));
-
-    auto host_exp = co_await host_awt;
-    auto join_exp = co_await join_awt;
-
-    host_out.push(std::move(host_exp));
-    join_out.push(std::move(join_exp));
-    status.push("ok");
+    out.push(std::move(conn_exp));
     co_return;
 }
 
-/// One-way transfer of a byte payload over an already-negotiated pair.
-/// Host sends, joiner receives.
+/// Join side: connect TCP, then call interprocess::join.
+hce::co<void> join_side(
+    hce::network::address addr,
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out,
+    test::queue<std::string>& status)
+{
+    auto& net = hce::service<hce::network>::get();
+    auto tcp_exp = co_await net.connect(addr);
+
+    if(!tcp_exp) {
+        status.push("connect failed: " + tcp_exp.error().message());
+        out.push(hce::unexpected(tcp_exp.error()));
+        co_return;
+    }
+
+    auto conn_exp = co_await hce::schedule(hce::interprocess::join(
+        std::move(tcp_exp.value())));
+
+    if(!conn_exp) {
+        status.push("join failed: " + conn_exp.error().message());
+    }
+
+    out.push(std::move(conn_exp));
+    co_return;
+}
+
+/// One-way transfer: host sends, joiner receives.
 hce::co<void> one_way(
     hce::interprocess::connection host_conn,
     hce::interprocess::connection join_conn,
@@ -101,22 +92,26 @@ hce::co<void> one_way(
     test::queue<std::string>& status)
 {
     auto send_ec = co_await host_conn.send_all(std::span(payload));
-    if (send_ec) {
+
+    if(send_ec) {
         status.push("send_all failed: " + send_ec.message());
         co_return;
     }
 
     std::vector<std::byte> buf(payload.size());
     auto recv_exp = co_await join_conn.recv_all(std::span(buf));
-    if (!recv_exp) {
+
+    if(!recv_exp) {
         status.push("recv_all failed: " + recv_exp.error().message());
         co_return;
     }
-    if (recv_exp.value() != payload.size()) {
+
+    if(recv_exp.value() != payload.size()) {
         status.push("size mismatch");
         co_return;
     }
-    if (payload.size() &&
+
+    if(payload.size() &&
         std::memcmp(buf.data(), payload.data(), payload.size()) != 0) {
         status.push("data mismatch");
         co_return;
@@ -126,7 +121,7 @@ hce::co<void> one_way(
     co_return;
 }
 
-/// Bidirectional transfer: host sends A, joiner sends B, both verify.
+/// Bidirectional transfer.
 hce::co<void> duplex(
     hce::interprocess::connection host_conn,
     hce::interprocess::connection join_conn,
@@ -134,28 +129,30 @@ hce::co<void> duplex(
     std::vector<std::byte> join_payload,
     test::queue<std::string>& status)
 {
-    // Host -> joiner
-    if (auto ec = co_await host_conn.send_all(std::span(host_payload))) {
+    if(auto ec = co_await host_conn.send_all(std::span(host_payload))) {
         status.push("host send failed: " + ec.message());
         co_return;
     }
+
     std::vector<std::byte> recv_from_host(host_payload.size());
     auto r1 = co_await join_conn.recv_all(std::span(recv_from_host));
-    if (!r1 || r1.value() != host_payload.size() ||
+
+    if(!r1 || r1.value() != host_payload.size() ||
         (host_payload.size() &&
          std::memcmp(recv_from_host.data(), host_payload.data(), host_payload.size()) != 0)) {
         status.push("host->join data error");
         co_return;
     }
 
-    // Joiner -> host
-    if (auto ec = co_await join_conn.send_all(std::span(join_payload))) {
+    if(auto ec = co_await join_conn.send_all(std::span(join_payload))) {
         status.push("join send failed: " + ec.message());
         co_return;
     }
+
     std::vector<std::byte> recv_from_join(join_payload.size());
     auto r2 = co_await host_conn.recv_all(std::span(recv_from_join));
-    if (!r2 || r2.value() != join_payload.size() ||
+
+    if(!r2 || r2.value() != join_payload.size() ||
         (join_payload.size() &&
          std::memcmp(recv_from_join.data(), join_payload.data(), join_payload.size()) != 0)) {
         status.push("join->host data error");
@@ -183,28 +180,40 @@ TEST(interprocess, default_config) {
 }
 
 TEST(interprocess, connection_default_name_and_valid) {
-    // Default-constructed connection (stub currently reports valid=true).
+    // Default-constructed connection has no state.
     hce::interprocess::connection c;
     EXPECT_EQ(c.name(), "hce::interprocess::connection");
-    // valid() is currently a stub that always returns true; once the real
-    // implementation lands this may change for a default-constructed object.
-    EXPECT_TRUE(c.valid());
+    EXPECT_FALSE(c.valid());
 }
 
 TEST(interprocess, negotiate_and_basic_transfer) {
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp) << acc_exp.error().message();
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> host_status;
+    test::queue<std::string> join_status;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-
-    EXPECT_EQ(status.pop(), "ok") << "TCP + host/join negotiation failed";
+    // Schedule both sides from the test body (same pattern as network_ut).
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(
+            std::move(acc), {}, host_q, host_status));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, join_status));
 
     auto host_exp = host_q.pop();
     auto join_exp = join_q.pop();
-    ASSERT_TRUE(host_exp) << host_exp.error().message();
-    ASSERT_TRUE(join_exp) << join_exp.error().message();
+
+    ASSERT_TRUE(host_exp) << "host: " << host_exp.error().message();
+    ASSERT_TRUE(join_exp) << "join: " << join_exp.error().message();
 
     auto host_conn = std::move(host_exp.value());
     auto join_conn = std::move(join_exp.value());
@@ -223,18 +232,30 @@ TEST(interprocess, negotiate_and_basic_transfer) {
 
     EXPECT_EQ(xfer_status.pop(), "ok");
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
     (void)xfer_awt;
 }
 
 TEST(interprocess, empty_payload) {
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     auto join_conn = std::move(join_q.pop().value());
@@ -247,7 +268,8 @@ TEST(interprocess, empty_payload) {
 
     EXPECT_EQ(xfer_status.pop(), "ok");
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
     (void)xfer_awt;
 }
 
@@ -258,13 +280,24 @@ TEST(interprocess, modest_payload) {
         payload[i] = static_cast<std::byte>(i & 0xFF);
     }
 
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     auto join_conn = std::move(join_q.pop().value());
@@ -277,70 +310,107 @@ TEST(interprocess, modest_payload) {
 
     EXPECT_EQ(xfer_status.pop(), "ok");
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
     (void)xfer_awt;
 }
 
 TEST(interprocess, custom_ring_size) {
     hce::interprocess::config cfg;
-    cfg.ring_bytes = 4096; // will be rounded up to power of two by the impl
+    cfg.ring_bytes = 4096;
 
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q, cfg));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_exp = host_q.pop();
     auto join_exp = join_q.pop();
-    ASSERT_TRUE(host_exp);
-    ASSERT_TRUE(join_exp);
+    ASSERT_TRUE(host_exp) << host_exp.error().message();
+    ASSERT_TRUE(join_exp) << join_exp.error().message();
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
 }
 
 TEST(interprocess, move_semantics) {
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     EXPECT_TRUE(host_conn.valid());
 
-    // Move construction
     hce::interprocess::connection moved(std::move(host_conn));
     EXPECT_TRUE(moved.valid());
+    EXPECT_FALSE(host_conn.valid());
 
-    // Move assignment
     hce::interprocess::connection assigned;
     assigned = std::move(moved);
     EXPECT_TRUE(assigned.valid());
+    EXPECT_FALSE(moved.valid());
 
     assigned.close();
-    // After close the real impl should report !valid(); the current stub
-    // does not, so this expectation is intentionally soft for now.
-    // EXPECT_FALSE(assigned.valid());
+    EXPECT_FALSE(assigned.valid());
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
 }
 
 TEST(interprocess, close_and_shutdown) {
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     auto join_conn = std::move(join_q.pop().value());
+
+    EXPECT_TRUE(host_conn.valid());
+    EXPECT_TRUE(join_conn.valid());
 
     host_conn.shutdown_write();
     join_conn.shutdown_read();
@@ -348,20 +418,32 @@ TEST(interprocess, close_and_shutdown) {
     host_conn.close();
     join_conn.close();
 
-    // Further I/O should fail once the implementation is complete.
-    // (Current stubs return empty error_codes, so we do not assert yet.)
+    EXPECT_FALSE(host_conn.valid());
+    EXPECT_FALSE(join_conn.valid());
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
 }
 
 TEST(interprocess, bidirectional_transfer) {
-    test::queue<std::string> status;
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
     test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
 
-    auto neg_awt = hce::schedule(
-        test::interprocess::negotiate(status, host_q, join_q));
-    EXPECT_EQ(status.pop(), "ok");
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     auto join_conn = std::move(join_q.pop().value());
@@ -380,6 +462,7 @@ TEST(interprocess, bidirectional_transfer) {
 
     EXPECT_EQ(xfer_status.pop(), "ok");
 
-    (void)neg_awt;
+    (void)host_awt;
+    (void)join_awt;
     (void)xfer_awt;
 }
