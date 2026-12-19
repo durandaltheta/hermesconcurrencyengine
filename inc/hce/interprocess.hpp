@@ -61,7 +61,7 @@ struct connection : transmit::connection {
     connection& operator=(connection&&) noexcept;
     ~connection();
 
-    static std::string info_name(); // "hce::interprocess::connection"
+    static std::string info_name();
     std::string name() const;
 
     hce::awt<std::error_code> send(std::span<const std::byte>) override;
@@ -74,6 +74,20 @@ struct connection : transmit::connection {
     void shutdown_write() override;
     void close() override;
     bool valid() const override;
+
+private:
+    struct state;
+    struct write_op;
+    struct read_op;
+
+    explicit connection(std::shared_ptr<state> st);
+    std::shared_ptr<state> st_;
+
+    friend hce::co<hce::expected<connection, std::error_code>>
+    host(network::connection tcp, config cfg);
+
+    friend hce::co<hce::expected<connection, std::error_code>>
+    join(network::connection tcp);
 };
 
 }
