@@ -78,10 +78,13 @@ hce::co<void> negotiate(
     }
 
     // Negotiate interprocess over the TCP pair.
-    auto host_exp = co_await hce::schedule(hce::interprocess::host(
+    auto host_awt = hce::schedule(hce::interprocess::host(
         std::move(server_tcp_exp.value()), cfg));
-    auto join_exp = co_await hce::schedule(hce::interprocess::join(
+    auto join_awt = hce::schedule(hce::interprocess::join(
         std::move(client_tcp_exp.value())));
+
+    auto host_exp = co_await host_awt;
+    auto join_exp = co_await join_awt;
 
     host_out.push(std::move(host_exp));
     join_out.push(std::move(join_exp));
