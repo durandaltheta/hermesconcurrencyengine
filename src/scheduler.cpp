@@ -217,11 +217,7 @@ hce::scheduler::global::global() :
 
 hce::scheduler::~scheduler() { 
     HCE_HIGH_DESTRUCTOR(); 
-
-    while(detached_count_) {
-        std::unique_lock<spinlock> lk(lk_);
-        detached_cv_.wait(lk);
-    }
+    orphanage_.wait();
 }
 
 std::string hce::scheduler::info_name() { return "hce::scheduler"; }
@@ -320,10 +316,50 @@ hce::scheduler::migrater hce::scheduler::migrate() {
     return hce::scheduler::migrater(*this);
 }
 
+hce::scheduler::orphanage::orphanage() { }
+
+void hce::scheduler::orphanage::orphan(hce::awaitable::interface* awt) { 
+    std::lock_guard<hce::spinlock> lk(lk_);
+    awts_.insert(awt);
+}
+
+void hce::scheduler::orphanage::graduate(hce::awaitable::interface* awt) {
+    bool notify = false;
+    
+    {
+        std::lock_guard<hce::spinlock> lk(lk_);
+        auto it = awts_.find(awt);
+
+        if(it != awts_.end()) {
+            awts_.erase(it);
+        }
+            
+        delete awt;
+
+        if(awts_.empty() && waiting_) {
+            notify = true;
+        }
+    }
+
+    if(notify) {
+        cv_.notify_one();
+    }
+}
+
+void hce::scheduler::orphanage::wait() {
+    std::unique_lock<hce::spinlock> lk(lk_);
+    waiting_ = true;
+
+    while(awts_.size()) {
+        cv_.wait(lk);
+    }
+
+    waiting_ = false;
+}
+
 hce::scheduler::scheduler(const hce::config::scheduler::config& cfg) : 
     config_(cfg),
     state_(executing), 
-    detached_count_(0),
     coroutine_queue_(
         new hce::list<std::coroutine_handle<>>(
             hce::pool_allocator<std::coroutine_handle<>>(
@@ -336,6 +372,38 @@ hce::scheduler::scheduler(const hce::config::scheduler::config& cfg) :
 void hce::scheduler::finalize_(std::shared_ptr<scheduler>& self) {
     // set the weak_ptr
     self_wptr_ = self;
+}
+    
+void hce::scheduler::schedule(hce::scheduler::callback c, void* arg) {
+    struct local {
+        static hce::co<void> thunk(callback c, void* arg) {
+            // the callback needs to execute "as a POD function" so we unset 
+            // the environment temporarily
+            struct unwind_guard {
+                unwind_guard() :
+                    co_stash(hce::detail::coroutine::tl_this_coroutine()),
+                    sch_stash(hce::detail::scheduler::tl_this_scheduler())
+                {
+                    hce::detail::coroutine::tl_this_coroutine() = nullptr;
+                    hce::detail::scheduler::tl_this_scheduler() = nullptr;
+                }
+
+                ~unwind_guard() {
+                    hce::detail::coroutine::tl_this_coroutine() = co_stash;
+                    hce::detail::scheduler::tl_this_scheduler() = sch_stash;
+                }
+
+                hce::coroutine* co_stash;
+                hce::scheduler* sch_stash;
+            };
+
+            unwind_guard ug;
+            c(arg);
+            co_return;
+        }
+    };
+
+    schedule_(local::thunk(c,arg).release());
 }
 
 void hce::scheduler::schedule_(std::coroutine_handle<> h) {

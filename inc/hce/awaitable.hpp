@@ -196,10 +196,10 @@ struct awaitable : public printable {
 
     private:
         bool awaited_ = false;
-        bool detached_ = false;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;
+        void* orphanage_ = nullptr;
     };
 
     /**

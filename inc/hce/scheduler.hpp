@@ -13,6 +13,7 @@
 #include <string>
 #include <sstream>
 #include <thread>
+#include <set>
 
 // local 
 #include "hce/base.hpp"
@@ -463,7 +464,7 @@ struct scheduler : public printable {
     /**
      @brief retrieve some running scheduler
 
-     Prefer `scheduler::local()`, falling back to `scheduler::global::serviec`.
+     Prefer `scheduler::local()`, falling back to `scheduler::global::service`.
 
      Useful when some scheduler is required, but a specific scheduler is not. 
      Additionally, operating on the current thread's scheduler (with 
@@ -560,6 +561,16 @@ struct scheduler : public printable {
         return awt;
     }
 
+    typedef void (*callback)(void*);
+
+    /**
+     @brief schedule a non-coroutine 
+
+     It is occasionally useful to schedule non-coroutine function pointer 
+     callback to do some work.
+     */
+    void schedule(callback c, void* arg);
+
     /**
      When this awaitable returns from being `co_await`ed, the calling coroutine 
      will be executing on this scheduler.
@@ -572,6 +583,24 @@ struct scheduler : public printable {
     migrater migrate();
  
 private:
+    // manages detached awaitables
+    struct orphanage {
+        orphanage();
+        void orphan(hce::awaitable::interface*);
+        void graduate(hce::awaitable::interface*);
+        void wait();
+
+        hce::spinlock lk_; 
+        bool waiting_ = false;
+
+        // detached awaitables
+        std::set<hce::awaitable::interface*> awts_;
+       
+        // condition for waiting on detached coroutines
+        std::condition_variable_any cv_;
+
+    };
+
     scheduler(const hce::config::scheduler::config& cfg);
 
     // finish initializing and configuring the scheduler
@@ -649,19 +678,15 @@ private:
     
     // flag for when scheduled operation state changes
     bool waiting_for_coroutines_; 
-
-    // count of detached coroutines which need to be finished before this 
-    // scheduler can be destroyed
-    size_t detached_count_;
   
     // condition for when scheduler::resume() is called
     std::condition_variable_any resume_cv_;
 
     // condition for when scheduled operation state changes
     std::condition_variable_any coroutines_cv_;
-   
-    // condition for waiting on detached coroutines
-    std::condition_variable_any detached_cv_;
+
+    // holds detached awaitable memory
+    orphanage orphanage_;
 
     // Queue holding scheduled coroutine handles. Simpler to just use underlying 
     // std::coroutine_handle than to utilize conversions between 
