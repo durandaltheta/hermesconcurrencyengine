@@ -496,14 +496,17 @@ hce::co<void> proto_one_way(
     }
 
     auto msg_exp = co_await hce::schedule(proto.recv(join_conn));
+
     if(!msg_exp) {
         status.push("proto recv failed: " + msg_exp.error().message());
         co_return;
     }
+
     if(msg_exp.value() != payload) {
         status.push("proto data mismatch");
         co_return;
     }
+
     status.push("ok");
     co_return;
 }
@@ -520,11 +523,13 @@ hce::co<void> pump_echo_server(
     auto state = hce::transmit::pump::launch(proto, conn, inbound, outbound);
 
     std::vector<std::byte> msg;
+
     if(!co_await inbound.recv(msg)) {
         status.push("inbound closed early");
         co_await state.awt;
         co_return;
     }
+
     if(!co_await outbound.send(std::move(msg))) {
         status.push("outbound send failed");
         co_await state.awt;
