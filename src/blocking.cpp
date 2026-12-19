@@ -6,7 +6,14 @@ void hce::detail::blocking::task::call(hce::detail::blocking::task* task) {
     task->resume_awt(task);
 }
 
-hce::blocking::~blocking() { HCE_HIGH_DESTRUCTOR(); }
+hce::blocking::~blocking() { 
+    HCE_HIGH_DESTRUCTOR(); 
+
+    // Drain any deferred worker destructions
+    while (!deferred_destroy_.empty()) {
+        deferred_destroy_.pop_back();
+    }
+}
 std::string hce::blocking::info_name() { return ("hce::blocking"); }
 std::string hce::blocking::name() const { return blocking::info_name(); }
 
@@ -54,6 +61,10 @@ std::string hce::blocking::worker::name() const { return worker::info_name(); }
 
 void hce::blocking::worker::schedule(hce::detail::blocking::utask&& task) { 
     tasks_.push_back(std::move(task));
+}
+        
+bool hce::blocking::worker::is_current() const { 
+    return std::this_thread::get_id() == thd_.get_id(); 
 }
 
 void hce::blocking::worker::run_(hce::detail::blocking::utask_list* tasks) {
@@ -103,9 +114,23 @@ std::unique_ptr<hce::blocking::worker> hce::blocking::checkout_worker_() {
 void hce::blocking::checkin_worker_(std::unique_ptr<worker>&& w) {
     std::lock_guard<spinlock> lk(lk_);
     --worker_active_count_; // update checked out thread count
-    
+   
+    // Process any previously deferred destructions (safe because we are not on 
+    // those threads)
+    while(!deferred_destroy_.empty()) {
+        deferred_destroy_.pop_back(); // unique_ptr destruction joins the thread
+    }
+
+    if(w && w->is_current()) {
+        // Cannot destroy or join from our own thread; defer
+        HCE_TRACE_METHOD_BODY("checkin_worker_","deferred self ",w.get());
+        deferred_destroy_.push_back(std::move(w));
+        return;
+    }
+
     if(worker_cache_.full()) {
         HCE_TRACE_METHOD_BODY("checkin_worker_","discarded ",w.get());
+        // w goes out of scope, destroyed, joins
     } else { 
         HCE_TRACE_METHOD_BODY("checkin_worker_","cached ",w.get());
         worker_cache_.push(std::move(w)); // reuse worker

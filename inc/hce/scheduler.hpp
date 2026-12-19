@@ -123,16 +123,14 @@ struct joiner : joiner_base<T> {
             // move the unique pointer from the promise to this object
             hce::unique_ptr<T>* result = static_cast<hce::unique_ptr<T>*>(m);
             t_ = std::move(*result); 
-        } 
+        } else if(this->detached()) [[unlikely]] {
+            t_.reset(new T{});
+        }
     }
 
     inline T get_result() { 
         if(!t_) [[unlikely]] { 
-            if(this->detached()) [[likely]] {
-                t_.reset(new T{});
-            } else [[unlikely]] {
-                throw awaitable_destroyed_without_joining_result(this->address(), this); 
-            }
+            throw awaitable_destroyed_without_joining_result(this->address(), this); 
         }
 
         return std::move(*t_); 

@@ -4,6 +4,7 @@
 #include <memory>
 #include <type_traits>
 #include <thread>
+#include <vector>
 
 #include "hce/base.hpp"
 #include "hce/owner.hpp"
@@ -330,6 +331,9 @@ private:
         // schedule an operation 
         void schedule(hce::detail::blocking::utask&& operation);
 
+        // true if the calling thread is this worker's thread
+        bool is_current() const;
+
         // worker thread scheduler run function
         static void run_(hce::detail::blocking::utask_list* tasks);
 
@@ -433,6 +437,9 @@ private:
      executed the operation will be placed in this queue if there is room. 
      */
     hce::circular_buffer<std::unique_ptr<worker>> worker_cache_;
+
+    // Workers that must be destroyed from a different thread (self-destruction avoided)
+    std::vector<std::unique_ptr<worker>> deferred_destroy_;
 
     friend struct hce::owner<blocking>;
 };
