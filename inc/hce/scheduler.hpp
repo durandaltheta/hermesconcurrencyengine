@@ -80,30 +80,18 @@ struct joiner_base :
                 hce::awaitable::resume::policy::lock),
             address_(address)
     {
-        cleanup_ = &cln;
-
         // install a cleanup handler to resume the returned awaitable when 
         // the coroutine goes out of scope 
-        key_ = cln.install(op, this);
+        cln.install(op, this);
     }
 
     virtual ~joiner_base(){}
     inline bool on_ready() { return ready_; }
     inline void* address() const { return address_; }
 
-    inline void detach() {
-        if(!this->detached()) {
-            cleanup_->uninstall(key_);
-            ready_ = true;
-            hce::awaitable::interface::detach();
-        }
-    }
-
 private:
     spinlock lk_;
     void* address_;
-    hce::cleanup* cleanup_ = nullptr;
-    hce::cleanup::key key_ = {};
 
 protected: 
     bool ready_ = false;

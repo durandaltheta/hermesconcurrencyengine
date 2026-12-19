@@ -132,9 +132,22 @@ void hce::awaitable::interface::resume(void* m) {
         // coroutine can be rescheduled where this can cause an error 
         // otherwise in "no-lock" scenarios.
         auto h = this->handle_;
+
+        // take a stack copy of this memory as it is about to become volatile 
+        auto orph = (hce::scheduler::orphanage*)this->orphanage_;
+
         this->handle_ = std::coroutine_handle<>();
+
         if(rp != resume::policy::no_lock) { this->unlock(); }
+
+        // resume the coroutine
         this->to_destination(h);
+
+        if(orph) [[unlikely]] {
+            // WARNING this deletes this memory and the coroutine is resumed, 
+            // so NO FURTHER reads or writes to members of `this` are legal!
+            orph->graduate(this);
+        }
     } else [[unlikely]] {
         if(this->tt_) [[unlikely]] { 
             HCE_TRACE_METHOD_BODY("resume","unblock");
@@ -171,10 +184,8 @@ void hce::awaitable::interface::detach() {
     // acquire the lock
     if(rp == resume::policy::lock){ this->lock(); }
 
-    if(!this->orphanage_) {
-        // if we don't have an orphanage source one
-        this->orphanage_ = (void*)&(hce::scheduler::get().orphanage_);
-    }
+    // source an orphanage
+    this->orphanage_ = (void*)&(hce::scheduler::get().orphanage_);
 
     ((hce::scheduler::orphanage*)(this->orphanage_))->orphan(this);
 
@@ -199,10 +210,6 @@ bool hce::awaitable::interface::detached() {
 /// pass a resumed coroutine to its destination
 void hce::awaitable::interface::to_destination(std::coroutine_handle<> h) {
     ((hce::scheduler*)destination_)->schedule_(std::move(h));
-
-    if(this->orphanage_) [[unlikely]] {
-        ((hce::scheduler::orphanage*)(this->orphanage_))->graduate(this);
-    }
 }
 
 hce::awaitable::awaitable() : impl_(nullptr) {
