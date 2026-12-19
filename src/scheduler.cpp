@@ -215,7 +215,14 @@ hce::scheduler::global::global() :
     HCE_HIGH_CONSTRUCTOR();
 }
 
-hce::scheduler::~scheduler() { HCE_HIGH_DESTRUCTOR(); }
+hce::scheduler::~scheduler() { 
+    HCE_HIGH_DESTRUCTOR(); 
+
+    while(detached_count_) {
+        std::unique_lock<spinlock> lk(lk_);
+        detached_cv_.wait(lk);
+    }
+}
 
 std::string hce::scheduler::info_name() { return "hce::scheduler"; }
 std::string hce::scheduler::name() const { return scheduler::info_name(); }
@@ -316,6 +323,7 @@ hce::scheduler::migrater hce::scheduler::migrate() {
 hce::scheduler::scheduler(const hce::config::scheduler::config& cfg) : 
     config_(cfg),
     state_(executing), 
+    detached_count_(0),
     coroutine_queue_(
         new hce::list<std::coroutine_handle<>>(
             hce::pool_allocator<std::coroutine_handle<>>(

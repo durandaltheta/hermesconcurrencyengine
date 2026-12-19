@@ -5,6 +5,7 @@
 
 #include "hce/atomic.hpp"
 #include "hce/service.hpp"
+#include "hce/blocking.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +16,6 @@
 #include <limits>
 #include <mutex>
 #include <string>
-#include <thread>
 
 #include <fcntl.h>
 #include <linux/futex.h>
@@ -898,9 +898,7 @@ struct connection::write_op :
         // `held` keeps the mapping alive for the detached wait.
         auto held = st_;
         auto* self = this;
-        std::thread([held, self]{
-            self->run_wait();
-        }).detach();
+        hce::block([held, self]{ self->run_wait(); }).detach();
     }
 
     void on_resume(void*) override {
@@ -1072,9 +1070,7 @@ struct connection::read_op :
         hce::awaitable::interface::on_suspend();
         auto held = st_;
         auto* self = this;
-        std::thread([held, self]{
-            self->run_wait();
-        }).detach();
+        hce::block([held, self]{ self->run_wait(); }).detach();
     }
 
     void on_resume(void*) override {

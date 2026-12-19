@@ -178,8 +178,25 @@ struct awaitable : public printable {
          */
         virtual void on_resume(void* m) = 0;
 
+        /**
+         @brief set the awaitable as detached 
+
+         This method should called internally by any overrides.
+
+         Should not be called from on_ready()/on_resume().
+         */
+        virtual void detach();
+
+        /**
+         @brief returns true if detach() was called, handling is implementation specific
+
+         Should not be called from on_ready()/on_resume().
+         */
+        bool detached();
+
     private:
         bool awaited_ = false;
+        bool detached_ = false;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;
@@ -300,6 +317,16 @@ struct awaitable : public printable {
      This method automatically called by the destructor.
      */
     void wait();
+
+    /**
+     @brief set the awaitable as detached 
+     */
+    void detach();
+
+    /**
+     @brief returns true if detach() was called 
+     */
+    bool detached();
 
 protected:
     /*

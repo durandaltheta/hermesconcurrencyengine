@@ -14,6 +14,19 @@ hce::awaitable::interface::interface() { HCE_LOW_CONSTRUCTOR(); }
 hce::awaitable::interface::~interface() { 
     HCE_TRACE_DESTRUCTOR();
 
+    if(this->detached_ && this->destination_) {
+        auto& dst = *((hce::scheduler*)this->destination_);
+
+        {
+            std::lock_guard<hce::spinlock> lk(dst.lk_);
+            --(dst.detached_count_);
+        }
+
+        if(dst.detached_count_ == 0) {
+            dst.detached_cv_.notify_one();
+        }
+    }
+
     if(this->handle_) [[unlikely]] {
         // place handle in coroutine for printing purposes
         coroutine co(std::move(this->handle_));
@@ -165,6 +178,37 @@ void hce::awaitable::interface::on_suspend() {
     }
 }
 
+void hce::awaitable::interface::detach() {
+    auto rp = this->resume_policy();
+
+    // acquire the lock
+    if(rp == resume::policy::lock){ this->lock(); }
+
+    auto dst = (hce::scheduler*)this->destination_;
+    this->detached_ = true;
+
+    if(rp == resume::policy::lock){ this->unlock(); }
+
+    if(dst) {
+        std::lock_guard<hce::spinlock> lk(dst->lk_);
+        ++(dst->detached_count_);
+    }
+}
+
+bool hce::awaitable::interface::detached() {
+    bool result = false;
+    auto rp = this->resume_policy();
+
+    // acquire the lock
+    if(rp == resume::policy::lock){ this->lock(); }
+
+    result = this->detached_;
+
+    if(rp == resume::policy::lock){ this->unlock(); }
+
+    return result;
+}
+
 /// pass a resumed coroutine to its destination
 void hce::awaitable::interface::to_destination(std::coroutine_handle<> h) {
     ((hce::scheduler*)destination_)->schedule_(std::move(h));
@@ -204,7 +248,7 @@ void hce::awaitable::await_suspend(std::coroutine_handle<> h) {
 
 void hce::awaitable::wait() {
     HCE_MIN_METHOD_ENTER("wait");
-    if(impl_ && !(impl_->awaited())) [[unlikely]] {
+    if(impl_ && !(impl_->awaited()) && !(impl_->detached())) [[unlikely]] {
         if(coroutine::in()) [[unlikely]] { 
             // coroutine failed to `co_await` the awaitable
             std::stringstream ss;
@@ -224,6 +268,22 @@ void hce::awaitable::wait() {
         }
     } else {
         HCE_TRACE_METHOD_BODY("wait","nothing to do");
+    }
+}
+
+void hce::awaitable::detach() {
+    HCE_MIN_METHOD_ENTER("detach");
+    if(impl_) {
+        impl_->detach();
+    }
+}
+
+bool hce::awaitable::detached() {
+    HCE_MIN_METHOD_ENTER("detached");
+    if(impl_) {
+        return impl_->detached();
+    } else {
+        return true;
     }
 }
 
