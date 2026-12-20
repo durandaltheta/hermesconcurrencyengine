@@ -60,53 +60,50 @@ struct config {
 
     /**
      Task scheduling happens in batches when this is true, favoring throughput.
-     If this is false, scheduling favors timer precision.
+     If this is false, scheduling favors granular scheduling precision, like 
+     timers.
      */
     bool batch_mode;
 };
 
-/// scheduling policy for a coroutine
+namespace priority {
+
+/**
+ @brief scheduling priority policy 
+ */
 struct policy {
-    static constexpr uint8_t FRONT_BIT     = 1u << 7;       // 0x80
-    static constexpr uint8_t PRIORITY_MASK = ~FRONT_BIT>>1; // 6 bits
+    static constexpr uint8_t MAXIMUM_PRIORITY = 31; 
+    static constexpr uint8_t PRIORITY_MASK = 0x3f; // 6 bits
 
-    enum class operation_e : uint8_t {
-        FIFO  = 0,       // schedule at the back of the coroutine queue (FIFO)
-        LIFO = FRONT_BIT // schedule at th front of the coroutine queue (LIFO)
-    };
-
-    uint8_t flags = 0; // packed storage 
+    policy(uint8_t p = 0) {
+        priority(p);
+    }
 
     /**
      @brief read the priority for the operation 
      @return the priority
      */
-    uint8_t priority() const noexcept;
+    inline uint8_t priority() const noexcept {
+        return flags & PRIORITY_MASK;
+    }
 
     /**
      @brief set the priority for the operation 
 
      A higher priority is scheduled more aggressively. 
 
-     Priority is clamped by whatever priority queue count is configured on the 
-     scheduler.
-
-     The maximum priority queue count a scheduler can support is 31.
+     The maximum priority is 31.
 
      @param p the desired priority (0..31)
      */
-    void priority(uint8_t p) noexcept;
+    void priority(uint8_t p) noexcept {
+        flags = p & PRIORITY_MASK;
+    }
 
-    /**
-     @brief read the scheduling operation
-     */
-    operation_e operation() const noexcept;
-
-    /**
-     @brief set the scheduling operation
-     */
-    void operation(operation_e op) noexcept;
+    uint8_t flags = 0; // packed storage 
 };
+
+} // priority
 
 namespace global {
 

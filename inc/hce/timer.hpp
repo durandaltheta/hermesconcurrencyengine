@@ -27,8 +27,6 @@ namespace hce {
 namespace config {
 namespace timer {
 
-hce::config::scheduler::policy default_scheduling_policy(int prio=0);
-
 typedef hce::chrono::time_point (*algorithm_function_ptr)(
     const hce::chrono::time_point& now, 
     const hce::chrono::time_point& requested_timeout);
@@ -131,8 +129,8 @@ struct timer : public hce::service<timer>, public hce::printable {
     template <typename TIMEOUT>
     static inline hce::awt<bool> start(
             hce::sid& sid, 
-            const TIMEOUT& timeout, 
-            hce::config::scheduler::policy policy=config::timer::default_scheduling_policy()) {
+            const TIMEOUT& timeout)
+    {
         sid.make();
         auto awt = hce::service<timer>::get().start_(sid, timeout, policy);
         return awt;
@@ -167,11 +165,11 @@ private:
             hce::spinlock,
             hce::awt<bool>::interface>
     {
-        awaitable(hce::config::scheduler::policy policy);
+        awaitable(hce::config::priority::policy policy);
         virtual ~awaitable();
         static std::string info_name();
         std::string name() const;
-        hce::config::scheduler::policy scheduling_policy();
+        hce::config::priority::policy scheduling_policy();
         bool on_ready();
         void on_resume(void* m);
         bool get_result();
@@ -179,7 +177,7 @@ private:
     private:
         bool ready_; 
         bool result_;
-        hce::config::scheduler::policy policy_;
+        hce::config::priority::policy policy_;
         hce::spinlock slk_;
     };
 
@@ -209,12 +207,12 @@ private:
     hce::awt<bool> start_(
             hce::sid& sid, 
             const hce::chrono::time_point& timeout,
-            hce::config::scheduler::policy policy);
+            hce::config::priority::policy policy);
 
     hce::awt<bool> start_(
             hce::sid& sid, 
             const hce::chrono::duration& dur,
-            hce::config::scheduler::policy policy);
+            hce::config::priority::policy policy);
 
     bool running_(const hce::sid& sid);
     bool cancel_(const hce::sid& sid);
@@ -242,13 +240,11 @@ private:
  state (no need to track success when timer is uncancellable).
 
  @param timeout an hce::chrono::time_point or hce::chrono::duration when the sleep should time out 
- @param policy optional scheduling policy
+ @param policy optional scheduling priority policy
  @return an awaitable to join with the timer timing out or being cancelled
  */
 template <typename TIMEOUT>
-inline hce::awt<void> sleep(
-        const TIMEOUT& timeout, 
-        hce::config::scheduler::policy policy==config::timer::default_scheduling_policy()) 
+inline hce::awt<void> sleep(const TIMEOUT& timeout)
 {
     hce::sid sid;
 

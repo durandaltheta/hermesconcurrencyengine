@@ -99,7 +99,6 @@ struct coroutine : public printable {
     /// releases ownership of the managed handle and returns it
     std::coroutine_handle<> release();
     
-
     /// cleans up and resets the managed handle
     void reset();
 

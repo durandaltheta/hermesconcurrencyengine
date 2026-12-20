@@ -8,7 +8,6 @@
 #include "hce/type.hpp"
 #include "hce/alloc.hpp"
 #include "hce/fatal.hpp"
-#include "hce/config/scheduler.hpp"
 
 namespace hce {
 
@@ -79,7 +78,7 @@ struct awaitable : public printable {
      objects.
      */
     struct interface : public printable {
-        interface(hce::config::scheduler::policy p = {});
+        interface();
         interface(const interface& rhs) = delete;
         interface(interface&& rhs) = delete;
 
@@ -133,9 +132,6 @@ struct awaitable : public printable {
          @return the lock policy for the `resume()`er
          */
         virtual resume::policy resume_policy() const = 0;
-       
-        /// specify the scheduling policy
-        virtual hce::config::scheduler::policy scheduler_policy() const;
 
         /// acquire the awaitable's lock
         virtual void lock() = 0;
@@ -196,9 +192,6 @@ struct awaitable : public printable {
          Should not be called from on_ready()/on_resume().
          */
         bool detached();
-
-        /// exposed scheduling policy
-        hce::config::scheduler::policy policy;
 
     private:
         bool awaited_ = false;
@@ -390,7 +383,7 @@ struct awt : public awaitable {
 
     // the necessary additional operations required by an instance of awt<T>
     struct interface : public awaitable::interface {
-        interface(hce::config::scheduler::policy p={}) :
+        interface(hce::config::priority::policy p={}) :
             awaitable::interface(p)
         { }
 
@@ -477,7 +470,7 @@ struct awt<void> : public awaitable {
     typedef void value_type;
 
     struct interface : public awaitable::interface {
-        interface(hce::config::scheduler::policy p={}) :
+        interface(hce::config::priority::policy p={}) :
             awaitable::interface(p)
         { }
 

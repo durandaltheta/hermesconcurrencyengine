@@ -4,14 +4,6 @@
 #include "hce/logging.hpp"
 #include "hce/lifecycle.hpp"
 
-hce::config::scheduler::policy default_scheduling_policy(int prio) {
-    hce::config::scheduler::policy p;
-    // aggressively schedule to make timeouts more consistent
-    p.operation(hce::config::scheduler::policy::operation_e::LIFO);
-    p.priority(prio);
-    return p;
-}
-
 hce::chrono::time_point hce::timer::default_timeout_algorithm(
         const hce::chrono::time_point& now, 
         const hce::chrono::time_point& requested_timeout)
@@ -70,7 +62,7 @@ bool hce::timer::cancel(const hce::sid& sid) {
     return result;
 }
 
-hce::timer::awaitable::awaitable(hce::config::scheduler::policy policy) : 
+hce::timer::awaitable::awaitable(hce::config::priority::policy policy) : 
     hce::awaitable::lockable<
         hce::spinlock,
         hce::awt<bool>::interface>(
@@ -103,7 +95,7 @@ std::string hce::timer::awaitable::name() const {
     return awaitable::info_name(); 
 }
         
-hce::config::scheduler::policy 
+hce::config::priority::policy 
 hce::timer::awaitable::scheduling_policy() { 
     return policy_; 
 }
@@ -200,7 +192,7 @@ void hce::timer::init_() {
 hce::awt<bool> hce::timer::start_(
         hce::sid& sid, 
         const hce::chrono::time_point& timeout,
-        hce::config::scheduler::policy policy)
+        hce::config::priority::policy policy)
 {
     HCE_TRACE_METHOD_ENTER("start_",sid,timeout);
 
@@ -230,7 +222,7 @@ hce::awt<bool> hce::timer::start_(
 hce::awt<bool> hce::timer::start_(
         hce::sid& sid, 
         const hce::chrono::duration& dur,
-        hce::config::scheduler::policy policy) 
+        hce::config::priority::policy policy) 
 {
     HCE_LOW_METHOD_ENTER("start", sid, dur);
     return start_(sid, hce::chrono::now() + dur, policy);

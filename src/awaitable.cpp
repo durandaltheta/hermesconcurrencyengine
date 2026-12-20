@@ -220,7 +220,7 @@ bool hce::awaitable::interface::detached() {
 
 /// pass a resumed coroutine to its destination
 void hce::awaitable::interface::to_destination(std::coroutine_handle<> h) {
-    ((hce::scheduler*)destination_)->schedule_(std::move(h),this->scheduler_policy());
+    ((hce::scheduler*)destination_)->schedule_(std::move(h));
 }
 
 hce::awaitable::awaitable() : impl_(nullptr) {

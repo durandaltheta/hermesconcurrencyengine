@@ -60,28 +60,9 @@ hce::scheduler*& tl_this_scheduler();
 
 using coroutine_queue = std::unique_ptr<hce::list<std::coroutine_handle<>>>;
 
-struct coroutine_queues {
-    coroutine_queues();
-
-    /// maximum priority index
-    int max_priority();
-
-    // on enqueue that makes a queue go from empty to non-empty
-    void set(int priority);
-
-    // on dequeue that makes a queue go from non-empty to empty
-    void unset(int priority);
-
-    // select the highest priority that has work 
-    int highest();
-
-    std::vector<coroutine_queue> queues;
-    uint32_t active = 0;   // if bit i set then priority i has work
-};
-
 // the queue to the thread_local current scheduler, used for lockless reschedule
-coroutine_queues*&
-tl_this_scheduler_local_queues();
+coroutine_queue*&
+tl_this_scheduler_local_queue();
 
 template <typename T>
 struct joiner_base :
@@ -279,7 +260,7 @@ struct scheduler : public printable {
      awaitable.
      */
     struct migrater : public printable {
-        migrater(hce::scheduler& destination, hce::config::scheduler::policy policy);
+        migrater(hce::scheduler& destination);
         virtual ~migrater();
         static std::string info_name();
         std::string name() const;
@@ -289,7 +270,6 @@ struct scheduler : public printable {
 
     private: 
         hce::scheduler* destination_ = nullptr;
-        hce::config::scheduler::policy policy_;
     };
 
     /**
@@ -550,11 +530,11 @@ struct scheduler : public printable {
      mechanisms to block coroutines and synchronize operations.
 
      @param co a coroutine to schedule 
-     @param p optional policy configuration
+     @param p optional scheduling policy configuration
      @return an awaitable which when `co_await`ed will join with and return the result of the completed coroutine
      */
     template <typename T>
-    inline hce::awt<T> schedule(hce::co<T> co, hce::config::scheduler::policy p = {}) {
+    inline hce::awt<T> schedule(hce::co<T> co) {
         hce::awt<T> awt;
 
         if(co) [[likely]] {
@@ -610,7 +590,7 @@ private:
     void finalize_(std::shared_ptr<scheduler>& self);
 
     // handle validation is done at a higher level
-    void schedule_(std::coroutine_handle<> h, policy* p=nullptr);
+    void schedule_(std::coroutine_handle<> h);
 
     /*
      Suspend the scheduler. 
@@ -691,7 +671,7 @@ private:
     // holds detached awaitable memory
     orphanage orphanage_;
 
-    // Queues holding scheduled coroutine handles. Simpler to just use underlying 
+    // Queue holding scheduled coroutine handles. Simpler to just use underlying 
     // std::coroutine_handle than to utilize conversions between 
     // hce::coroutine and hce::co<T>. This object is a unique_ptr because it is 
     // routinely swapped between this object and the stack memory of the caller 
@@ -700,13 +680,50 @@ private:
     // thread_local memory caching isn't used for allocating the queue itself,
     // there's no reason to pull memory from the cache for something that is 
     // generally allocated for an entire process' lifecycle.
-    coroutine_queues coroutine_queues_;
+    coroutine_queue coroutine_queue_;
 
     // a weak_ptr to the scheduler's shared memory
     std::weak_ptr<scheduler> self_wptr_;
 
     friend struct hce::awaitable::interface;
 };
+
+namespace priority {
+
+/**
+ @brief manages schedulers configured for priority 
+
+ If the user requires prioritized scheduled work, they can use this object to 
+ enforce thread prioritization on scheduled coroutines.
+ */
+struct scheduler : hce::scheduler {
+    virtual ~scheduler();
+
+    static std::string info_name();
+    std::string name() const;
+
+    /**
+     @brief construct a priority scheduler 
+
+     Thread priority in the provided configuration is the base priority of the 
+     lowest priority hce::scheduler. Managed hce::schedulers have ascending 
+     thread priority past the base priority.
+     */
+    static std::unique_ptr<priority::scheduler> make(
+            hce::config::scheduler::config c = {});
+       
+    /// acquire the scheduler associated with a given policy's priority
+    hce::scheduler& get_scheduler(hce::config::scheduler::priority::policy policy={});
+
+private:
+    scheduler();
+
+    hce::config::scheduler::config base_cfg_;
+    hce::spinlock lk_;
+    std::vector<std::shared_ptr<scheduler::lifecycle>> schedulers_;
+};
+
+} // priority
 
 /**
  @brief call schedule() on a scheduler

@@ -28,7 +28,7 @@ struct key_map_t<key::scheduler> { using type = hce::scheduler; };
 
 template <>
 struct key_map_t<key::scheduler_local_queue> { 
-    using type = hce::detail::scheduler::coroutine_queues;
+    using type = hce::detail::scheduler::coroutine_queue;
 };
 
 }
