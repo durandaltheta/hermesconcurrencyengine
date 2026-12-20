@@ -522,3 +522,128 @@ TEST(scheduler, detach_does_not_crash_when_completed_from_other_thread) {
 
     EXPECT_TRUE(completed.load(std::memory_order_acquire));
 }
+
+// ---------------------------------------------------------------------------
+// Coverage for detach() on the awaitable returned by hce::schedule()
+//
+// schedule() returns an awt<T> owning a joiner<T>. detach() orphans that
+// joiner to the global scheduler. The joiner is graduated (and deleted) when
+// the scheduled coroutine completes and its cleanup handler resumes the
+// joiner. These tests ensure that path does not leave orphans that would
+// hang ~scheduler() / orphanage_.wait() at process exit.
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace schedule_detach {
+
+inline hce::co<int> co_return_int(int v, test::queue<int>& q) {
+    q.push(v);
+    co_return v;
+}
+
+inline hce::co<void> co_void_signal(test::queue<int>& q) {
+    q.push(1);
+    co_return;
+}
+
+inline hce::co<int> co_yield_then_return(int v, test::queue<int>& q) {
+    co_await hce::yield<void>();
+    q.push(v);
+    co_return v;
+}
+
+} // namespace schedule_detach
+} // namespace test
+
+TEST(scheduler, detach_schedule_result_value) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_return_int(42, q));
+    EXPECT_FALSE(awt.detached());
+    EXPECT_TRUE(awt.valid());
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+
+    // Prove the scheduled coroutine ran to the point of co_return.
+    // Graduation of the joiner happens in the coroutine cleanup that follows.
+    EXPECT_EQ(42, q.pop());
+}
+
+TEST(scheduler, detach_schedule_result_void) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_void_signal(q));
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+
+    EXPECT_EQ(1, q.pop());
+}
+
+TEST(scheduler, detach_schedule_result_after_yield) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_yield_then_return(7, q));
+    awt.detach();
+
+    EXPECT_EQ(7, q.pop());
+}
+
+TEST(scheduler, detach_already_completed_schedule_result) {
+    // Join first (operator T() waits and completes the joiner), then detach.
+    // Exercises the already-ready path inside detach() so the joiner is
+    // graduated immediately and does not linger in the orphanage.
+    auto awt = hce::schedule([]() -> hce::co<int> { co_return 99; }());
+    int result = awt;                 // blocks until complete
+    EXPECT_EQ(99, result);
+
+    EXPECT_FALSE(awt.detached());
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+}
+
+TEST(scheduler, detach_multiple_schedule_results) {
+    constexpr int N = 5;
+    test::queue<int> q;
+    std::vector<hce::awt<int>> awts;
+    awts.reserve(N);
+
+    for (int i = 0; i < N; ++i) {
+        awts.push_back(hce::schedule(
+            test::schedule_detach::co_return_int(i, q)));
+        awts.back().detach();
+        EXPECT_TRUE(awts.back().detached());
+        EXPECT_FALSE(awts.back().valid());
+    }
+
+    // Drain all signals. Order is not guaranteed.
+    std::vector<int> got;
+    got.reserve(N);
+    for (int i = 0; i < N; ++i) {
+        got.push_back(q.pop());
+    }
+    std::sort(got.begin(), got.end());
+    for (int i = 0; i < N; ++i) {
+        EXPECT_EQ(i, got[i]);
+    }
+}
+
+TEST(scheduler, detach_schedule_on_local_scheduler) {
+    // detach() always orphans to scheduler::get() (the global one), even when
+    // the coroutine was scheduled on a different scheduler. The local
+    // scheduler must still be able to shut down cleanly.
+    test::queue<int> q;
+    auto lf = hce::scheduler::make();
+    std::shared_ptr<hce::scheduler> sch = lf->get_scheduler();
+
+    auto awt = sch->schedule(test::schedule_detach::co_return_int(5, q));
+    awt.detach();
+
+    EXPECT_EQ(5, q.pop());
+    // lf destructor will halt + join the local scheduler thread.
+    // The detached joiner is owned by the global scheduler's orphanage and
+    // will have been graduated by the time this returns (or shortly after).
+}
