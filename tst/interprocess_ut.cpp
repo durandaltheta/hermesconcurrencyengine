@@ -948,3 +948,198 @@ TEST(interprocess, ring_size_too_large) {
     (void)host_awt;
     (void)join_awt;
 }
+
+// ---------------------------------------------------------------------------
+// Helpers for segmented / partial send tests
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace interprocess {
+
+/// Drive a send that must cross the ring boundary.
+/// Uses send_all so the implementation is forced to loop (or, once
+/// send is single-shot, the caller would loop). Peer is already
+/// scheduled and draining.
+hce::co<void> segmented_send(
+    hce::interprocess::connection& host_conn,
+    std::vector<std::byte> payload,
+    test::queue<std::string>& status)
+{
+    if(auto ec = co_await host_conn.send_all(std::span(payload))) {
+        status.push("send_all failed: " + ec.message());
+        co_return;
+    }
+    status.push("ok");
+    co_return;
+}
+
+hce::co<void> segmented_recv(
+    hce::interprocess::connection& join_conn,
+    size_t expect,
+    test::queue<std::vector<std::byte>>& out,
+    test::queue<std::string>& status)
+{
+    std::vector<std::byte> buf(expect);
+    auto n = co_await join_conn.recv_all(std::span(buf));
+
+    if(!n) {
+        status.push("recv_all failed: " + n.error().message());
+        out.push(std::vector<std::byte>{});
+        co_return;
+    }
+
+    if(n.value() != expect) {
+        status.push("short recv: " + std::to_string(n.value()));
+        out.push(std::vector<std::byte>{});
+        co_return;
+    }
+
+    status.push("ok");
+    out.push(std::move(buf));
+    co_return;
+}
+
+} // interprocess
+} // test
+
+/// Payload larger than the ring. The send side must make multiple
+/// write_some calls (segmented). Concurrent receiver drains the ring
+/// so the send can complete.
+TEST(interprocess, segmented_send_larger_than_ring) {
+    hce::interprocess::config cfg;
+    cfg.ring_bytes = 4096;                  // minimum power-of-two
+
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen(
+        {"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+    ASSERT_TRUE(host_conn.valid());
+    ASSERT_TRUE(join_conn.valid());
+
+    // 3x ring so at least two wrap / wait cycles are required.
+    const size_t total = cfg.ring_bytes * 3;
+    std::vector<std::byte> payload(total);
+    for(size_t i = 0; i < total; ++i) {
+        payload[i] = static_cast<std::byte>(i & 0xff);
+    }
+
+    test::queue<std::string> send_status;
+    test::queue<std::string> recv_status;
+    test::queue<std::vector<std::byte>> recv_data;
+
+    // Start the receiver first so it is ready to drain.
+    auto recv_awt = hce::schedule(
+        test::interprocess::segmented_recv(
+            join_conn, total, recv_data, recv_status));
+
+    auto send_awt = hce::schedule(
+        test::interprocess::segmented_send(
+            host_conn, payload, send_status));
+
+    EXPECT_EQ(send_status.pop(), "ok");
+    EXPECT_EQ(recv_status.pop(), "ok");
+
+    auto got = recv_data.pop();
+    ASSERT_EQ(got.size(), total);
+    EXPECT_EQ(std::memcmp(got.data(), payload.data(), total), 0);
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)send_awt;
+    (void)recv_awt;
+}
+
+/// Fill the ring completely, then issue another send that can only
+/// make progress after the peer has read some bytes. Verifies the
+/// wait/wake path used by a partial (or looping) send.
+TEST(interprocess, send_waits_until_space_available) {
+    hce::interprocess::config cfg;
+    cfg.ring_bytes = 4096;
+
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen(
+        {"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::interprocess::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::interprocess::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+
+    // Fill the ring exactly.
+    std::vector<std::byte> full(cfg.ring_bytes, std::byte{0xab});
+    test::queue<std::string> fill_status;
+
+    auto fill_awt = hce::schedule(
+        test::interprocess::segmented_send(
+            host_conn, full, fill_status));   
+    EXPECT_EQ(fill_status.pop(), "ok");
+
+    // Now the ring is full. A further send must wait for space.
+    std::vector<std::byte> more(cfg.ring_bytes / 2, std::byte{0xcd});
+    test::queue<std::string> more_status;
+    test::queue<std::vector<std::byte>> drained;
+
+    // Start the blocking send first.
+    auto more_awt = hce::schedule(
+        test::interprocess::segmented_send(
+            host_conn, more, more_status));
+
+    // Then drain enough for it to complete.
+    auto drain_awt = hce::schedule(
+        test::interprocess::segmented_recv(
+            join_conn,
+            cfg.ring_bytes + more.size(),
+            drained,
+            dummy));
+
+    EXPECT_EQ(more_status.pop(), "ok");
+
+    auto got = drained.pop();
+    ASSERT_EQ(got.size(), cfg.ring_bytes + more.size());
+
+    // First ring_bytes are the fill pattern, rest is the second send.
+    EXPECT_TRUE(std::all_of(
+        got.begin(), got.begin() + cfg.ring_bytes,
+        [](std::byte b){ return b == std::byte{0xab}; }));
+    EXPECT_TRUE(std::all_of(
+        got.begin() + cfg.ring_bytes, got.end(),
+        [](std::byte b){ return b == std::byte{0xcd}; }));
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)fill_awt;
+    (void)more_awt;
+    (void)drain_awt;
+}
