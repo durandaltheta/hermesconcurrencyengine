@@ -62,7 +62,7 @@ bool hce::timer::cancel(const hce::sid& sid) {
     return result;
 }
 
-hce::timer::awaitable::awaitable(hce::config::priority::policy policy) : 
+hce::timer::awaitable::awaitable() : 
     hce::awaitable::lockable<
         hce::spinlock,
         hce::awt<bool>::interface>(
@@ -70,8 +70,7 @@ hce::timer::awaitable::awaitable(hce::config::priority::policy policy) :
             hce::awaitable::await::policy::defer,
             hce::awaitable::resume::policy::lock),
     ready_(false),
-    result_(false),
-    policy_(policy)
+    result_(false)
 { 
     HCE_MED_CONSTRUCTOR();
 }
@@ -95,11 +94,6 @@ std::string hce::timer::awaitable::name() const {
     return awaitable::info_name(); 
 }
         
-hce::config::priority::policy 
-hce::timer::awaitable::scheduling_policy() { 
-    return policy_; 
-}
-
 bool hce::timer::awaitable::on_ready() { 
     HCE_MED_METHOD_BODY("on_ready",ready_);
     return ready_; 
@@ -191,13 +185,12 @@ void hce::timer::init_() {
 
 hce::awt<bool> hce::timer::start_(
         hce::sid& sid, 
-        const hce::chrono::time_point& timeout,
-        hce::config::priority::policy policy)
+        const hce::chrono::time_point& timeout)
 {
     HCE_TRACE_METHOD_ENTER("start_",sid,timeout);
 
     // allocate and construct the timer service awaitable
-    auto awt = new hce::timer::awaitable(policy);
+    auto awt = new hce::timer::awaitable;
 
     // allocate and construct timer using default `new` (don't need to steal 
     // from calling thread's memory cache
@@ -221,11 +214,10 @@ hce::awt<bool> hce::timer::start_(
 
 hce::awt<bool> hce::timer::start_(
         hce::sid& sid, 
-        const hce::chrono::duration& dur,
-        hce::config::priority::policy policy) 
+        const hce::chrono::duration& dur)
 {
     HCE_LOW_METHOD_ENTER("start", sid, dur);
-    return start_(sid, hce::chrono::now() + dur, policy);
+    return start_(sid, hce::chrono::now() + dur);
 }
 
 bool hce::timer::running_(const hce::sid& sid) {

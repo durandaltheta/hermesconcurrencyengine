@@ -165,11 +165,10 @@ private:
             hce::spinlock,
             hce::awt<bool>::interface>
     {
-        awaitable(hce::config::priority::policy policy);
+        awaitable();
         virtual ~awaitable();
         static std::string info_name();
         std::string name() const;
-        hce::config::priority::policy scheduling_policy();
         bool on_ready();
         void on_resume(void* m);
         bool get_result();
@@ -177,7 +176,6 @@ private:
     private:
         bool ready_; 
         bool result_;
-        hce::config::priority::policy policy_;
         hce::spinlock slk_;
     };
 
