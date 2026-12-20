@@ -178,11 +178,28 @@ struct awaitable : public printable {
          */
         virtual void on_resume(void* m) = 0;
 
+        /**
+         @brief set the awaitable as detached 
+
+         Orphan this awaitable to the scheduler returned by 
+         `hce::scheduler::get()`. That scheduler will *block* until all orphaned 
+         awaitables are completed.
+         */
+        void detach();
+
+        /**
+         @brief returns true if detach() was called, handling is implementation specific
+
+         Should not be called from on_ready()/on_resume().
+         */
+        bool detached();
+
     private:
         bool awaited_ = false;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;
+        void* orphanage_ = nullptr;
     };
 
     /**
@@ -301,6 +318,16 @@ struct awaitable : public printable {
      */
     void wait();
 
+    /**
+     @brief set the awaitable as detached 
+     */
+    void detach();
+
+    /**
+     @brief returns true if detach() was called 
+     */
+    bool detached();
+
 protected:
     /*
      Construct an awaitable with some allocated awaitable::implementation 
@@ -333,7 +360,7 @@ private:
 
  Likewise, when a coroutine `co_await`s on this object the coroutine will 
  suspend until the operation completes. If a coroutine fails to `co_await` the 
- object and it is destroyed within a coroutine then an exception will be thrown.
+ object and it is destroyed within a coroutine then the program will terminate.
 
  The result of the awaitable operation is of type `T`, which will be returned 
  to a coroutine from the `co_await` expression or can be converted directly to 

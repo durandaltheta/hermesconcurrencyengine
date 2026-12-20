@@ -13,6 +13,7 @@
 #include <string>
 #include <sstream>
 #include <thread>
+#include <set>
 
 // local 
 #include "hce/base.hpp"
@@ -61,31 +62,51 @@ hce::scheduler*& tl_this_scheduler();
 std::unique_ptr<hce::list<std::coroutine_handle<>>>*& 
 tl_this_scheduler_local_queue();
 
-/*
- An implementation of hce::awt<T>::interface capable of joining a coroutine 
-
- Requires implementation for awaitable::interface::destination().
- */
 template <typename T>
-struct joiner : 
-    public hce::awaitable::lockable<
+struct joiner_base :
+    hce::awaitable::lockable<
         hce::spinlock,
         typename hce::awt<T>::interface>
 {
-    joiner(hce::co<T>& co) :
+    joiner_base(
+            void* address,
+            hce::cleanup& cln, 
+            hce::cleanup::operation op) :
         hce::awaitable::lockable<
             hce::spinlock,
             typename hce::awt<T>::interface>(
                 lk_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
-        ready_(false),
-        address_(co.address())
-    { 
+            address_(address)
+    {
         // install a cleanup handler to resume the returned awaitable when 
         // the coroutine goes out of scope 
-        hce::get_promise(co).install(&joiner<T>::cleanup, this);
+        cln.install(op, this);
     }
+
+    virtual ~joiner_base(){}
+    inline bool on_ready() { return ready_; }
+    inline void* address() const { return address_; }
+
+private:
+    spinlock lk_;
+    void* address_;
+
+protected: 
+    bool ready_ = false;
+};
+
+/*
+ An implementation of hce::awt<T>::interface capable of joining a coroutine 
+
+ Requires implementation for awaitable::interface::destination().
+ */
+template <typename T>
+struct joiner : joiner_base<T> {
+    joiner(hce::co<T>& co) :
+        joiner_base<T>(co.address(), hce::get_promise(co), &joiner<T>::cleanup)
+    { }
 
     virtual ~joiner(){}
 
@@ -94,22 +115,22 @@ struct joiner :
     }
 
     inline std::string name() const { return joiner<T>::info_name(); }
-    inline void* address() const { return address_; }
-    inline bool on_ready() { return ready_; }
 
     inline void on_resume(void* m) { 
-        ready_ = true;
+        this->ready_ = true;
 
         if(m) [[likely]] { 
             // move the unique pointer from the promise to this object
             hce::unique_ptr<T>* result = static_cast<hce::unique_ptr<T>*>(m);
             t_ = std::move(*result); 
-        } 
+        } else if(this->detached()) [[unlikely]] {
+            t_.reset(new T{});
+        }
     }
 
     inline T get_result() { 
         if(!t_) [[unlikely]] { 
-            throw awaitable_destroyed_without_joining_result(address_, this); 
+            throw awaitable_destroyed_without_joining_result(this->address(), this); 
         }
 
         return std::move(*t_); 
@@ -143,31 +164,15 @@ private:
         } 
     };
 
-    spinlock lk_;
-    bool ready_;
-    void* address_;
     hce::unique_ptr<T> t_;
 };
 
 // joiner variant for coroutine returning void 
 template <>
-struct joiner<void> : 
-    public hce::awaitable::lockable<
-        hce::spinlock,
-        typename hce::awt<void>::interface>
-{
+struct joiner<void> : joiner_base<void> {
     joiner(hce::co<void>& co) :
-        hce::awaitable::lockable<
-            hce::spinlock,
-            typename hce::awt<void>::interface>(
-                lk_,
-                hce::awaitable::await::policy::defer,
-                hce::awaitable::resume::policy::lock),
-        ready_(false),
-        address_(co.address())
-    { 
-        hce::get_promise(co).install(&joiner<void>::cleanup, this);
-    }
+        joiner_base<void>(co.address(), hce::get_promise(co), &joiner<void>::cleanup)
+    { }
 
     virtual ~joiner(){}
     
@@ -176,18 +181,12 @@ struct joiner<void> :
     }
 
     inline std::string name() const { return joiner<void>::info_name(); }
-    inline void* address() const { return address_; }
-    inline bool on_ready() { return ready_; }
-    inline void on_resume(void* m) { ready_ = true; }
+    inline void on_resume(void* m) { this->ready_ = true; }
 
 private:
     static inline void cleanup(hce::cleanup::data& data) { 
         static_cast<hce::detail::scheduler::joiner<void>*>(data.install)->resume(nullptr);
     }
-
-    spinlock lk_;
-    bool ready_;
-    void* address_;
 };
 
 }
@@ -455,7 +454,7 @@ struct scheduler : public printable {
     /**
      @brief retrieve some running scheduler
 
-     Prefer `scheduler::local()`, falling back to `scheduler::global::serviec`.
+     Prefer `scheduler::local()`, falling back to `scheduler::global::service`.
 
      Useful when some scheduler is required, but a specific scheduler is not. 
      Additionally, operating on the current thread's scheduler (with 
@@ -564,6 +563,24 @@ struct scheduler : public printable {
     migrater migrate();
  
 private:
+    // manages detached awaitables
+    struct orphanage {
+        orphanage();
+        void orphan(hce::awaitable::interface*);
+        void graduate(hce::awaitable::interface*);
+        void wait();
+
+        hce::spinlock lk_; 
+        bool waiting_ = false;
+
+        // detached awaitables
+        std::set<hce::awaitable::interface*> awts_;
+       
+        // condition for waiting on detached coroutines
+        std::condition_variable_any cv_;
+
+    };
+
     scheduler(const hce::config::scheduler::config& cfg);
 
     // finish initializing and configuring the scheduler
@@ -647,6 +664,9 @@ private:
 
     // condition for when scheduled operation state changes
     std::condition_variable_any coroutines_cv_;
+
+    // holds detached awaitable memory
+    orphanage orphanage_;
 
     // Queue holding scheduled coroutine handles. Simpler to just use underlying 
     // std::coroutine_handle than to utilize conversions between 

@@ -64,7 +64,7 @@ class local : public hce::service<local> {
 
         // the pointers associated with a given hce::thread::key are stored in 
         // this lookup table
-        std::array<void*, key::FINAL> lookup;
+        std::array<void*, hce::thread::key::FINAL> lookup;
     };
 
 public:

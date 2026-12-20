@@ -14,6 +14,7 @@ struct cleanup {
 
     /// cleanup operation 
     using operation = void (*)(data&);
+    using key = void*;
 
     cleanup();
     virtual ~cleanup();
@@ -27,9 +28,16 @@ struct cleanup {
      executed FILO (first in, last out).
 
      @param op a cleanup operation function pointer 
-     @param arg some arbitrary data to be passed to `co` in the `cleanup_data` struct
+     @param arg some arbitrary data to be passed to `co` in the `cleanup_data` struct 
+     @return the key to uninstall the operation
      */
-    void install(operation op, void* arg);
+    key install(operation op, void* arg);
+
+    /**
+     @brief uninstall an installed operation 
+     @param k the install key
+     */
+    void uninstall(key k);
 
     /**
      @brief execute any installed callback operations

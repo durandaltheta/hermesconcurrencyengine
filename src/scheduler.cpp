@@ -215,7 +215,10 @@ hce::scheduler::global::global() :
     HCE_HIGH_CONSTRUCTOR();
 }
 
-hce::scheduler::~scheduler() { HCE_HIGH_DESTRUCTOR(); }
+hce::scheduler::~scheduler() { 
+    HCE_HIGH_DESTRUCTOR(); 
+    orphanage_.wait();
+}
 
 std::string hce::scheduler::info_name() { return "hce::scheduler"; }
 std::string hce::scheduler::name() const { return scheduler::info_name(); }
@@ -311,6 +314,47 @@ size_t hce::scheduler::reusable_coroutine_handle_limit() const {
 
 hce::scheduler::migrater hce::scheduler::migrate() {
     return hce::scheduler::migrater(*this);
+}
+
+hce::scheduler::orphanage::orphanage() { }
+
+void hce::scheduler::orphanage::orphan(hce::awaitable::interface* awt) { 
+    std::lock_guard<hce::spinlock> lk(lk_);
+    awts_.insert(awt);
+}
+
+void hce::scheduler::orphanage::graduate(hce::awaitable::interface* awt) {
+    bool notify = false;
+    
+    {
+        std::lock_guard<hce::spinlock> lk(lk_);
+        auto it = awts_.find(awt);
+
+        if(it != awts_.end()) {
+            awts_.erase(it);
+        }
+            
+        delete awt;
+
+        if(awts_.empty() && waiting_) {
+            notify = true;
+        }
+    }
+
+    if(notify) {
+        cv_.notify_one();
+    }
+}
+
+void hce::scheduler::orphanage::wait() {
+    std::unique_lock<hce::spinlock> lk(lk_);
+    waiting_ = true;
+
+    while(awts_.size()) {
+        cv_.wait(lk);
+    }
+
+    waiting_ = false;
 }
 
 hce::scheduler::scheduler(const hce::config::scheduler::config& cfg) : 

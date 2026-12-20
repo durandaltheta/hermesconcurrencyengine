@@ -120,6 +120,7 @@ void hce::awaitable::interface::resume(void* m) {
     // acquire the lock
     if(rp == resume::policy::lock){ this->lock(); }
 
+
     // call the custom resumption code
     this->on_resume(m); 
 
@@ -132,8 +133,12 @@ void hce::awaitable::interface::resume(void* m) {
         // coroutine can be rescheduled where this can cause an error 
         // otherwise in "no-lock" scenarios.
         auto h = this->handle_;
+
         this->handle_ = std::coroutine_handle<>();
+
         if(rp != resume::policy::no_lock) { this->unlock(); }
+
+        // resume the coroutine
         this->to_destination(h);
     } else [[unlikely]] {
         if(this->tt_) [[unlikely]] { 
@@ -143,8 +148,21 @@ void hce::awaitable::interface::resume(void* m) {
             this->tt_ = nullptr;
             if(rp == resume::policy::no_lock) { tt->unblock(); }
             else { tt->unblock(*this); }
+        } else if(this->orphanage_) [[unlikely]] {
+            HCE_TRACE_METHOD_BODY("resume","detached");
+
+            // take a stack copy of this memory as it may become volatile 
+            auto orph = (hce::scheduler::orphanage*)this->orphanage_;
+
+            // this was called on a detached awaitable
+            if(rp != resume::policy::no_lock) { this->unlock(); }
+
+            // WARNING this deletes this memory so NO FURTHER reads or writes to 
+            // members of `this` are legal!
+            orph->graduate(this);
         } else [[likely]] {
             HCE_TRACE_METHOD_BODY("resume","not blocked");
+
             // this was called before blocking occurred
             if(rp != resume::policy::no_lock) { this->unlock(); }
         }
@@ -163,6 +181,41 @@ void hce::awaitable::interface::on_suspend() {
     if(tl_sch) {
         this->destination_ = (void*)tl_sch;
     }
+}
+
+void hce::awaitable::interface::detach() {
+    auto rp = this->resume_policy();
+
+    if (rp == resume::policy::lock) { this->lock(); }
+
+    this->orphanage_ = (void*)&(hce::scheduler::get().orphanage_);
+    auto orph = ((hce::scheduler::orphanage*)(this->orphanage_));
+
+    // Already completed? Graduate now so it doesn't linger and hang shutdown.
+    bool already_ready = this->on_ready();
+
+    if (rp == resume::policy::lock) { this->unlock(); }
+
+    orph->orphan(this);
+
+    if (already_ready) {
+        // graduate() deletes `this`; no further member access is legal.
+        orph->graduate(this);
+    }
+}
+
+bool hce::awaitable::interface::detached() {
+    bool result = false;
+    auto rp = this->resume_policy();
+
+    // acquire the lock
+    if(rp == resume::policy::lock){ this->lock(); }
+
+    result = (bool)(this->orphanage_);
+
+    if(rp == resume::policy::lock){ this->unlock(); }
+
+    return result;
 }
 
 /// pass a resumed coroutine to its destination
@@ -224,6 +277,23 @@ void hce::awaitable::wait() {
         }
     } else {
         HCE_TRACE_METHOD_BODY("wait","nothing to do");
+    }
+}
+
+void hce::awaitable::detach() {
+    HCE_MIN_METHOD_ENTER("detach");
+    if(impl_) {
+        impl_->detach();
+        impl_.release();
+    }
+}
+
+bool hce::awaitable::detached() {
+    HCE_MIN_METHOD_ENTER("detached");
+    if(impl_) {
+        return impl_->detached();
+    } else {
+        return true;
     }
 }
 

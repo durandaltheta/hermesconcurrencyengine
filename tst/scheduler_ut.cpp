@@ -382,3 +382,321 @@ TEST(scheduler, migrate) {
     // join with scheduled coroutine
     sch1->schedule(helper::op(sch1, sch2, schg));
 }
+
+namespace test {
+namespace awaitable {
+
+// Minimal lockable awaitable that can be completed externally by calling complete().
+// Used to exercise detach/orphanage without involving a real coroutine.
+struct controllable_awaitable :
+    public hce::awaitable::lockable<
+        hce::spinlock,
+        hce::awt<int>::interface>
+{
+    controllable_awaitable(std::atomic<bool>* completed_flag = nullptr) :
+        hce::awaitable::lockable<
+            hce::spinlock,
+            hce::awt<int>::interface>(
+                slk_,
+                hce::awaitable::await::policy::defer,
+                hce::awaitable::resume::policy::lock),
+        completed_(completed_flag)
+    {}
+
+    bool on_ready() override { return ready_; }
+    void on_resume(void*) override {
+        ready_ = true;
+        if (completed_) {
+            completed_->store(true, std::memory_order_release);
+        }
+    }
+    int get_result() override { return 42; }
+
+    // Drive completion the same way services do.
+    void complete() { this->resume(nullptr); }
+
+private:
+    hce::spinlock slk_;
+    bool ready_ = false;
+    std::atomic<bool>* completed_ = nullptr;
+};
+
+} // namespace awaitable
+} // namespace test
+
+// ---------------------------------------------------------------------------
+// Tests
+//
+// Notes on detach():
+// - awt::detach() calls the implementation's detach() then releases the
+//   unique_ptr (ownership transfers to the scheduler orphanage).
+// - The implementation orphans itself to hce::scheduler::get().orphanage_.
+// - On resume() the orphanage graduates the awaitable (erases + deletes it).
+// - scheduler::~scheduler() calls orphanage_.wait(), blocking until the set is empty.
+//
+// All tests must complete every detached awaitable before returning.
+// Otherwise the global scheduler's destructor (run at process exit) will hang.
+// ---------------------------------------------------------------------------
+
+TEST(scheduler, detach_marks_detached_and_releases_ownership) {
+    auto* impl = new test::awaitable::controllable_awaitable();
+    hce::awt<int> awt(impl);
+
+    EXPECT_FALSE(awt.detached());
+    EXPECT_TRUE(awt.valid());
+
+    awt.detach();
+
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());   // unique_ptr released
+
+    // Must complete so the orphanage can delete the implementation.
+    impl->complete();
+}
+
+TEST(scheduler, detached_awaitable_graduates_on_resume) {
+    std::atomic<bool> completed{false};
+    auto* impl = new test::awaitable::controllable_awaitable(&completed);
+    hce::awt<int> awt(impl);
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+
+    impl->complete();
+    EXPECT_TRUE(completed.load(std::memory_order_acquire));
+}
+
+TEST(scheduler, multiple_detached_awaitables_all_graduate) {
+    constexpr int N = 4;
+    std::vector<test::awaitable::controllable_awaitable*> impls;
+    std::vector<std::atomic<bool>> flags(N);
+
+    for(int i = 0; i < N; ++i) {
+        flags[i].store(false);
+        auto* impl = new test::awaitable::controllable_awaitable(&flags[i]);
+        hce::awt<int> awt(impl);
+        awt.detach();
+        impls.push_back(impl);
+    }
+
+    // Complete in reverse order.
+    for(int i = N - 1; i >= 0; --i) {
+        impls[i]->complete();
+        EXPECT_TRUE(flags[i].load(std::memory_order_acquire));
+    }
+}
+
+TEST(scheduler, detach_already_completed_awaitable) {
+    auto* impl = new test::awaitable::controllable_awaitable();
+    impl->complete();   // complete before detach
+
+    hce::awt<int> awt(impl);
+    EXPECT_FALSE(awt.detached());
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+    // already completed; graduate path should still be safe
+}
+
+TEST(scheduler, detached_query_on_empty_awaitable) {
+    hce::awt<int> empty;
+    EXPECT_TRUE(empty.detached());   // no impl => considered detached
+    EXPECT_FALSE(empty.valid());
+
+    empty.detach();                  // no-op
+    EXPECT_TRUE(empty.detached());
+}
+
+TEST(scheduler, detach_does_not_crash_when_completed_from_other_thread) {
+    std::atomic<bool> completed{false};
+    auto* impl = new test::awaitable::controllable_awaitable(&completed);
+    hce::awt<int> awt(impl);
+    awt.detach();
+
+    std::thread t([impl] {
+        impl->complete();
+    });
+
+    t.join();
+
+    EXPECT_TRUE(completed.load(std::memory_order_acquire));
+}
+
+// ---------------------------------------------------------------------------
+// Coverage for detach() on the awaitable returned by hce::schedule()
+//
+// schedule() returns an awt<T> owning a joiner<T>. detach() orphans that
+// joiner to the global scheduler. The joiner is graduated (and deleted) when
+// the scheduled coroutine completes and its cleanup handler resumes the
+// joiner. These tests ensure that path does not leave orphans that would
+// hang ~scheduler() / orphanage_.wait() at process exit.
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace schedule_detach {
+
+inline hce::co<int> co_return_int(int v, test::queue<int>& q) {
+    q.push(v);
+    co_return v;
+}
+
+inline hce::co<void> co_void_signal(test::queue<int>& q) {
+    q.push(1);
+    co_return;
+}
+
+inline hce::co<int> co_yield_then_return(int v, test::queue<int>& q) {
+    co_await hce::yield<void>();
+    q.push(v);
+    co_return v;
+}
+
+} // namespace schedule_detach
+} // namespace test
+
+TEST(scheduler, detach_schedule_result_value) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_return_int(42, q));
+    EXPECT_FALSE(awt.detached());
+    EXPECT_TRUE(awt.valid());
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+
+    // Prove the scheduled coroutine ran to the point of co_return.
+    // Graduation of the joiner happens in the coroutine cleanup that follows.
+    EXPECT_EQ(42, q.pop());
+}
+
+TEST(scheduler, detach_schedule_result_void) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_void_signal(q));
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+
+    EXPECT_EQ(1, q.pop());
+}
+
+TEST(scheduler, detach_schedule_result_after_yield) {
+    test::queue<int> q;
+
+    auto awt = hce::schedule(test::schedule_detach::co_yield_then_return(7, q));
+    awt.detach();
+
+    EXPECT_EQ(7, q.pop());
+}
+
+TEST(scheduler, detach_already_completed_schedule_result) {
+    // Join first (operator T() waits and completes the joiner), then detach.
+    // Exercises the already-ready path inside detach() so the joiner is
+    // graduated immediately and does not linger in the orphanage.
+    auto awt = hce::schedule([]() -> hce::co<int> { co_return 99; }());
+    int result = awt;                 // blocks until complete
+    EXPECT_EQ(99, result);
+
+    EXPECT_FALSE(awt.detached());
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+}
+
+TEST(scheduler, detach_multiple_schedule_results) {
+    constexpr int N = 5;
+    test::queue<int> q;
+    std::vector<hce::awt<int>> awts;
+    awts.reserve(N);
+
+    for (int i = 0; i < N; ++i) {
+        awts.push_back(hce::schedule(
+            test::schedule_detach::co_return_int(i, q)));
+        awts.back().detach();
+        EXPECT_TRUE(awts.back().detached());
+        EXPECT_FALSE(awts.back().valid());
+    }
+
+    // Drain all signals. Order is not guaranteed.
+    std::vector<int> got;
+    got.reserve(N);
+    for (int i = 0; i < N; ++i) {
+        got.push_back(q.pop());
+    }
+    std::sort(got.begin(), got.end());
+    for (int i = 0; i < N; ++i) {
+        EXPECT_EQ(i, got[i]);
+    }
+}
+
+TEST(scheduler, detach_schedule_on_local_scheduler) {
+    // detach() always orphans to scheduler::get() (the global one) when 
+    // executing `detach()` outside a coroutine, even when the coroutine was 
+    // scheduled on a different scheduler. The local scheduler must still be 
+    // able to shut down cleanly.
+    test::queue<int> q;
+    auto lf = hce::scheduler::make();
+    std::shared_ptr<hce::scheduler> sch = lf->get_scheduler();
+
+    auto awt = sch->schedule(test::schedule_detach::co_return_int(5, q));
+    awt.detach();
+
+    EXPECT_EQ(5, q.pop());
+    // lf destructor will halt + join the local scheduler thread.
+    // The detached joiner is owned by the global scheduler's orphanage and
+    // will have been graduated by the time this returns (or shortly after).
+}
+
+// ---------------------------------------------------------------------------
+// Coverage for scheduler::get() when called from inside a running scheduler.
+//
+// get() returns the thread_local scheduler when scheduler::in() is true,
+// falling back to the global scheduler only when called from outside.
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace scheduler_get {
+
+inline hce::co<void> check_get_returns_local(
+        hce::scheduler* expected_local,
+        hce::scheduler* expected_global,
+        test::queue<int>& q)
+{
+    // We are executing on expected_local, so in() must be true and
+    // get() must return that same thread_local scheduler, not the global one.
+    EXPECT_TRUE(hce::scheduler::in());
+    EXPECT_EQ(expected_local, &(hce::scheduler::local()));
+    EXPECT_EQ(expected_local, &(hce::scheduler::get()));
+    EXPECT_NE(expected_global, &(hce::scheduler::get()));
+
+    q.push(1);
+    co_return;
+}
+
+} // namespace scheduler_get
+} // namespace test
+
+TEST(scheduler, get_returns_thread_local_when_in_scheduler) {
+    auto lf = hce::scheduler::make();
+    hce::scheduler* local_sch = &(lf->get_scheduler());
+    hce::scheduler* global_sch =
+        &(hce::service<hce::scheduler::global>::get().get_scheduler());
+
+    EXPECT_NE(local_sch, global_sch);
+
+    // Outside a scheduler, get() must fall back to the global one.
+    EXPECT_FALSE(hce::scheduler::in());
+    EXPECT_EQ(global_sch, &(hce::scheduler::get()));
+
+    test::queue<int> q;
+    auto awt = local_sch->schedule(
+        test::scheduler_get::check_get_returns_local(local_sch, global_sch, q));
+
+    // Wait for the coroutine to finish its checks.
+    EXPECT_EQ(1, q.pop());
+
+    // Join so the joiner is completed before the local scheduler shuts down.
+    awt.wait();
+}
