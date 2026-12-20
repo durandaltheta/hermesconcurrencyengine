@@ -4,6 +4,13 @@
 #include "hce/logging.hpp"
 #include "hce/lifecycle.hpp"
 
+hce::config::scheduler::policy default_scheduling_policy() {
+    hce::config::scheduler::policy p;
+    // aggressively schedule to make timeouts more consistent
+    p.operation(hce::config::scheduler::policy::operation_e::LIFO);
+    return p;
+}
+
 hce::chrono::time_point hce::timer::default_timeout_algorithm(
         const hce::chrono::time_point& now, 
         const hce::chrono::time_point& requested_timeout)
@@ -62,7 +69,7 @@ bool hce::timer::cancel(const hce::sid& sid) {
     return result;
 }
 
-hce::timer::awaitable::awaitable() : 
+hce::timer::awaitable::awaitable(hce::config::scheduler::policy policy) : 
     hce::awaitable::lockable<
         hce::spinlock,
         hce::awt<bool>::interface>(
@@ -70,7 +77,8 @@ hce::timer::awaitable::awaitable() :
             hce::awaitable::await::policy::defer,
             hce::awaitable::resume::policy::lock),
     ready_(false),
-    result_(false)
+    result_(false),
+    policy_(policy)
 { 
     HCE_MED_CONSTRUCTOR();
 }
@@ -92,6 +100,11 @@ std::string hce::timer::awaitable::info_name() {
 
 std::string hce::timer::awaitable::name() const { 
     return awaitable::info_name(); 
+}
+        
+hce::config::scheduler::policy 
+hce::timer::awaitable::scheduling_policy() { 
+    return policy_; 
 }
 
 bool hce::timer::awaitable::on_ready() { 
@@ -185,12 +198,13 @@ void hce::timer::init_() {
 
 hce::awt<bool> hce::timer::start_(
         hce::sid& sid, 
-        const hce::chrono::time_point& timeout)
+        const hce::chrono::time_point& timeout,
+        hce::config::scheduler::policy policy)
 {
     HCE_TRACE_METHOD_ENTER("start_",sid,timeout);
 
     // allocate and construct the timer service awaitable
-    auto awt = new hce::timer::awaitable;
+    auto awt = new hce::timer::awaitable(policy);
 
     // allocate and construct timer using default `new` (don't need to steal 
     // from calling thread's memory cache
@@ -212,9 +226,13 @@ hce::awt<bool> hce::timer::start_(
     return hce::awt<bool>(awt);
 }
 
-hce::awt<bool> hce::timer::start_(hce::sid& sid, const hce::chrono::duration& dur) {
+hce::awt<bool> hce::timer::start_(
+        hce::sid& sid, 
+        const hce::chrono::duration& dur,
+        hce::config::scheduler::policy policy) 
+{
     HCE_LOW_METHOD_ENTER("start", sid, dur);
-    return start_(sid, hce::chrono::now() + dur);
+    return start_(sid, hce::chrono::now() + dur, policy);
 }
 
 bool hce::timer::running_(const hce::sid& sid) {

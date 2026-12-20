@@ -13,9 +13,27 @@ hce::scheduler*& hce::detail::scheduler::tl_this_scheduler() {
     thread_local hce::thread::local::ptr<hce::thread::key::scheduler> p;
     return p.ref();
 }
+    
+hce::detail::scheduler::coroutine_queues::coroutine_queues() :
+    queues(32)
+{ }
 
-std::unique_ptr<hce::list<std::coroutine_handle<>>>*& 
-hce::detail::scheduler::tl_this_scheduler_local_queue() {
+void hce::detail::scheduler::coroutine_queues::set(int priority) {
+    active |= (1u << priority);
+}
+
+void hce::detail::scheduler::coroutine_queues::unset(int priority) {
+    active &= ~(1u << priority);
+}
+
+int hce::detail::scheduler::coroutine_queues::highest() {
+    if(active) {
+        int prio = 31 - __builtin_clz(active);  // use queues[prio]
+    }
+}
+
+hce::detail::scheduler::coroutine_queues*&
+hce::detail::scheduler::tl_this_scheduler_local_queues() {
     thread_local hce::thread::local::ptr<hce::thread::key::scheduler_local_queue> p;
     return p.ref();
 }
@@ -49,8 +67,11 @@ const char* hce::awaitable_destroyed_without_joining_result::what() const noexce
 }
 
 
-hce::scheduler::migrater::migrater(hce::scheduler& destination) : 
+hce::scheduler::migrater::migrater(
+        hce::scheduler& destination, 
+        hce::scheduler::policy policy) : 
     destination_(&destination) 
+    policy_(policy)
 {
     HCE_LOW_CONSTRUCTOR();
 }
@@ -78,7 +99,7 @@ bool hce::scheduler::migrater::await_ready() {
 void hce::scheduler::migrater::await_suspend(std::coroutine_handle<> h) {
     HCE_MIN_METHOD_ENTER("await_suspend");
     coroutine::local().release(); 
-    destination_->schedule_(std::move(h));
+    destination_->schedule_(std::move(h),policy_);
 }
 
 void hce::scheduler::migrater::await_resume() { 
@@ -374,12 +395,26 @@ void hce::scheduler::finalize_(std::shared_ptr<scheduler>& self) {
     self_wptr_ = self;
 }
 
-void hce::scheduler::schedule_(std::coroutine_handle<> h) {
+void hce::scheduler::schedule_(
+        std::coroutine_handle<> h, 
+        hce::config::scheduler::policy p) 
+{
+    auto push = [](hce::detail::scheduler::coroutine_queues& q) {
+        auto prio = p.priority();
+        q.set(prio);
+
+        if(p.operation() == hce::config::scheduler::policy::operation_e::FIFO) {
+            q.queues[prio]->push_back(h,p);
+        } else {
+            q.queues[prio]->push_front(h,p);
+        }
+    };
+
     if(this == detail::scheduler::tl_this_scheduler()) [[likely]] {
         HCE_TRACE_METHOD_BODY("schedule_","pushing ",h," onto local queue");
         // scheduling inside call to executing scheduler::run(), can do a 
         // lockfree push to local queue 
-        (*detail::scheduler::tl_this_scheduler_local_queue())->push_back(h);
+        push((*detail::scheduler::tl_this_scheduler_local_queues()))
     } else [[unlikely]] {
         HCE_TRACE_METHOD_BODY("schedule_","pushing ",h," onto remote queue");
 
@@ -389,7 +424,7 @@ void hce::scheduler::schedule_(std::coroutine_handle<> h) {
             throw scheduler_halted_exception(this);
         }
 
-        coroutine_queue_->push_back(h);
+        push(coroutine_queue_);
         coroutines_notify_();
     }
 }
@@ -457,26 +492,29 @@ void hce::scheduler::coroutines_notify_() {
 void hce::scheduler::run() {
     // the local queue of coroutines to evaluate, won't do any logging 
     // because it is an unallocated std:: object
-    std::unique_ptr<hce::list<std::coroutine_handle<>>> local_queue(
+    hce::detail::scheduler::coroutine_queues local_queues(
         new hce::list<std::coroutine_handle<>>(
             hce::pool_allocator<std::coroutine_handle<>>(
                 config_.reusable_coroutine_handle_limit)));
+
+    // the active priority
+    uint8_t prio = 0;
 
     // manage the thread_local pointers for this scheduler with RAII
     struct scoped_locals {
         scoped_locals(
                 size_t loglevel,
                 scheduler* s, 
-                std::unique_ptr<hce::list<std::coroutine_handle<>>>* q) :
+                hce::detail::scheduler::coroutine_queues* q) :
             prev_loglevel_(hce::logger::thread_log_level())
         { 
             hce::logger::thread_log_level(loglevel);
             detail::scheduler::tl_this_scheduler() = s;
-            detail::scheduler::tl_this_scheduler_local_queue() = q;
+            detail::scheduler::tl_this_scheduler_local_queues() = q;
         }
 
         ~scoped_locals() {
-            detail::scheduler::tl_this_scheduler_local_queue() = nullptr;
+            detail::scheduler::tl_this_scheduler_local_queues() = nullptr;
             detail::scheduler::tl_this_scheduler() = nullptr;
             hce::logger::thread_log_level(prev_loglevel_);
         }
@@ -485,7 +523,7 @@ void hce::scheduler::run() {
         size_t prev_loglevel_;
     };
 
-    scoped_locals stl(config_.loglevel, this, &local_queue);
+    scoped_locals stl(config_.loglevel, this, &local_queues);
 
     HCE_HIGH_METHOD_ENTER("run");
 
@@ -498,7 +536,7 @@ void hce::scheduler::run() {
         // Concatenate every uncompleted coroutine to the back of the 
         // scheduler's main coroutine queue. Concatenation is constant time 
         // with hce::list<T>.
-        coroutine_queue_->concatenate(*local_queue);
+        coroutine_queues_[prio]->concatenate(*(local_queues.queues[prio]));
     };
 
     // acquire the lock
@@ -526,16 +564,35 @@ void hce::scheduler::run() {
 
                 // check for waiting coroutines
                 if(coroutine_queue_->size()) [[likely]] {
-                    /*
-                     Acquire the current batch of coroutines by trading the 
-                     empty local queue with the scheduler's main queue, 
-                     reducing lock contention by collecting the entire batch 
-                     via a pointer swap.
-                     */
-                    std::swap(local_queue, coroutine_queue_);
+                    prio = coroutine_queues_.highest();
 
-                    // update API accessible batch count
-                    batch_size_ = local_queue->size();
+                    if(config_.batch) {
+                        /*
+                         Acquire the current batch of coroutines by trading the 
+                         empty local queue with the scheduler's main queue, 
+                         reducing lock contention by collecting the entire batch 
+                         via a pointer swap.
+                         */
+                        std::swap(
+                            local_queues.queues[prio], 
+                            coroutine_queues_.queues[prio]);
+
+                        coroutine_queues_.unset(prio);
+
+                        // update API accessible batch count
+                        batch_size_ = local_queues[prio]->size();
+                    } else {
+                        // acquire a single coroutine
+                        local_queues[prio].push_back(
+                            std::move(coroutine_queues_.queues[prio].front()));
+                        coroutine_queues_.queues[prio].pop_front();
+
+                        if(coroutine_queues_.queues[prio].empty()) {
+                            coroutine_queues_.queues.unset(prio);
+                        }
+
+                        batch_size_ = 1;
+                    }
 
                     /* 
                      Unlock scheduler when running executing coroutines to 
@@ -545,7 +602,7 @@ void hce::scheduler::run() {
 
                     // scope any local variables
                     {
-                        size_t count = local_queue->size();
+                        size_t count = local_queues[prio]->size();
 
                         // this object is scoped to enable RAII of handles
                         coroutine co;
@@ -561,8 +618,8 @@ void hce::scheduler::run() {
 
                             // Get a new task from the front of the task 
                             // queue, cleaning up the old coroutine handle.
-                            co.reset(local_queue->front());
-                            local_queue->pop();
+                            co.reset(local_queues.queues[prio]->front());
+                            local_queues.queues[prio]->pop();
 
                             // execute the coroutine
                             co.resume();
@@ -571,7 +628,7 @@ void hce::scheduler::run() {
                             if(co) [[unlikely]] {
                                 if(!co.done()) [[likely]] {
                                     // locally re-enqueue coroutine 
-                                    local_queue->push_back(co.release()); 
+                                    local_queues.queues[prio]->push_back(co.release()); 
                                 }
                             } // else coroutine was suspended during await
                         }

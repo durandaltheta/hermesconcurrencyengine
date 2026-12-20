@@ -34,6 +34,28 @@ size_t hce::config::pool_allocator::default_block_limit() {
     return hce::service<hce::lifecycle>::get().get_config().alloc.pool_allocator_default_block_limit;
 }
 
+uint8_t hce::config::scheduler::policy::priority() const noexcept {
+    return flags & PRIORITY_MASK;
+}
+
+void hce::config::scheduler::policy::priority(uint8_t p) noexcept {
+    flags = (flags & FRONT_BIT) | (p & PRIORITY_MASK);
+}
+
+hce::config::scheduler::policy::operation_e 
+hce::config::scheduler::policy::operation() const noexcept {
+    return (flags & FRONT_BIT) ? operation_e::front : operation_e::back;
+}
+
+void hce::config::scheduler::policy::operation(
+        hce::config::scheduler::policy::operation_e op) noexcept {
+    if(op == operation_e::front) {
+        flags |= FRONT_BIT;
+    } else {
+        flags &= ~FRONT_BIT;
+    }
+}
+
 hce::config::scheduler::config hce::config::scheduler::global::config() {
     return hce::service<hce::lifecycle>::get().get_config().sch.global_config;
 }

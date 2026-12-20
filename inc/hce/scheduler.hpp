@@ -58,9 +58,27 @@ namespace scheduler {
 // the current scheduler
 hce::scheduler*& tl_this_scheduler();
 
+using coroutine_queue = std::unique_ptr<hce::list<std::coroutine_handle<>>>;
+
+struct coroutine_queues {
+    coroutine_queues();
+
+    // on enqueue that makes a queue go from empty → non-empty
+    void set(int priority);
+
+    // on dequeue that makes a queue go from non-empty → empty
+    void unset(int priority);
+
+    // select the highest priority that has work 
+    int highest();
+
+    std::vector<coroutine_queue> queues;
+    uint32_t active = 0;   // bit i set ⇔ priority i has work
+};
+
 // the queue to the thread_local current scheduler, used for lockless reschedule
-std::unique_ptr<hce::list<std::coroutine_handle<>>>*& 
-tl_this_scheduler_local_queue();
+coroutine_queues*&
+tl_this_scheduler_local_queues();
 
 template <typename T>
 struct joiner_base :
@@ -258,7 +276,7 @@ struct scheduler : public printable {
      awaitable.
      */
     struct migrater : public printable {
-        migrater(hce::scheduler& destination);
+        migrater(hce::scheduler& destination, hce::config::scheduler::policy policy);
         virtual ~migrater();
         static std::string info_name();
         std::string name() const;
@@ -268,6 +286,7 @@ struct scheduler : public printable {
 
     private: 
         hce::scheduler* destination_ = nullptr;
+        hce::config::scheduler::policy policy_;
     };
 
     /**
@@ -527,11 +546,12 @@ struct scheduler : public printable {
      execute out of order. Ordering can be enforced by using awaitable 
      mechanisms to block coroutines and synchronize operations.
 
-     @param co a coroutine to schedule
+     @param co a coroutine to schedule 
+     @param p optional policy configuration
      @return an awaitable which when `co_await`ed will join with and return the result of the completed coroutine
      */
     template <typename T>
-    inline hce::awt<T> schedule(hce::co<T> co) {
+    inline hce::awt<T> schedule(hce::co<T> co, hce::config::scheduler::policy p = {}) {
         hce::awt<T> awt;
 
         if(co) [[likely]] {
@@ -542,7 +562,7 @@ struct scheduler : public printable {
 
                 // returned awaitable resumes when the coroutine handle is destroyed 
                 awt = hce::awt<T>(j);
-                schedule_(co.release());
+                schedule_(co.release(),p);
             }
         } else [[unlikely]] {
             throw null_coroutine_exception(&co);
@@ -587,7 +607,7 @@ private:
     void finalize_(std::shared_ptr<scheduler>& self);
 
     // handle validation is done at a higher level
-    void schedule_(std::coroutine_handle<> h);
+    void schedule_(std::coroutine_handle<> h, policy* p=nullptr);
 
     /*
      Suspend the scheduler. 
@@ -668,7 +688,7 @@ private:
     // holds detached awaitable memory
     orphanage orphanage_;
 
-    // Queue holding scheduled coroutine handles. Simpler to just use underlying 
+    // Queues holding scheduled coroutine handles. Simpler to just use underlying 
     // std::coroutine_handle than to utilize conversions between 
     // hce::coroutine and hce::co<T>. This object is a unique_ptr because it is 
     // routinely swapped between this object and the stack memory of the caller 
@@ -677,7 +697,7 @@ private:
     // thread_local memory caching isn't used for allocating the queue itself,
     // there's no reason to pull memory from the cache for something that is 
     // generally allocated for an entire process' lifecycle.
-    std::unique_ptr<hce::list<std::coroutine_handle<>>> coroutine_queue_;
+    coroutine_queues coroutine_queues_;
 
     // a weak_ptr to the scheduler's shared memory
     std::weak_ptr<scheduler> self_wptr_;

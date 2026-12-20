@@ -35,6 +35,10 @@
 #define HCEPOOLALLOCATORDEFAULTBLOCKLIMIT 64
 #endif
 
+#ifndef HCEDEFAULTSCHEDULERBATCHMODE
+#define HCEDEFAULTSCHEDULERBATCHMODE 1
+#endif
+
 // the default coroutine resource limit in a scheduler
 #ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
 #define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
@@ -111,13 +115,14 @@ hce::lifecycle::config::logging::logging() :
     loglevel(HCELOGLEVEL)
 { }
 
-hce::config::scheduler::config::config() :
-    loglevel(HCELOGLEVEL),
-    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT)
-{ }
-
 hce::lifecycle::config::allocator::allocator() :
     pool_allocator_default_block_limit(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT)
+{ }
+
+hce::config::scheduler::config::config() :
+    loglevel(HCELOGLEVEL),
+    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT),
+    batch_mode((bool)HCEDEFAULTSCHEDULERBATCHMODE)
 { }
 
 hce::lifecycle::config::scheduler::scheduler() :
