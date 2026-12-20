@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "hce/thread.hpp"
 #include "hce/logging.hpp"
 
@@ -70,7 +72,18 @@ bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
     auto result = pthread_setschedparam(native, policy, &param);
 
     if(result != 0) {
-        HCE_ERROR_FUNCTION_BODY("hce::thread::set_priority", "Failed to get thread scheduling policy on POSIX: Unable to get thread scheduling parameters: ", result);
+        if (result == EPERM && (policy == SCHED_FIFO || policy == SCHED_RR)) {
+            // Expected when the process lacks CAP_SYS_NICE / root
+            HCE_WARNING_FUNCTION_BODY(
+                "hce::thread::set_priority",
+                "Unable to set real-time policy (EPERM). "
+                "Need CAP_SYS_NICE or root. Continuing with existing policy.");
+        } else {
+            HCE_ERROR_FUNCTION_BODY(
+                "hce::thread::set_priority",
+                "pthread_setschedparam failed: ", result, " (", strerror(result), ")");
+        }
+
         return false;
     }
 
