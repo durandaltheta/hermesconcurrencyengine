@@ -17,7 +17,7 @@ var searchData=
   ['operator_3c_3c_14',['operator&lt;&lt;',['../structhce_1_1basic__string.html#a87a8d6760560f9620e1646253be5e181',1,'hce::basic_string']]],
   ['operator_3d_3d_15',['operator==',['../structhce_1_1pool__allocator.html#a16dc7dce810046937ed8197a535d76a7',1,'hce::pool_allocator::operator==()'],['../structhce_1_1id.html#accf63dc7fb4a795800ae24d239c97e7e',1,'hce::id::operator==()']]],
   ['operator_3e_3e_16',['operator&gt;&gt;',['../structhce_1_1basic__string.html#a59eaa8b8f4df83a41565123bef1b8ec2',1,'hce::basic_string']]],
-  ['options_17',['Memory Options',['../index.html#autotoc_md32',1,'']]],
+  ['options_17',['Memory Options',['../index.html#autotoc_md33',1,'']]],
   ['out_18',['out',['../structhce_1_1transmit_1_1pump_1_1state.html#ad0a5a47d9deaac64b7af32a5de0f4d1f',1,'hce::transmit::pump::state']]],
   ['owner_19',['owner',['../structhce_1_1owner.html',1,'hce']]]
 ];

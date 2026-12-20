@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['a_20valid_20type_0',['Coroutines return a valid type',['../index.html#autotoc_md14',1,'']]],
+  ['a_20valid_20type_0',['Coroutines return a valid type',['../index.html#autotoc_md15',1,'']]],
   ['accept_1',['accept',['../structhce_1_1network_1_1acceptor.html#af2fe3b05a77eb23299c1c7da40648c7d',1,'hce::network::acceptor']]],
   ['acceptor_2',['acceptor',['../structhce_1_1network_1_1acceptor.html',1,'hce::network']]],
   ['add_3',['add',['../structhce_1_1scope.html#aa0652702df8b7e6d8d4bd20669a909f8',1,'hce::scope']]],
@@ -10,10 +10,10 @@ var searchData=
   ['allocator_7',['allocator',['../structhce_1_1allocator.html',1,'hce::allocator&lt; T &gt;'],['../structhce_1_1lifecycle_1_1config_1_1allocator.html',1,'hce::lifecycle::config::allocator']]],
   ['allocator_3c_20u_20_3e_8',['allocator&lt; U &gt;',['../structhce_1_1allocator.html',1,'hce']]],
   ['already_5funlocked_5fexception_9',['already_unlocked_exception',['../structhce_1_1mutex_1_1already__unlocked__exception.html',1,'hce::mutex']]],
-  ['alternative_20channel_20implementations_10',['Alternative channel implementations',['../index.html#autotoc_md22',1,'']]],
-  ['and_20data_20transmittion_11',['Network, Shared Memory and Data Transmittion',['../index.html#autotoc_md30',1,'']]],
-  ['and_20explanations_12',['Further Examples and Explanations',['../index.html#autotoc_md16',1,'']]],
-  ['are_201_20stack_20frame_13',['Coroutines are 1 stack frame',['../index.html#autotoc_md15',1,'']]],
+  ['alternative_20channel_20implementations_10',['Alternative channel implementations',['../index.html#autotoc_md23',1,'']]],
+  ['and_20data_20transmittion_11',['Network, Shared Memory and Data Transmittion',['../index.html#autotoc_md31',1,'']]],
+  ['and_20explanations_12',['Further Examples and Explanations',['../index.html#autotoc_md17',1,'']]],
+  ['are_201_20stack_20frame_13',['Coroutines are 1 stack frame',['../index.html#autotoc_md16',1,'']]],
   ['assign_14',['assign',['../structhce_1_1detail_1_1network_1_1epoll__backend.html#abe12badf33bae313d0ef2fe2dc4d38c2',1,'hce::detail::network::epoll_backend::assign()'],['../structhce_1_1interface_1_1network_1_1backend.html#a9377e92f2dcebac85f89642868526f38',1,'hce::interface::network::backend::assign()']]],
   ['async_5fpartial_15',['async_partial',['../structhce_1_1detail_1_1blocking_1_1async__partial.html',1,'hce::detail::blocking']]],
   ['async_5fpartial_3c_20void_20_3e_16',['async_partial&lt; void &gt;',['../structhce_1_1detail_1_1blocking_1_1async__partial_3_01void_01_4.html',1,'hce::detail::blocking']]],

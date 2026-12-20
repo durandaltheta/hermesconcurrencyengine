@@ -13,11 +13,11 @@ var searchData=
   ['basic_5fstring_3c_20wchar_5ft_2c_20std_3a_3achar_5ftraits_3c_20wchar_5ft_20_3e_2c_20hce_3a_3aallocator_3c_20wchar_5ft_20_3e_20_3e_10',['basic_string&lt; wchar_t, std::char_traits&lt; wchar_t &gt;, hce::allocator&lt; wchar_t &gt; &gt;',['../structhce_1_1basic__string.html',1,'hce']]],
   ['block_11',['block',['../structhce_1_1blocking.html#ae4e939a3b28a8d9309688b61b386301f',1,'hce::blocking']]],
   ['blocking_12',['blocking',['../structhce_1_1blocking.html',1,'hce::blocking'],['../structhce_1_1lifecycle_1_1config_1_1blocking.html',1,'hce::lifecycle::config::blocking']]],
-  ['blocking_20calls_13',['Blocking Calls',['../index.html#autotoc_md23',1,'Thread Blocking Calls'],['../index.html#autotoc_md24',1,'Thread Non-Blocking Calls']]],
+  ['blocking_20calls_13',['Blocking Calls',['../index.html#autotoc_md24',1,'Thread Blocking Calls'],['../index.html#autotoc_md25',1,'Thread Non-Blocking Calls']]],
   ['buffered_14',['buffered',['../structhce_1_1channel_1_1buffered.html',1,'hce::channel']]],
   ['buffered_3c_20t_2c_20lock_2c_20allocator_20_3e_15',['buffered&lt; T, LOCK, ALLOCATOR &gt;',['../structhce_1_1channel_1_1buffered.html',1,'hce::channel']]],
-  ['build_16',['Build',['../index.html#autotoc_md6',1,'']]],
-  ['building_20the_20library_17',['Building the Library',['../index.html#autotoc_md4',1,'']]],
+  ['build_16',['Build',['../index.html#autotoc_md7',1,'']]],
+  ['building_20the_20library_17',['Building the Library',['../index.html#autotoc_md5',1,'']]],
   ['busy_5fwait_5fthreshold_18',['busy_wait_threshold',['../structhce_1_1lifecycle_1_1config_1_1timer.html#a0cbcbcaa586674b13dd54d6fed4462a5',1,'hce::lifecycle::config::timer']]],
   ['byte_19',['byte',['../structhce_1_1transmit_1_1protocol_1_1length__prefixed_1_1byte.html',1,'hce::transmit::protocol::length_prefixed']]]
 ];
