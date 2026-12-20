@@ -93,7 +93,7 @@ std::string hce::timer::awaitable::info_name() {
 std::string hce::timer::awaitable::name() const { 
     return awaitable::info_name(); 
 }
-
+        
 bool hce::timer::awaitable::on_ready() { 
     HCE_MED_METHOD_BODY("on_ready",ready_);
     return ready_; 
@@ -212,7 +212,10 @@ hce::awt<bool> hce::timer::start_(
     return hce::awt<bool>(awt);
 }
 
-hce::awt<bool> hce::timer::start_(hce::sid& sid, const hce::chrono::duration& dur) {
+hce::awt<bool> hce::timer::start_(
+        hce::sid& sid, 
+        const hce::chrono::duration& dur)
+{
     HCE_LOW_METHOD_ENTER("start", sid, dur);
     return start_(sid, hce::chrono::now() + dur);
 }

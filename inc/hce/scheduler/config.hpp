@@ -33,6 +33,12 @@ struct config {
      */
     int loglevel;
 
+    /// desired thread priority
+    int priority;
+
+    /// desired thread policy
+    int policy;
+
     /**
      The count of coroutine handles the scheduler can pool for reuse 
      without deallocating. A sane value (roughly equal or above the median count 
@@ -46,6 +52,45 @@ struct config {
      */
     size_t reusable_coroutine_handle_limit;
 };
+
+namespace priority {
+
+/**
+ @brief scheduling priority policy 
+ */
+struct policy {
+    static constexpr uint8_t MAXIMUM_PRIORITY = 31; 
+    static constexpr uint8_t PRIORITY_MASK = 0x3f; // 6 bits
+
+    policy(uint8_t p = 0) {
+        priority(p);
+    }
+
+    /**
+     @brief read the priority for the operation 
+     @return the priority
+     */
+    inline uint8_t priority() const noexcept {
+        return flags & PRIORITY_MASK;
+    }
+
+    /**
+     @brief set the priority for the operation 
+
+     A higher priority is scheduled more aggressively. 
+
+     The maximum priority is 31.
+
+     @param p the desired priority (0..31)
+     */
+    void priority(uint8_t p) noexcept {
+        flags = p & PRIORITY_MASK;
+    }
+
+    uint8_t flags = 0; // packed storage 
+};
+
+} // priority
 
 namespace global {
 

@@ -5,6 +5,7 @@
 #include <thread>
 #include <chrono>
 #include <vector>
+#include <iostream>
 
 #include "hce/logging.hpp"
 #include "hce/atomic.hpp"
@@ -699,4 +700,119 @@ TEST(scheduler, get_returns_thread_local_when_in_scheduler) {
 
     // Join so the joiner is completed before the local scheduler shuts down.
     awt.wait();
+}
+
+// ---------------------------------------------------------------------------
+// Priority scheduler tests
+// ---------------------------------------------------------------------------
+
+class priority_scheduler : public ::testing::Test {
+protected:
+    void SetUp() override {
+        sanity_log();
+    }
+
+    void TearDown() override {
+        // Optional cleanup; runs after each test
+    }
+
+    void sanity_log() {
+        std::cout << "If a \"hce::thread::set_priority()\" warning text prints in this test it means the test was not run as root with:\n```\nsudo setcap cap_sys_nice+ep /path/to/test/binary # set nice perms\nsudo /path/to/test/binary # execute ut\n```\nNot doing this is harmless to unit test passing, but the test will not exercise the SCHED_FIFO path otherwise" << std::endl;
+    }
+};
+
+TEST_F(priority_scheduler, make_and_basic) {
+    hce::config::scheduler::config cfg;
+    cfg.policy = SCHED_FIFO;
+    auto psch = hce::priority::scheduler::make(cfg);
+    EXPECT_TRUE(psch);
+    EXPECT_EQ("hce::priority::scheduler", psch->name());
+    EXPECT_EQ(hce::priority::scheduler::info_name(), psch->name());
+}
+
+TEST_F(priority_scheduler, lazy_instantiation_and_identity) {
+    hce::config::scheduler::config cfg;
+    cfg.priority = 10;
+    cfg.policy = SCHED_FIFO;
+    cfg.loglevel = 0;
+
+    auto psch = hce::priority::scheduler::make(cfg);
+
+    hce::config::scheduler::priority::policy p0(0);
+    hce::config::scheduler::priority::policy p5(5);
+    hce::config::scheduler::priority::policy p0_again(0);
+
+    auto& sch0 = psch->get_scheduler(p0);
+    auto& sch5 = psch->get_scheduler(p5);
+    auto& sch0b = psch->get_scheduler(p0_again);
+
+    // same priority returns the same scheduler instance
+    EXPECT_EQ(&sch0, &sch0b);
+    // different priorities return different schedulers
+    EXPECT_NE(&sch0, &sch5);
+
+    // underlying configs reflect base + offset
+    EXPECT_EQ(10, sch0.config().priority);
+    EXPECT_EQ(15, sch5.config().priority);
+    EXPECT_EQ(SCHED_FIFO, sch0.config().policy);
+    EXPECT_EQ(SCHED_FIFO, sch5.config().policy);
+
+    EXPECT_EQ(hce::scheduler::state::executing, sch0.status());
+    EXPECT_EQ(hce::scheduler::state::executing, sch5.status());
+}
+
+TEST_F(priority_scheduler, schedule_and_run) {
+    hce::config::scheduler::config cfg;
+    cfg.policy = SCHED_FIFO;
+    auto psch = hce::priority::scheduler::make(cfg);
+
+    hce::config::scheduler::priority::policy high(20);
+    auto& sch = psch->get_scheduler(high);
+
+    test::queue<int> q;
+    auto awt = sch.schedule(test::scheduler::co_push_T_return_T(q, 42));
+
+    int result = (int)awt;   
+
+    EXPECT_EQ(42, result);
+    EXPECT_EQ(1u, q.size());
+    EXPECT_EQ(42, q.pop());
+}
+
+TEST_F(priority_scheduler, multiple_priorities_independent) {
+    hce::config::scheduler::config cfg;
+    cfg.policy = SCHED_FIFO;
+    auto psch = hce::priority::scheduler::make(cfg);
+
+    test::queue<int> q_low;
+    test::queue<int> q_high;
+
+    auto& sch_low  = psch->get_scheduler(hce::config::scheduler::priority::policy(1));
+    auto& sch_high = psch->get_scheduler(hce::config::scheduler::priority::policy(10));
+
+    auto awt_low  = sch_low.schedule(test::scheduler::co_push_T_return_T(q_low, 1));
+    auto awt_high = sch_high.schedule(test::scheduler::co_push_T_return_T(q_high, 10));
+
+    // join both (adapt to the non-coroutine style used elsewhere in the file if needed)
+    EXPECT_EQ(1,  (int)awt_low);
+    EXPECT_EQ(10, (int)awt_high);
+
+    EXPECT_EQ(1,  q_low.pop());
+    EXPECT_EQ(10, q_high.pop());
+}
+
+TEST_F(priority_scheduler, destruction_halts_managed) {
+    std::shared_ptr<hce::scheduler> held;
+
+    {
+        hce::config::scheduler::config cfg;
+        cfg.policy = SCHED_FIFO;
+        auto psch = hce::priority::scheduler::make(cfg);
+        auto& sch = psch->get_scheduler(hce::config::scheduler::priority::policy(3));
+        held = sch;   
+        EXPECT_EQ(hce::scheduler::state::executing, sch.status());
+    }
+
+    // after priority::scheduler is destroyed, managed schedulers should be halted
+    EXPECT_EQ(hce::scheduler::state::halted, held->status());
 }

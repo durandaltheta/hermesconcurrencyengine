@@ -122,11 +122,14 @@ struct timer : public hce::service<timer>, public hce::printable {
      scheduler being totally .
 
      @param id a reference to an hce::sid which will be set to the launched timer's id
-     @param timeout an hce::chrono::time_point or hce::chrono::duration when the timer should time out
+     @param timeout an hce::chrono::time_point or hce::chrono::duration when the timer should time out 
      @return an awaitable to join with the timer timing out (returning true) or being cancelled (returning false)
      */
     template <typename TIMEOUT>
-    static inline hce::awt<bool> start(hce::sid& sid, const TIMEOUT& timeout) {
+    static inline hce::awt<bool> start(
+            hce::sid& sid, 
+            const TIMEOUT& timeout)
+    {
         sid.make();
         auto awt = hce::service<timer>::get().start_(sid, timeout);
         return awt;
@@ -202,7 +205,9 @@ private:
             hce::sid& sid, 
             const hce::chrono::time_point& timeout);
 
-    hce::awt<bool> start_(hce::sid& sid, const hce::chrono::duration& dur);
+    hce::awt<bool> start_(
+            hce::sid& sid, 
+            const hce::chrono::duration& dur);
 
     bool running_(const hce::sid& sid);
     bool cancel_(const hce::sid& sid);
@@ -229,11 +234,12 @@ private:
  Calls `hce::timer::start()` but abstracts away the timer's sid and success 
  state (no need to track success when timer is uncancellable).
 
- @param timeout an hce::chrono::time_point or hce::chrono::duration when the sleep should time out
+ @param timeout an hce::chrono::time_point or hce::chrono::duration when the sleep should time out 
  @return an awaitable to join with the timer timing out or being cancelled
  */
 template <typename TIMEOUT>
-inline hce::awt<void> sleep(const TIMEOUT& timeout) {
+inline hce::awt<void> sleep(const TIMEOUT& timeout)
+{
     hce::sid sid;
 
     // start the timer and convert from awt<bool> to awt<void>

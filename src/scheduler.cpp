@@ -13,8 +13,8 @@ hce::scheduler*& hce::detail::scheduler::tl_this_scheduler() {
     thread_local hce::thread::local::ptr<hce::thread::key::scheduler> p;
     return p.ref();
 }
-
-std::unique_ptr<hce::list<std::coroutine_handle<>>>*& 
+    
+hce::detail::scheduler::coroutine_queue*&
 hce::detail::scheduler::tl_this_scheduler_local_queue() {
     thread_local hce::thread::local::ptr<hce::thread::key::scheduler_local_queue> p;
     return p.ref();
@@ -49,7 +49,7 @@ const char* hce::awaitable_destroyed_without_joining_result::what() const noexce
 }
 
 
-hce::scheduler::migrater::migrater(hce::scheduler& destination) : 
+hce::scheduler::migrater::migrater(hce::scheduler& destination) :
     destination_(&destination) 
 {
     HCE_LOW_CONSTRUCTOR();
@@ -191,6 +191,9 @@ hce::scheduler::lifecycle::lifecycle(std::shared_ptr<hce::scheduler> sch) :
     thd_([](hce::scheduler* sch) { sch->run(); }, sch_.get())
 {
     HCE_HIGH_CONSTRUCTOR();
+
+    // after the thread is running
+    hce::thread::set_priority(thd_, sch_->config().priority, sch_->config().policy);
 }
 
 hce::scheduler::global::~global() { HCE_HIGH_DESTRUCTOR(); }
@@ -277,6 +280,11 @@ hce::scheduler::operator std::weak_ptr<scheduler>() {
     return self_wptr_; 
 }
 
+const hce::config::scheduler::config hce::scheduler::config() const {
+    HCE_TRACE_METHOD_BODY("config");
+    return config_;
+}
+
 int hce::scheduler::loglevel() const {
     auto l = config_.loglevel;
     HCE_TRACE_METHOD_BODY("loglevel",l);
@@ -305,11 +313,6 @@ size_t hce::scheduler::scheduled_count() const {
     
     HCE_TRACE_METHOD_BODY("workload",c);
     return c;
-}
-
-size_t hce::scheduler::reusable_coroutine_handle_limit() const {
-    HCE_MIN_METHOD_BODY("reusable_coroutine_handle_limit",config_.reusable_coroutine_handle_limit);
-    return config_.reusable_coroutine_handle_limit;
 }
 
 hce::scheduler::migrater hce::scheduler::migrate() {
@@ -457,7 +460,7 @@ void hce::scheduler::coroutines_notify_() {
 void hce::scheduler::run() {
     // the local queue of coroutines to evaluate, won't do any logging 
     // because it is an unallocated std:: object
-    std::unique_ptr<hce::list<std::coroutine_handle<>>> local_queue(
+    hce::detail::scheduler::coroutine_queue local_queue(
         new hce::list<std::coroutine_handle<>>(
             hce::pool_allocator<std::coroutine_handle<>>(
                 config_.reusable_coroutine_handle_limit)));
@@ -467,7 +470,7 @@ void hce::scheduler::run() {
         scoped_locals(
                 size_t loglevel,
                 scheduler* s, 
-                std::unique_ptr<hce::list<std::coroutine_handle<>>>* q) :
+                hce::detail::scheduler::coroutine_queue* q) :
             prev_loglevel_(hce::logger::thread_log_level())
         { 
             hce::logger::thread_log_level(loglevel);
@@ -606,4 +609,53 @@ void hce::scheduler::run() {
     }
 
     HCE_HIGH_METHOD_BODY("run","halted");
+}
+
+hce::priority::scheduler::~scheduler() {
+    HCE_HIGH_DESTRUCTOR();
+}
+
+std::string hce::priority::scheduler::info_name() {
+    return "hce::priority::scheduler";
+}
+
+std::string hce::priority::scheduler::name() const {
+    return hce::priority::scheduler::info_name();
+}
+
+std::unique_ptr<hce::priority::scheduler> hce::priority::scheduler::make(
+        const hce::config::scheduler::config& c)
+{
+    std::unique_ptr<hce::priority::scheduler> sch(new hce::priority::scheduler);
+    sch->base_cfg_ = c;
+
+    // Size construct the vector of scheduler lifecycles but don't instantiate 
+    // them (lazy instantiation to preserve user system resources).
+    for(uint8_t i=0; i<=hce::config::scheduler::priority::policy::MAXIMUM_PRIORITY; ++i) {
+        sch->schedulers_.push_back(nullptr);
+    }
+
+    return sch;
+}
+
+hce::scheduler& hce::priority::scheduler::get_scheduler(
+        hce::config::scheduler::priority::policy policy)
+{
+    HCE_HIGH_METHOD_ENTER("get_scheduler");
+
+    std::lock_guard<hce::spinlock> lk(lk_);
+
+    auto& lf = schedulers_[policy.priority()];
+
+    if(!lf) [[unlikely]] {
+        auto cfg = base_cfg_;
+        cfg.priority = base_cfg_.priority + policy.priority();
+        lf = hce::scheduler::make(cfg);
+    }
+
+    return lf->get_scheduler();
+}
+
+hce::priority::scheduler::scheduler() {
+    HCE_HIGH_CONSTRUCTOR();
 }

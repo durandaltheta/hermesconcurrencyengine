@@ -11,7 +11,6 @@
 
 namespace hce {
 
-
 /**
  @brief complex awaitables inherit shared functionality defined here
 

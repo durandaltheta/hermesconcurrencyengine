@@ -119,7 +119,11 @@ struct lifecycle : public service<lifecycle>, public hce::printable {
         struct timer {
             timer();
 
+            /// timer thread scheduling priority
             int priority;
+
+            /// timer thread scheduling policy
+            int policy;
 
             /**
              @brief threshold used by default timeout algorithm for when to busy-wait 

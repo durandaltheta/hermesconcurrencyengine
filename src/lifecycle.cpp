@@ -35,6 +35,14 @@
 #define HCEPOOLALLOCATORDEFAULTBLOCKLIMIT 64
 #endif
 
+#ifndef HCEDEFAULTSCHEDULERTHREADPRIORITY
+#define HCEDEFAULTSCHEDULERTHREADPRIORITY 0
+#endif
+
+#ifndef HCEDEFAULTSCHEDULERTHREADPOLICY
+#define HCEDEFAULTSCHEDULERTHREADPOLICY 0
+#endif
+
 // the default coroutine resource limit in a scheduler
 #ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
 #define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
@@ -75,6 +83,14 @@
 #define HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
 #endif 
 
+#ifndef HCETIMERTHREADPRIORITY
+#define HCETIMERTHREADPRIORITY 0
+#endif
+
+#ifndef HCETIMERTHREADPOLICY
+#define HCETIMERTHREADPOLICY 0
+#endif
+
 #ifndef HCETIMERBUSYWAITMICROSECONDTHRESHOLD
 #define HCETIMERBUSYWAITMICROSECONDTHRESHOLD 5000
 #endif
@@ -111,13 +127,15 @@ hce::lifecycle::config::logging::logging() :
     loglevel(HCELOGLEVEL)
 { }
 
-hce::config::scheduler::config::config() :
-    loglevel(HCELOGLEVEL),
-    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT)
-{ }
-
 hce::lifecycle::config::allocator::allocator() :
     pool_allocator_default_block_limit(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT)
+{ }
+
+hce::config::scheduler::config::config() :
+    loglevel(HCELOGLEVEL),
+    priority(HCEDEFAULTSCHEDULERTHREADPRIORITY),
+    policy(HCEDEFAULTSCHEDULERTHREADPOLICY),
+    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT)
 { }
 
 hce::lifecycle::config::scheduler::scheduler() :
@@ -145,21 +163,8 @@ hce::lifecycle::config::blocking::blocking() :
 { }
 
 hce::lifecycle::config::timer::timer() :
-    priority([]() -> int {
-#ifdef _WIN32
-            return THREAD_PRIORITY_ABOVE_NORMAL;
-#elif defined(_POSIX_VERSION)
-            // Calculate the priority range
-            int min_priority = sched_get_priority_min(SCHED_OTHER);
-            int max_priority = sched_get_priority_max(SCHED_OTHER);
-
-            // Calculate an intelligent high priority (somewhere near the maximum), 
-            // 80% of max priority
-            return min_priority + (max_priority - min_priority) * 0.8;  
-#else 
-            return 0;
-#endif 
-    }()),
+    priority(HCETIMERTHREADPRIORITY),
+    policy(HCETIMERTHREADPOLICY),
     busy_wait_threshold(
             HCETIMERBUSYWAITMICROSECONDTHRESHOLD),
     early_wakeup_threshold(

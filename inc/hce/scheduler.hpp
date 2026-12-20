@@ -58,8 +58,10 @@ namespace scheduler {
 // the current scheduler
 hce::scheduler*& tl_this_scheduler();
 
+using coroutine_queue = std::unique_ptr<hce::list<std::coroutine_handle<>>>;
+
 // the queue to the thread_local current scheduler, used for lockless reschedule
-std::unique_ptr<hce::list<std::coroutine_handle<>>>*& 
+coroutine_queue*&
 tl_this_scheduler_local_queue();
 
 template <typename T>
@@ -209,7 +211,7 @@ private:
  schedulers properly halted when the process exits, taking into account 
  non-deterministic runtime behavior of scheduled coroutines.
 */
-struct scheduler : public printable {
+struct scheduler : printable {
     /// an enumeration which represents the scheduler's current state
     enum state {
         executing, /// scheduler is executing coroutines
@@ -257,7 +259,7 @@ struct scheduler : public printable {
      implementation of what the compiler requires for it to be considered an 
      awaitable.
      */
-    struct migrater : public printable {
+    struct migrater : printable {
         migrater(hce::scheduler& destination);
         virtual ~migrater();
         static std::string info_name();
@@ -311,7 +313,7 @@ struct scheduler : public printable {
     /**
      @brief object controlling the lifecycle of a scheduler
      */
-    struct lifecycle : public printable {
+    struct lifecycle : printable {
         /**
          @brief process-wide object responsible for managing scheduler lifecycles
          */
@@ -477,6 +479,9 @@ struct scheduler : public printable {
 
     /// return a copy of this scheduler's weak pointer by conversion
     operator std::weak_ptr<scheduler>();
+
+    /// return the scheduler's configuration
+    const hce::config::scheduler::config config() const;
     
     /**
      @return the scheduler thread's log level
@@ -497,22 +502,6 @@ struct scheduler : public printable {
      */
     size_t scheduled_count() const;
 
-    /**
-     This value is determined by the 
-     `scheduler::config::reusable_coroutine_handle_limit` member in the 
-     `scheduler::config` passed to `scheduler::make()`.
-
-     The scheduler will cache for reuse allocated handle resources for a count 
-     of coroutines up to this limit. A higher value potentially increases the 
-     amount of memory the scheduler will use in exchange for lowering the amount 
-     of allocation/deallocation required during coroutine execution.
-
-     A `reusable_coroutine_handle_limit()` at or above the median count of 
-     coroutines operating in user code is often a sensible value, as it 
-     prevents unnecessary re-allocation during normal operation.
-     */
-    size_t reusable_coroutine_handle_limit() const;
-
     /***
      @brief schedule a single coroutine and return an awaitable to await the `co_return`ed value
 
@@ -527,7 +516,8 @@ struct scheduler : public printable {
      execute out of order. Ordering can be enforced by using awaitable 
      mechanisms to block coroutines and synchronize operations.
 
-     @param co a coroutine to schedule
+     @param co a coroutine to schedule 
+     @param p optional scheduling policy configuration
      @return an awaitable which when `co_await`ed will join with and return the result of the completed coroutine
      */
     template <typename T>
@@ -677,13 +667,59 @@ private:
     // thread_local memory caching isn't used for allocating the queue itself,
     // there's no reason to pull memory from the cache for something that is 
     // generally allocated for an entire process' lifecycle.
-    std::unique_ptr<hce::list<std::coroutine_handle<>>> coroutine_queue_;
+    hce::detail::scheduler::coroutine_queue coroutine_queue_;
 
     // a weak_ptr to the scheduler's shared memory
     std::weak_ptr<scheduler> self_wptr_;
 
     friend struct hce::awaitable::interface;
 };
+
+namespace priority {
+
+/**
+ @brief manages schedulers configured for priority 
+
+ If the user requires prioritized scheduled work, they can use this object to 
+ enforce thread prioritization on scheduled coroutines.
+ */
+struct scheduler : printable {
+    virtual ~scheduler();
+
+    static std::string info_name();
+    std::string name() const;
+
+    /**
+     @brief construct a priority scheduler with an explicity configuration
+
+     Thread priority in the provided configuration is the base priority of the 
+     lowest priority hce::scheduler. Managed hce::schedulers have ascending 
+     thread priority past the base priority.
+
+     Thread priority is typically going to take a scheduling policy like 
+     SCHED_FIFO or SCHED_RR, not SCHED_OTHER.
+
+     If soft realtime is desired, run the code in a kernel with PREEMPT_RT 
+     patches applied and specify the SCHED_FIFO or SCHED_RR thread policy and 
+     ensure the right cap nice policies are set for your process.
+
+     @param config the scheduler configuration
+     */
+    static std::unique_ptr<priority::scheduler> make(
+            const hce::config::scheduler::config& config);
+       
+    /// acquire the scheduler associated with a given policy's priority
+    hce::scheduler& get_scheduler(hce::config::scheduler::priority::policy policy={});
+
+private:
+    scheduler();
+
+    hce::config::scheduler::config base_cfg_;
+    hce::spinlock lk_;
+    std::vector<std::shared_ptr<hce::scheduler::lifecycle>> schedulers_;
+};
+
+} // priority
 
 /**
  @brief call schedule() on a scheduler
