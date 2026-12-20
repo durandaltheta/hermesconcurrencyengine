@@ -1,0 +1,5 @@
+<map id="hce::lockfree" name="hce::lockfree">
+<area shape="rect" id="Node000001" title="no&#45;op lockable for use only when all access is already serialized on the same thread (e...." alt="" coords="8,81,113,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1printable.html" title=" " alt="" coords="5,5,116,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="62,47,63,81,58,80,59,51"/>
+</map>

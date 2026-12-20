@@ -1,0 +1,5 @@
+<map id="hce::spinlock" name="hce::spinlock">
+<area shape="rect" id="Node000001" title="core mechanism for atomic synchronization." alt="" coords="7,81,114,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1printable.html" title=" " alt="" coords="5,5,116,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="62,47,63,81,58,80,59,51"/>
+</map>

@@ -1,0 +1,20 @@
+<map id="hce::lifecycle::config" name="hce::lifecycle::config">
+<area shape="rect" id="Node000001" title="configuration for the framework" alt="" coords="555,222,709,250"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1lifecycle_1_1config_1_1logging.html" title=" " alt="" coords="314,5,468,50"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="460,55,469,60,521,99,565,144,624,222,619,221,561,148,517,103,467,65,460,60"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1lifecycle_1_1config_1_1allocator.html" title=" " alt="" coords="314,75,468,119"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="457,124,469,129,532,161,615,221,610,221,530,166,467,134,457,129"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1lifecycle_1_1config_1_1scheduler.html" title=" " alt="" coords="314,144,468,189"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="483,189,532,202,587,221,582,222,530,208,483,194"/>
+<area shape="rect" id="Node000005" href="$structhce_1_1config_1_1scheduler_1_1config.html" title="object for configuring runtime behavior of a scheduler" alt="" coords="5,179,168,223"/>
+<area shape="poly" id="edge4_Node000004_Node000005" title=" " alt="" coords="182,188,315,173,311,177,184,193"/>
+<area shape="rect" id="Node000006" href="$structhce_1_1lifecycle_1_1config_1_1threadpool.html" title=" " alt="" coords="314,213,468,258"/>
+<area shape="poly" id="edge6_Node000006_Node000005" title=" " alt="" coords="182,216,192,217,315,229,311,233,191,222,184,221"/>
+<area shape="poly" id="edge5_Node000001_Node000006" title=" " alt="" coords="483,233,557,235,552,236,484,238"/>
+<area shape="rect" id="Node000007" href="$structhce_1_1lifecycle_1_1config_1_1blocking.html" title=" " alt="" coords="314,283,468,327"/>
+<area shape="poly" id="edge7_Node000001_Node000007" title=" " alt="" coords="482,277,530,263,587,249,582,251,532,269,484,282"/>
+<area shape="rect" id="Node000008" href="$structhce_1_1lifecycle_1_1config_1_1timer.html" title=" " alt="" coords="314,352,468,397"/>
+<area shape="poly" id="edge8_Node000001_Node000008" title=" " alt="" coords="456,342,467,337,530,305,610,251,615,249,532,310,469,342,458,347"/>
+<area shape="rect" id="Node000009" href="$structhce_1_1lifecycle_1_1config_1_1network.html" title=" " alt="" coords="314,421,468,466"/>
+<area shape="poly" id="edge9_Node000001_Node000009" title=" " alt="" coords="459,411,467,407,517,368,561,323,619,251,624,248,565,327,521,372,469,411,461,416"/>
+</map>

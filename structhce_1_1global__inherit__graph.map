@@ -1,0 +1,7 @@
+<map id="hce::global" name="hce::global">
+<area shape="rect" id="Node000001" title="the object managing the process&#45;wide global scheduler instance" alt="" coords="125,81,218,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,175,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="117,41,160,80,154,81,115,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="199,5,309,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="230,43,187,83,185,78,225,44"/>
+</map>

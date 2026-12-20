@@ -1,0 +1,7 @@
+<map id="hce::awt&lt; T &gt;" name="hce::awt&lt; T &gt;">
+<area shape="rect" id="Node000001" title="typed awaitable used by this library" alt="" coords="6,157,121,184"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awaitable.html" title="complex awaitables inherit shared functionality defined here" alt="" coords="5,81,122,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="65,123,66,157,61,155,62,126"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="8,5,119,33"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="64,46,66,81,61,80,63,51"/>
+</map>

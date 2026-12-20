@@ -1,0 +1,8 @@
+<map id="hce::awt&lt; void &gt;" name="hce::awt&lt; void &gt;">
+<area shape="rect" id="Node000001" title="partial template specialization for awaitable with no return value" alt="" coords="5,157,140,184"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awaitable.html" title="complex awaitables inherit shared functionality defined here" alt="" coords="14,81,131,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="66,122,68,157,63,156,62,126"/>
+<area shape="poly" id="edge3_Node000001_Node000002" title=" " alt="" coords="83,122,82,157,77,155,79,126"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="17,5,128,33"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="73,46,75,81,70,80,72,51"/>
+</map>

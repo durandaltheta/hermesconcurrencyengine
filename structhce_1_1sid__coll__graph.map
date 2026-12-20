@@ -1,0 +1,7 @@
+<map id="hce::sid" name="hce::sid">
+<area shape="rect" id="Node000001" title="shared identifier object" alt="" coords="25,157,96,184"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1id.html" title="identifier object interface" alt="" coords="28,81,93,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="62,123,63,157,58,156,59,126"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="5,5,116,33"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="61,46,63,81,58,80,60,51"/>
+</map>

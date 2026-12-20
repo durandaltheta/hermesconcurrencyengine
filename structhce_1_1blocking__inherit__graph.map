@@ -1,0 +1,7 @@
+<map id="hce::blocking" name="hce::blocking">
+<area shape="rect" id="Node000001" title="singleton service maintaining worker threads for executing blocking calls" alt="" coords="129,81,236,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,190,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="125,41,170,80,165,81,123,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="214,5,325,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="245,42,200,83,197,78,240,44"/>
+</map>

@@ -1,0 +1,5 @@
+<map id="hce::mutex" name="hce::mutex">
+<area shape="rect" id="Node000001" title="a mutex capable of synchronizing any combination of coroutines and non&#45;coroutines" alt="" coords="13,81,108,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1printable.html" title=" " alt="" coords="5,5,116,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="62,47,63,81,58,80,59,51"/>
+</map>

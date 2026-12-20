@@ -1,0 +1,9 @@
+<map id="hce::co&lt; void &gt;::promise_type" name="hce::co&lt; void &gt;::promise_type">
+<area shape="rect" id="Node000001" title=" " alt="" coords="11,157,234,184"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1coroutine_1_1promise__type.html" title=" " alt="" coords="17,81,228,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="124,123,125,157,120,155,120,126"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1cleanup.html" title="low&#45;level interface for implementing cleanup handlers" alt="" coords="5,5,109,33"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="79,42,113,80,108,81,78,47"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1printable.html" title=" " alt="" coords="132,5,243,33"/>
+<area shape="poly" id="edge3_Node000002_Node000004" title=" " alt="" coords="168,43,136,82,132,79,164,46"/>
+</map>

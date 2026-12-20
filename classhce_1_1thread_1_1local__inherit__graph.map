@@ -1,0 +1,5 @@
+<map id="hce::thread::local" name="hce::thread::local">
+<area shape="rect" id="Node000001" title="a process&#45;wide service for propogating initial thread_local pointer&#45;references" alt="" coords="19,81,152,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,166,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="87,47,88,82,83,80,84,51"/>
+</map>

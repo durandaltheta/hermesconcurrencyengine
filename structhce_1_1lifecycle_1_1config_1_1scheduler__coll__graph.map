@@ -1,0 +1,5 @@
+<map id="hce::lifecycle::config::scheduler" name="hce::lifecycle::config::scheduler">
+<area shape="rect" id="Node000001" title=" " alt="" coords="9,123,164,168"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1config_1_1scheduler_1_1config.html" title="object for configuring runtime behavior of a scheduler" alt="" coords="5,5,168,50"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="89,64,89,123,84,122,84,68"/>
+</map>

@@ -1,0 +1,5 @@
+<map id="hce::transmit::protocol::interface&lt; RECV_T, SEND_T &gt;" name="hce::transmit::protocol::interface&lt; RECV_T, SEND_T &gt;">
+<area shape="rect" id="Node000001" title="protocol interface for converting a raw connection to a specific data type" alt="" coords="5,5,232,50"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1transmit_1_1protocol_1_1length__prefixed_1_1base64.html" title="length&#45;prefixed base64 string framing protocol implementation" alt="" coords="19,98,218,160"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="120,63,121,99,116,97,117,68"/>
+</map>

@@ -1,0 +1,7 @@
+<map id="hce::lifecycle::manager" name="hce::lifecycle::manager">
+<area shape="rect" id="Node000001" title="process&#45;wide object responsible for managing scheduler lifecycles" alt="" coords="99,81,272,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,193,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="127,41,173,80,168,81,125,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="217,5,328,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="248,42,202,83,200,78,243,44"/>
+</map>

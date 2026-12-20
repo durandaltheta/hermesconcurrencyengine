@@ -1,0 +1,7 @@
+<map id="hce::threadpool" name="hce::threadpool">
+<area shape="rect" id="Node000001" title="an object providing access to a pool of worker schedulers" alt="" coords="133,81,256,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,205,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="134,41,181,80,176,81,132,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="228,5,339,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="258,42,211,83,209,78,253,44"/>
+</map>

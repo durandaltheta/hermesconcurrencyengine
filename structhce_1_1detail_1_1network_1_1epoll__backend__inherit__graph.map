@@ -1,0 +1,5 @@
+<map id="hce::detail::network::epoll_backend" name="hce::detail::network::epoll_backend">
+<area shape="rect" id="Node000001" title="Multi&#45;threaded edge&#45;triggered epoll backend." alt="" coords="16,98,166,143"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1interface_1_1network_1_1backend.html" title=" " alt="" coords="5,5,177,50"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="93,64,94,99,88,97,89,68"/>
+</map>

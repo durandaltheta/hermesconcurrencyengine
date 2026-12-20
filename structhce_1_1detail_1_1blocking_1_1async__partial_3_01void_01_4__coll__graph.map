@@ -1,0 +1,8 @@
+<map id="hce::detail::blocking::async_partial&lt; void &gt;" name="hce::detail::blocking::async_partial&lt; void &gt;">
+<area shape="rect" id="Node000001" title=" " alt="" coords="10,208,185,252"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awaitable_1_1lockable.html" title=" " alt="" coords="5,98,190,160"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="90,173,92,208,87,206,87,178"/>
+<area shape="poly" id="edge3_Node000001_Node000002" title=" " alt="" coords="108,174,108,208,103,206,105,177"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="27,5,168,50"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="98,63,100,98,95,97,97,68"/>
+</map>

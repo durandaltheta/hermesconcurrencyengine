@@ -1,0 +1,7 @@
+<map id="hce::timer" name="hce::timer">
+<area shape="rect" id="Node000001" title="an namespace object with static methods capable of starting, cancelling, and handling timer timeouts" alt="" coords="124,81,211,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,170,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="114,41,156,80,151,81,112,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="194,5,304,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="226,43,183,83,181,78,221,44"/>
+</map>

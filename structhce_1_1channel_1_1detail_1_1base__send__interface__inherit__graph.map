@@ -1,0 +1,7 @@
+<map id="hce::channel::detail::base_send_interface&lt; LOCK &gt;" name="hce::channel::detail::base_send_interface&lt; LOCK &gt;">
+<area shape="rect" id="Node000001" title=" " alt="" coords="13,191,177,252"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awaitable_1_1lockable.html" title=" " alt="" coords="5,81,185,143"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="97,156,98,191,92,189,93,160"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="11,5,179,33"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="96,46,98,81,92,80,94,51"/>
+</map>

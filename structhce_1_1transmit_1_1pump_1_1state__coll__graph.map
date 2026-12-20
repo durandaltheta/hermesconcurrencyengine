@@ -1,0 +1,15 @@
+<map id="hce::transmit::pump::state" name="hce::transmit::pump::state">
+<area shape="rect" id="Node000001" title="track the state of the pump operations" alt="" coords="79,299,231,344"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awt_3_01void_01_4.html" title="partial template specialization for awaitable with no return value" alt="" coords="5,176,140,204"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="90,215,144,299,139,300,87,219"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1awaitable.html" title="complex awaitables inherit shared functionality defined here" alt="" coords="14,91,131,118"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="64,131,68,176,63,175,63,137"/>
+<area shape="poly" id="edge4_Node000002_Node000003" title=" " alt="" coords="82,131,82,176,77,175,80,137"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1printable.html" title=" " alt="" coords="100,5,210,33"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="131,46,88,92,83,89,133,42"/>
+<area shape="rect" id="Node000006" href="$structhce_1_1channel_1_1interface.html" title=" " alt="" coords="154,82,324,127"/>
+<area shape="poly" id="edge7_Node000006_Node000004" title=" " alt="" coords="179,41,220,81,215,82,179,47"/>
+<area shape="rect" id="Node000005" href="$structhce_1_1chan.html" title=" " alt="" coords="164,176,314,204"/>
+<area shape="poly" id="edge5_Node000001_Node000005" title=" " alt="" coords="225,216,171,301,167,297,220,218"/>
+<area shape="poly" id="edge6_Node000005_Node000006" title=" " alt="" coords="241,140,242,177,237,175,238,145"/>
+</map>

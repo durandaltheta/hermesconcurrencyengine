@@ -1,0 +1,7 @@
+<map id="hce::network" name="hce::network">
+<area shape="rect" id="Node000001" title="a tcp networking service" alt="" coords="129,81,234,109"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1service.html" title=" " alt="" coords="5,5,188,33"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="124,41,169,80,164,81,122,46"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="212,5,322,33"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="243,43,198,83,196,78,238,44"/>
+</map>
