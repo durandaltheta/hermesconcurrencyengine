@@ -762,31 +762,17 @@ Build and execute tests with `validate` script from this repository's root direc
 
 The `cmake` unit test target is `hce_ut`, and this can be built and executed separately from the `validate` frontend with 
 ```
-cmake .
-make -j hce_ut 
-./tst/ut_bin/hce_ut
+cmake -Bbuild
+cmake --build build --parallel --target hce_ut 
+./build/tst/hce_ut
 ```
 
-However, `validate` is very useful for quickly configuring the project in various ways to test different things.
-
-`validate` can be configured with either `gcc` or `clang`:
+For `C` API `hcec_ut` tests:
 ```
-./validate clang basic
+cmake -Bbuild
+cmake --build build --parallel --target hcec_ut 
+./build/tst/hcec_ut
 ```
-
-`validate` has a number of configurations it can build and execute tests:
-- `basic`: all unit tests (without compiler optimizations)
-- `parallel`: same as `basic` but enable CPU-count parallelism with `-DHCETHREADPOOLSCHEDULERCOUNT=0`. Certain comparison unit tests will probably be more performant with this enabled.
-- `log`: all unit tests with maximum debug logging enabled (without compiler optimizations)
-- `mem`: all unit tests with address sanitization enabled (without compiler optimizations) 
-- `jitter`: non-timing unit tests compiled and executed with many variations of loglevels to check for random timing errors (without compiler optimizations)
-- `performance`: all unit tests with maximum compiler optimizations (with parallelism enabled)
-- `release`: all unit tests with maximum compiler optimizations (generally default `cmake` configurations)
-- `ALL`: build and execute each configuration sequentially
-
-`ALL` is useful for doing a broad sanity test to ensure everything is working before a public release.
-
-`validate` output is stored in a log in the project root named `validate.log`. 
 
 ## Memory Options 
 This library implements *quite a few* configurable optimizations for dynamically allocated memory. See [the memory primer](memory.md) for more information.
