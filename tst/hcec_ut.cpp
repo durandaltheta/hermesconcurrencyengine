@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
+//Author: Blayne Dennis 
 // Thorough unit tests for the hcec C API shim.
-//
-// Build with the project's CMake (links hce + hcec) or manually:
-//   g++ -std=c++20 -Iinc -Iloguru hcec_ut.cpp -lhce -lhcec -lpthread -ldl
 //
 // The process must have an active hce::lifecycle; this file creates one.
 
@@ -80,17 +78,14 @@ void test_channel_unbuffered() {
     hce_chan_t ch = hce_chan_make(0);
     assert(ch && !hce_chan_closed(ch));
 
-    // Sender runs on the scheduler so the unbuffered hand-off can complete
-    hce_awt_t sender = hce_schedule(
-        [](void* arg) {
-            hce_chan_t c = static_cast<hce_chan_t>(arg);
-            hce_join(hce_chan_send(c, reinterpret_cast<void*>(0x42)));
-        },
-        ch);
+    // Both sides must be started as awaitables before either is joined.
+    // Joining a send from inside a scheduler-thread C function deadlocks
+    // the only scheduler thread on an unbuffered channel.
+    hce_awt_t rawt = hce_chan_recv(ch);
+    hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0x42));
 
-    hce_awt_t receiver = hce_chan_recv(ch);
-    void* boxed = hce_join(receiver);
-    hce_join(sender);
+    void* boxed = hce_join(rawt);
+    hce_join(sawt);
 
     hce_chan_close(ch);
     assert(hce_chan_closed(ch));
