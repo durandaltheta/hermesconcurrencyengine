@@ -119,9 +119,6 @@ set(PAIRS
 # the default scheduler thread policy
         HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_FIFO"
 
-# the default scheduler batch mode is set to true
-        HCEDEFAULTSCHEDULERBATCHMODE "1"
-
 # Default configuration of scheduler reusable coroutine handles. A sane value 
 # (roughly equal or above the median count of executing coroutines during busy 
 # periods) allows avoiding unnecessary re-allocation of handles. Handles are 

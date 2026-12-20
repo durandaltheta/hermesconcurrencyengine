@@ -501,14 +501,10 @@ void hce::scheduler::run() {
         // reset scheduler batch evaluating count 
         batch_size_ = 0; 
 
-        if(local_queue.queue[prio].size()) {
-            coroutine_queue_.set(prio);
-        }
-
         // Concatenate every uncompleted coroutine to the back of the 
         // scheduler's main coroutine queue. Concatenation is constant time 
         // with hce::list<T>.
-        coroutine_queue_[prio]->concatenate(*(local_queue.queue[prio]));
+        coroutine_queue_->concatenate(*local_queue);
     };
 
     // acquire the lock
@@ -536,23 +532,16 @@ void hce::scheduler::run() {
 
                 // check for waiting coroutines
                 if(coroutine_queue_->size()) [[likely]] {
-                    if(config_.batch) {
-                        /*
-                         Acquire the current batch of coroutines by trading the 
-                         empty local queue with the scheduler's main queue, 
-                         reducing lock contention by collecting the entire batch 
-                         via a pointer swap.
-                         */
-                        std::swap(local_queue, coroutine_queue_);
+                    /*
+                     Acquire the current batch of coroutines by trading the 
+                     empty local queue with the scheduler's main queue, 
+                     reducing lock contention by collecting the entire batch 
+                     via a pointer swap.
+                     */
+                    std::swap(local_queue, coroutine_queue_);
 
-                        // update API accessible batch count
-                        batch_size_ = local_queue->size();
-                    } else {
-                        // acquire a single coroutine
-                        local_queue.push_back(std::move(coroutine_queue_.front()));
-                        coroutine_queue_.pop_front();
-                        batch_size_ = 1;
-                    }
+                    // update API accessible batch count
+                    batch_size_ = local_queue->size();
 
                     /* 
                      Unlock scheduler when running executing coroutines to 

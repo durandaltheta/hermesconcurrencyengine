@@ -57,13 +57,6 @@ struct config {
      Handles are very small allocations (pointer sized).
      */
     size_t reusable_coroutine_handle_limit;
-
-    /**
-     Task scheduling happens in batches when this is true, favoring throughput.
-     If this is false, scheduling favors granular scheduling precision, like 
-     timers.
-     */
-    bool batch_mode;
 };
 
 namespace priority {
