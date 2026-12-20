@@ -315,6 +315,37 @@ size_t hce::scheduler::scheduled_count() const {
     return c;
 }
 
+hce::awt<void*> hce::scheduler::schedule(hce::scheduler::function_t f, void* arg) {
+    struct local {
+        static hce::co<void*> op(hce::scheduler::function_t f, void* arg) {
+            // unset thread locals with a protective guard so behavior is 
+            // normal for a c/c++ function call
+            struct unwind_guard {
+                unwind_guard() :
+                    co(hce::detail::coroutine::tl_this_coroutine()),
+                    sch(hce::detail::scheduler::tl_this_scheduler())
+                {
+                    hce::detail::coroutine::tl_this_coroutine() = nullptr;
+                    hce::detail::coroutine::tl_this_scheduler() = nullptr;
+                }
+
+                ~unwind_guard() {
+                    hce::detail::coroutine::tl_this_coroutine() = co;
+                    hce::detail::coroutine::tl_this_scheduler() = sch;
+                }
+
+                hce::coroutine* co;
+                hce::scheduler* sch;
+            };
+
+            unwind_guard ug;
+            co_return f(arg);
+        }
+    };
+
+    return hce::schedule(local::op(f,arg));
+}
+
 hce::scheduler::migrater hce::scheduler::migrate() {
     return hce::scheduler::migrater(*this);
 }

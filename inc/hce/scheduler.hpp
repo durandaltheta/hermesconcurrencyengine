@@ -541,6 +541,13 @@ struct scheduler : printable {
         return awt;
     }
 
+    using function_t = void*(*)(void*);
+
+    /**
+     @brief a shim function which bridges coroutine scheduling with a normal function
+     */
+    hce::awt<void*> schedule(function_t f, void* arg);
+
     /**
      When this awaitable returns from being `co_await`ed, the calling coroutine 
      will be executing on this scheduler.

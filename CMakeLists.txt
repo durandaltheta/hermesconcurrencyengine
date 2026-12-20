@@ -249,6 +249,23 @@ foreach(item IN LISTS PRETTY_HCE_COMPILE_DEFINES)
     message("${item}")
 endforeach()
 
+# hce c shim library
+set(HCEC_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec.h
+)
+
+set(HCEC_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec.cpp 
+)
+
+if(BUILD_SHARED_LIBS)
+    add_library(hcec SHARED ${HCEC_HEADER_FILES} ${HCEC_SOURCE_FILES})
+else()
+    add_library(hcec STATIC ${HCEC_HEADER_FILES} ${HCEC_SOURCE_FILES})
+endif()
+
+target_link_libraries(hcec PUBLIC hce)
+
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 
 add_subdirectory(util EXCLUDE_FROM_ALL)
