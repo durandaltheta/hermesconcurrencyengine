@@ -50,8 +50,9 @@ int hce::detail::scheduler::coroutine_queues::highest() const {
         return -1;  // or whatever sentinel you prefer when nothing is runnable
     }
 
-    // __builtin_clz is undefined for 0, which we already guarded
-    return max_priority() - __builtin_clz(active);
+    // __builtin_clz is undefined for 0, which we already guarded. Can leave 31
+    // as-is because it's simply the width of 32
+    return 31 - __builtin_clz(active);
 }
 
 hce::detail::scheduler::coroutine_queues*&
@@ -236,7 +237,7 @@ hce::scheduler::lifecycle::lifecycle(std::shared_ptr<hce::scheduler> sch) :
     HCE_HIGH_CONSTRUCTOR();
 
     // after the thread is running
-    hce::thread::set_priority(thd_, this->config().priority, this->config().policy);
+    hce::thread::set_priority(thd_, sch_->config().priority, sch_->config().policy);
 }
 
 hce::scheduler::global::~global() { HCE_HIGH_DESTRUCTOR(); }
