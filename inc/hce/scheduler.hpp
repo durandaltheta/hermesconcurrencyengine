@@ -479,6 +479,9 @@ struct scheduler : printable {
 
     /// return a copy of this scheduler's weak pointer by conversion
     operator std::weak_ptr<scheduler>();
+
+    /// return the scheduler's configuration
+    const hce::config::scheduler::config config() const;
     
     /**
      @return the scheduler thread's log level
@@ -498,22 +501,6 @@ struct scheduler : printable {
      @return the count of coroutines executing and waiting to execute
      */
     size_t scheduled_count() const;
-
-    /**
-     This value is determined by the 
-     `scheduler::config::reusable_coroutine_handle_limit` member in the 
-     `scheduler::config` passed to `scheduler::make()`.
-
-     The scheduler will cache for reuse allocated handle resources for a count 
-     of coroutines up to this limit. A higher value potentially increases the 
-     amount of memory the scheduler will use in exchange for lowering the amount 
-     of allocation/deallocation required during coroutine execution.
-
-     A `reusable_coroutine_handle_limit()` at or above the median count of 
-     coroutines operating in user code is often a sensible value, as it 
-     prevents unnecessary re-allocation during normal operation.
-     */
-    size_t reusable_coroutine_handle_limit() const;
 
     /***
      @brief schedule a single coroutine and return an awaitable to await the `co_return`ed value
@@ -545,7 +532,7 @@ struct scheduler : printable {
 
                 // returned awaitable resumes when the coroutine handle is destroyed 
                 awt = hce::awt<T>(j);
-                schedule_(co.release(),p);
+                schedule_(co.release());
             }
         } else [[unlikely]] {
             throw null_coroutine_exception(&co);
@@ -680,7 +667,7 @@ private:
     // thread_local memory caching isn't used for allocating the queue itself,
     // there's no reason to pull memory from the cache for something that is 
     // generally allocated for an entire process' lifecycle.
-    coroutine_queue coroutine_queue_;
+    hce::detail::scheduler::coroutine_queue coroutine_queue_;
 
     // a weak_ptr to the scheduler's shared memory
     std::weak_ptr<scheduler> self_wptr_;
@@ -724,7 +711,7 @@ private:
 
     hce::config::scheduler::config base_cfg_;
     hce::spinlock lk_;
-    std::vector<std::shared_ptr<scheduler::lifecycle>> schedulers_;
+    std::vector<std::shared_ptr<hce::scheduler::lifecycle>> schedulers_;
 };
 
 } // priority

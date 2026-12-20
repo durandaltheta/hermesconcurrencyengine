@@ -383,10 +383,6 @@ struct awt : public awaitable {
 
     // the necessary additional operations required by an instance of awt<T>
     struct interface : public awaitable::interface {
-        interface(hce::config::priority::policy p={}) :
-            awaitable::interface(p)
-        { }
-
         // Ensure destructor is virtual to properly destruct 
         virtual ~interface() { }
 
@@ -470,10 +466,6 @@ struct awt<void> : public awaitable {
     typedef void value_type;
 
     struct interface : public awaitable::interface {
-        interface(hce::config::priority::policy p={}) :
-            awaitable::interface(p)
-        { }
-
         virtual ~interface() { }
 
         static inline std::string info_name() { 

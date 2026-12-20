@@ -280,6 +280,11 @@ hce::scheduler::operator std::weak_ptr<scheduler>() {
     return self_wptr_; 
 }
 
+const hce::config::scheduler::config hce::scheduler::config() const {
+    HCE_TRACE_METHOD_BODY("config");
+    return config_;
+}
+
 int hce::scheduler::loglevel() const {
     auto l = config_.loglevel;
     HCE_TRACE_METHOD_BODY("loglevel",l);
@@ -308,11 +313,6 @@ size_t hce::scheduler::scheduled_count() const {
     
     HCE_TRACE_METHOD_BODY("workload",c);
     return c;
-}
-
-size_t hce::scheduler::reusable_coroutine_handle_limit() const {
-    HCE_MIN_METHOD_BODY("reusable_coroutine_handle_limit",config_.reusable_coroutine_handle_limit);
-    return config_.reusable_coroutine_handle_limit;
 }
 
 hce::scheduler::migrater hce::scheduler::migrate() {
@@ -465,9 +465,6 @@ void hce::scheduler::run() {
             hce::pool_allocator<std::coroutine_handle<>>(
                 config_.reusable_coroutine_handle_limit)));
 
-    // the active priority
-    uint8_t prio = 0;
-
     // manage the thread_local pointers for this scheduler with RAII
     struct scoped_locals {
         scoped_locals(
@@ -618,7 +615,7 @@ hce::priority::scheduler::~scheduler() {
     HCE_HIGH_DESTRUCTOR();
 }
 
-static std::string hce::priority::scheduler::info_name() {
+std::string hce::priority::scheduler::info_name() {
     return "hce::priority::scheduler";
 }
 
@@ -635,8 +632,10 @@ std::unique_ptr<hce::priority::scheduler> hce::priority::scheduler::make(
     // Size construct the vector of scheduler lifecycles but don't instantiate 
     // them (lazy instantiation to preserve user system resources).
     for(uint8_t i=0; i<=hce::config::scheduler::priority::policy::MAXIMUM_PRIORITY; ++i) {
-        sch->schedulers_.push_back(std::unique_ptr<hce::scheduler::lifecycle>())
+        sch->schedulers_.push_back(std::unique_ptr<hce::scheduler::lifecycle>());
     }
+
+    return sch;
 }
 
 hce::scheduler& hce::priority::scheduler::get_scheduler(
