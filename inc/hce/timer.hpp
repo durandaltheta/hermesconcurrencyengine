@@ -132,7 +132,7 @@ struct timer : public hce::service<timer>, public hce::printable {
             const TIMEOUT& timeout)
     {
         sid.make();
-        auto awt = hce::service<timer>::get().start_(sid, timeout, policy);
+        auto awt = hce::service<timer>::get().start_(sid, timeout);
         return awt;
     }
 
