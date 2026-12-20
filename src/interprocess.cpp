@@ -864,7 +864,8 @@ struct connection::write_op :
         hce::awt<std::error_code>::interface>
 {
     write_op(std::shared_ptr<state> st,
-             std::span<const std::byte> bytes) :
+             std::span<const std::byte> bytes,
+             bool all) :
         hce::awaitable::lockable<
             hce::spinlock,
             hce::awt<std::error_code>::interface>(
@@ -872,7 +873,8 @@ struct connection::write_op :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         st_(std::move(st)),
-        data(bytes)
+        data(bytes),
+        fill_all(all)
     {
         if(st_) {
             endpt tx = st_->tx();
@@ -951,6 +953,10 @@ struct connection::write_op :
             }
 
             offset += n;
+        
+            if(!fill_all) {
+                break; // single attempt
+            }
         }
 
         result = {};
@@ -1026,6 +1032,7 @@ struct connection::write_op :
     size_t offset = 0;
     bool ready_ = false;
     bool finished = false;
+    bool fill_all = false;
     std::error_code result;
 };
 
@@ -1332,12 +1339,12 @@ void connection::close() {
 
 hce::awt<std::error_code>
 connection::send(std::span<const std::byte> data) {
-    return hce::awt<std::error_code>(new write_op(st_, data));
+    return hce::awt<std::error_code>(new write_op(st_, data, false));
 }
 
 hce::awt<std::error_code>
 connection::send_all(std::span<const std::byte> data) {
-    return send(data);
+    return hce::awt<std::error_code>(new write_op(st_, data, true));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
