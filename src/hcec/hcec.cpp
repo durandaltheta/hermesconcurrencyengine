@@ -597,7 +597,7 @@ void hce_destroy_box(hce_box_t result) {
     delete reinterpret_cast<::result*>(result);
 }
 
-void* hce_result_ptr(hce_box_t result) {
+void* hce_box_ptr(hce_box_t result) {
     if (!result) return nullptr;
     return reinterpret_cast<::result*>(result)->value();
 }

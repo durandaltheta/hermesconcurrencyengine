@@ -30,7 +30,7 @@
  *      - Valued operations allocate a heap result box and return a non-NULL
  *        hce_box_t from hce_join(). The caller MUST free every non-NULL result
  *        box with hce_destroy_box().
- *      - Call hce_result_ptr(result) to obtain a pointer to the stored value
+ *      - Call hce_box_ptr(result) to obtain a pointer to the stored value
  *        (e.g., bool*, int*, hce_conn_t*, hce_acceptor_t*, hce_ipc_conn_t*).
  *        That pointer is valid ONLY until hce_destroy_box(result) is called.
  *      - For handle-yielding operations, hce_destroy_box() frees ONLY the
@@ -68,7 +68,7 @@
  *     captured on the awaitable and propagated to the calling thread's
  *     thread-local error state when hce_join() returns (and to the callback
  *     thread immediately before a callback runs).
- *   - Destroy and query helpers (hce_destroy_*, hce_result_ptr,
+ *   - Destroy and query helpers (hce_destroy_*, hce_box_ptr,
  *     hce_last_error*) do NOT overwrite or clear the calling thread's last
  *     error, so you may inspect errors after freeing a result box.
  */
@@ -166,7 +166,7 @@ void hce_destroy_box(hce_box_t result);
  * returned pointer is the address of the stored handle (e.g. hce_conn_t*);
  * dereference it to obtain the handle.
  * Does NOT modify the calling thread's last-error state. */
-void* hce_result_ptr(hce_box_t result);
+void* hce_box_ptr(hce_box_t result);
 
 /* Destroys an unconsumed hce_awt_t without joining it. Safe to pass NULL.
  * Note: For timers discarded with hce_destroy_awt(), call
@@ -263,8 +263,8 @@ bool hce_chan_closed(hce_chan_t chan);
 /* Async send / receive on a channel.
  * Both return a valued awaitable yielding a boxed `bool` (must be freed
  * with hce_destroy_box):
- *   *(bool*)hce_result_ptr(box) == true  : operation succeeded
- *   *(bool*)hce_result_ptr(box) == false : channel was closed (HCE_ERR_CLOSED)
+ *   *(bool*)hce_box_ptr(box) == true  : operation succeeded
+ *   *(bool*)hce_box_ptr(box) == false : channel was closed (HCE_ERR_CLOSED)
  *
  * For hce_chan_recv: on success, if `out` is non-NULL, the received void*
  * is written to *out. `out` must remain valid until the awaitable completes.
@@ -294,8 +294,8 @@ hce_awt_t hce_sleep_us(uint64_t us);
  *
  * Returns a valued awaitable yielding a boxed `bool` (must be freed with
  * hce_destroy_box):
- *   *(bool*)hce_result_ptr(box) == true  : timer timed out
- *   *(bool*)hce_result_ptr(box) == false : timer was cancelled
+ *   *(bool*)hce_box_ptr(box) == true  : timer timed out
+ *   *(bool*)hce_box_ptr(box) == false : timer was cancelled
  *
  * SID lifetime:
  *   The internal map entry for `sid` is created synchronously before this
@@ -356,7 +356,7 @@ typedef struct {
  *   - hce_net_listen  : boxed hce_acceptor_t (NULL on failure, HCE_ERR_IO)
  *   - hce_net_accept  : boxed hce_conn_t     (NULL on failure, HCE_ERR_IO)
  *
- * Extract the handle with *(hce_conn_t*)hce_result_ptr(box) (or
+ * Extract the handle with *(hce_conn_t*)hce_box_ptr(box) (or
  * hce_acceptor_t*), then free the box with hce_destroy_box(box).
  * The extracted handle is owned by the caller and must be destroyed with
  * hce_conn_destroy() / hce_acceptor_destroy() (or consumed by hce_ipc_*).

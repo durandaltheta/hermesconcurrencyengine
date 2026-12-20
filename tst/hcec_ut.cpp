@@ -44,12 +44,12 @@ void on_done(void* /*arg*/, hce_box_t /*result*/) {
 }
 
 // Extract a value from a result box returned by hce_join.
-// hce_result_ptr returns a pointer to the stored T; we copy it out
+// hce_box_ptr returns a pointer to the stored T; we copy it out
 // before destroying the box.
 template <typename T>
 T extract_result(hce_box_t boxed) {
     if (!boxed) return T{};
-    void* p = hce_result_ptr(boxed);
+    void* p = hce_box_ptr(boxed);
     T v = p ? *static_cast<T*>(p) : T{};
     hce_destroy_box(boxed);
     return v;
@@ -107,7 +107,7 @@ void test_threadpool_schedule_callback() {
         rawt,
         [](void* arg, hce_box_t res_box) {
             auto* s = static_cast<cb_state*>(arg);
-            bool ok = res_box && *static_cast<bool*>(hce_result_ptr(res_box));
+            bool ok = res_box && *static_cast<bool*>(hce_box_ptr(res_box));
             s->saw_true.store(ok);
             s->saw_err.store(static_cast<int>(hce_last_error()));
             s->called.fetch_add(1);
@@ -141,7 +141,7 @@ void test_callback_error_propagation() {
         rawt,
         [](void* arg, hce_box_t res_box) {
             auto* s = static_cast<cb_state*>(arg);
-            bool ok = res_box && *static_cast<bool*>(hce_result_ptr(res_box));
+            bool ok = res_box && *static_cast<bool*>(hce_box_ptr(res_box));
             s->saw_false.store(!ok);
             s->saw_err.store(static_cast<int>(hce_last_error()));
         },
