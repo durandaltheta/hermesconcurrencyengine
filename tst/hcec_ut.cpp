@@ -541,7 +541,7 @@ void test_callback_result() {
     int v = 100;
     std::atomic<int> seen{0};
     hce_awt_t work = hce_schedule(increment, &v);
-    hce_awt_t cb = hce_schedule_callback(work, [](void* arg, void* /*res*/) {
+    hce_awt_t cb = hce_schedule_callback(work, [](void* arg, hce_box_t /*res*/) {
         auto* p = static_cast<std::atomic<int>*>(arg);
         p->fetch_add(1);
     }, &seen);

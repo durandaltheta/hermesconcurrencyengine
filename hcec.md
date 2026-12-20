@@ -185,7 +185,7 @@ Similar patterns exist for `hce_net_listen` / `hce_net_accept`, IPC (`hce_ipc_ho
 ### Callbacks and composition
 
 ```c
-void on_done(void* user_arg, void* result_box) {
+void on_done(void* user_arg, hce_box_t result_box) {
     // result_box is owned by the shim and valid only during on_done().
     // hce_last_error() reflects any async error from the preceding awaitable.
 }
