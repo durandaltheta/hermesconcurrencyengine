@@ -59,7 +59,7 @@ set_target_properties(module_ut_shared PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${HC
 # add main unit test executable
 add_executable(hce_ut ${HCE_UT_SOURCES})
 target_include_directories(hce_ut PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
-target_link_libraries(hce_ut PRIVATE gtest hce)
+target_link_libraries(hce_ut PRIVATE gtest hce hcec)
 target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
 target_compile_definitions(hce_ut PRIVATE MODULE_UT_SHARED_PATH="$<TARGET_FILE:module_ut_shared>")
 add_dependencies(hce_ut module_ut_shared)

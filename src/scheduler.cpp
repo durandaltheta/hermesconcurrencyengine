@@ -326,12 +326,12 @@ hce::awt<void*> hce::scheduler::schedule(hce::scheduler::function_t f, void* arg
                     sch(hce::detail::scheduler::tl_this_scheduler())
                 {
                     hce::detail::coroutine::tl_this_coroutine() = nullptr;
-                    hce::detail::coroutine::tl_this_scheduler() = nullptr;
+                    hce::detail::scheduler::tl_this_scheduler() = nullptr;
                 }
 
                 ~unwind_guard() {
                     hce::detail::coroutine::tl_this_coroutine() = co;
-                    hce::detail::coroutine::tl_this_scheduler() = sch;
+                    hce::detail::scheduler::tl_this_scheduler() = sch;
                 }
 
                 hce::coroutine* co;
