@@ -632,9 +632,10 @@ TEST(scheduler, detach_multiple_schedule_results) {
 }
 
 TEST(scheduler, detach_schedule_on_local_scheduler) {
-    // detach() always orphans to scheduler::get() (the global one), even when
-    // the coroutine was scheduled on a different scheduler. The local
-    // scheduler must still be able to shut down cleanly.
+    // detach() always orphans to scheduler::get() (the global one) when 
+    // executing `detach()` outside a coroutine, even when the coroutine was 
+    // scheduled on a different scheduler. The local scheduler must still be 
+    // able to shut down cleanly.
     test::queue<int> q;
     auto lf = hce::scheduler::make();
     std::shared_ptr<hce::scheduler> sch = lf->get_scheduler();
@@ -646,4 +647,56 @@ TEST(scheduler, detach_schedule_on_local_scheduler) {
     // lf destructor will halt + join the local scheduler thread.
     // The detached joiner is owned by the global scheduler's orphanage and
     // will have been graduated by the time this returns (or shortly after).
+}
+
+// ---------------------------------------------------------------------------
+// Coverage for scheduler::get() when called from inside a running scheduler.
+//
+// get() returns the thread_local scheduler when scheduler::in() is true,
+// falling back to the global scheduler only when called from outside.
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace scheduler_get {
+
+inline hce::co<void> check_get_returns_local(
+        hce::scheduler* expected_local,
+        hce::scheduler* expected_global,
+        test::queue<int>& q)
+{
+    // We are executing on expected_local, so in() must be true and
+    // get() must return that same thread_local scheduler, not the global one.
+    EXPECT_TRUE(hce::scheduler::in());
+    EXPECT_EQ(expected_local, &(hce::scheduler::local()));
+    EXPECT_EQ(expected_local, &(hce::scheduler::get()));
+    EXPECT_NE(expected_global, &(hce::scheduler::get()));
+
+    q.push(1);
+    co_return;
+}
+
+} // namespace scheduler_get
+} // namespace test
+
+TEST(scheduler, get_returns_thread_local_when_in_scheduler) {
+    auto lf = hce::scheduler::make();
+    hce::scheduler* local_sch = &(lf->get_scheduler());
+    hce::scheduler* global_sch =
+        &(hce::service<hce::scheduler::global>::get().get_scheduler());
+
+    EXPECT_NE(local_sch, global_sch);
+
+    // Outside a scheduler, get() must fall back to the global one.
+    EXPECT_FALSE(hce::scheduler::in());
+    EXPECT_EQ(global_sch, &(hce::scheduler::get()));
+
+    test::queue<int> q;
+    auto awt = local_sch->schedule(
+        test::scheduler_get::check_get_returns_local(local_sch, global_sch, q));
+
+    // Wait for the coroutine to finish its checks.
+    EXPECT_EQ(1, q.pop());
+
+    // Join so the joiner is completed before the local scheduler shuts down.
+    awt.wait();
 }
