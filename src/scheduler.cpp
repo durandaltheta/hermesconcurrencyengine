@@ -51,7 +51,7 @@ int hce::detail::scheduler::coroutine_queues::highest() const {
     }
 
     // __builtin_clz is undefined for 0, which we already guarded
-    return 31 - __builtin_clz(active);
+    return max_priority() - __builtin_clz(active);
 }
 
 hce::detail::scheduler::coroutine_queues*&
