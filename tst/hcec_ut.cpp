@@ -39,7 +39,7 @@ void increment(void* arg) {
     g_work_count.fetch_add(1, std::memory_order_relaxed);
 }
 
-void on_done(void* /*arg*/, void* /*result*/) {
+void on_done(void* /*arg*/, hce_box_t /*result*/) {
     g_callback_count.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -47,7 +47,7 @@ void on_done(void* /*arg*/, void* /*result*/) {
 // hce_result_ptr returns a pointer to the stored T; we copy it out
 // before destroying the box.
 template <typename T>
-T extract_result(void* boxed) {
+T extract_result(hce_box_t boxed) {
     if (!boxed) return T{};
     void* p = hce_result_ptr(boxed);
     T v = p ? *static_cast<T*>(p) : T{};
@@ -59,7 +59,7 @@ void test_schedule_join() {
     std::puts("test_schedule_join");
     int v = 10;
     hce_awt_t awt = hce_schedule(increment, &v);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(v == 11);
@@ -71,7 +71,7 @@ void test_threadpool_schedule() {
     std::puts("test_threadpool_schedule");
     int v = 20;
     hce_awt_t awt = hce_threadpool_schedule(increment, &v);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(v == 21);
@@ -82,7 +82,7 @@ void test_schedule_callback() {
     int v = 30;
     hce_awt_t work = hce_schedule(increment, &v);
     hce_awt_t cb = hce_schedule_callback(work, on_done, nullptr);
-    void* res = hce_join(cb);
+    hce_box_t res = hce_join(cb);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(v == 31);
@@ -105,7 +105,7 @@ void test_threadpool_schedule_callback() {
     hce_awt_t rawt = hce_chan_recv(ch, &received);
     hce_awt_t cb = hce_threadpool_schedule_callback(
         rawt,
-        [](void* arg, void* res_box) {
+        [](void* arg, hce_box_t res_box) {
             auto* s = static_cast<cb_state*>(arg);
             bool ok = res_box && *static_cast<bool*>(hce_result_ptr(res_box));
             s->saw_true.store(ok);
@@ -114,7 +114,7 @@ void test_threadpool_schedule_callback() {
         },
         &st);
 
-    void* cb_res = hce_join(cb);
+    hce_box_t cb_res = hce_join(cb);
     CHECK(cb_res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(st.called.load() == 1);
@@ -139,7 +139,7 @@ void test_callback_error_propagation() {
     hce_awt_t rawt = hce_chan_recv(ch, &out);
     hce_awt_t cb = hce_schedule_callback(
         rawt,
-        [](void* arg, void* res_box) {
+        [](void* arg, hce_box_t res_box) {
             auto* s = static_cast<cb_state*>(arg);
             bool ok = res_box && *static_cast<bool*>(hce_result_ptr(res_box));
             s->saw_false.store(!ok);
@@ -163,7 +163,7 @@ void test_scope() {
     hce_scope_add(scope, hce_threadpool_schedule(increment, &b));
     hce_scope_add(scope, hce_schedule(increment, &c));
     hce_awt_t awt = hce_scope_await(scope);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(a == 2 && b == 3 && c == 4);
@@ -213,7 +213,7 @@ void test_sleep() {
     std::puts("test_sleep");
     auto t0 = std::chrono::steady_clock::now();
     hce_awt_t awt = hce_sleep_us(8000);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - t0).count();
@@ -245,7 +245,7 @@ void test_timer_sid_reclamation() {
         hce_awt_t awt = hce_timer_start_us(i, 50000);
         CHECK(hce_timer_sid_count() == 1);
         hce_timer_cancel(i);
-        void* box = hce_join(awt);
+        hce_box_t box = hce_join(awt);
         hce_destroy_result(box);
         CHECK(hce_timer_sid_count() == 0);
     }
@@ -291,7 +291,7 @@ void test_block() {
             *static_cast<int*>(arg) = 99;
         },
         &v);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(v == 99);
 }
@@ -508,7 +508,7 @@ void test_scope_empty() {
     std::puts("test_scope_empty");
     hce_scope_t scope = hce_scope_create();
     hce_awt_t awt = hce_scope_await(scope);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     hce_scope_destroy(scope);
@@ -517,7 +517,7 @@ void test_scope_empty() {
 void test_schedule_null_fn() {
     std::puts("test_schedule_null_fn");
     hce_awt_t awt = hce_schedule(nullptr, nullptr);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     hce_destroy_result(res);
 }
@@ -545,7 +545,7 @@ void test_callback_result() {
         auto* p = static_cast<std::atomic<int>*>(arg);
         p->fetch_add(1);
     }, &seen);
-    void* res = hce_join(cb);
+    hce_box_t res = hce_join(cb);
     CHECK(res == nullptr);
     CHECK(v == 101);
     CHECK(seen.load() == 1);
@@ -566,7 +566,7 @@ void test_destroy_nulls() {
 void test_sleep_zero() {
     std::puts("test_sleep_zero");
     hce_awt_t awt = hce_sleep_us(0);
-    void* res = hce_join(awt);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
 }
 

@@ -25,10 +25,10 @@
  *        - hce_destroy_awt()
  *      Using an awaitable after it has been consumed is undefined behavior.
  *
- *   2. Boxed results (void* returned by hce_join() or passed to callbacks):
+ *   2. Boxed results (hce_box_t returned by hce_join() or passed to callbacks):
  *      - Void operations return NULL from hce_join() (no allocation).
  *      - Valued operations allocate a heap result box and return a non-NULL
- *        void* from hce_join(). The caller MUST free every non-NULL result
+ *        hce_box_t from hce_join(). The caller MUST free every non-NULL result
  *        box with hce_destroy_result().
  *      - Call hce_result_ptr(result) to obtain a pointer to the stored value
  *        (e.g., bool*, int*, hce_conn_t*, hce_acceptor_t*, hce_ipc_conn_t*).
@@ -89,6 +89,7 @@ extern "C" {
 /* ------------------------------------------------------------------ */
 
 typedef struct hce_awt_s*        hce_awt_t;
+typedef struct hce_box_s*        hce_box_t;   /* result box from hce_join */
 typedef struct hce_scope_s*      hce_scope_t;
 typedef struct hce_chan_s*       hce_chan_t;
 typedef struct hce_conn_s*       hce_conn_t;
@@ -100,7 +101,7 @@ typedef struct hce_ipc_conn_s*   hce_ipc_conn_t;
 /* ------------------------------------------------------------------ */
 
 typedef void (*hce_function_t)(void*);
-typedef void (*hce_function2_t)(void*, void*);   /* done_arg, result_box */
+typedef void (*hce_function2_t)(void*, hce_box_t);   /* done_arg, result_box */
 
 /* ------------------------------------------------------------------ */
 /*  Coarse error reporting (thread-local)                             */
@@ -147,15 +148,15 @@ void hce_clear_error(void);
  * Returns:
  *   - NULL for void awaitables (or if `awt` is NULL/invalid, with
  *     HCE_ERR_INVALID_ARG set).
- *   - A heap-allocated result box (non-NULL void*) for valued awaitables.
+ *   - A heap-allocated result box (non-NULL hce_box_t) for valued awaitables.
  *     The caller MUST free it with hce_destroy_result().
  */
-void* hce_join(hce_awt_t awt);
+hce_box_t hce_join(hce_awt_t awt);
 
 /* Frees a result box returned by hce_join(). Safe to pass NULL.
  * Does NOT free any handle (e.g. hce_conn_t) stored inside the box.
  * Does NOT modify the calling thread's last-error state. */
-void hce_destroy_result(void* result);
+void hce_destroy_result(hce_box_t result);
 
 /* Returns a pointer to the value stored inside a non-NULL result box
  * returned by hce_join() (or NULL if `result` is NULL or void).
@@ -165,7 +166,7 @@ void hce_destroy_result(void* result);
  * returned pointer is the address of the stored handle (e.g. hce_conn_t*);
  * dereference it to obtain the handle.
  * Does NOT modify the calling thread's last-error state. */
-void* hce_result_ptr(void* result);
+void* hce_result_ptr(hce_box_t result);
 
 /* Destroys an unconsumed hce_awt_t without joining it. Safe to pass NULL.
  * Note: For timers discarded with hce_destroy_awt(), call

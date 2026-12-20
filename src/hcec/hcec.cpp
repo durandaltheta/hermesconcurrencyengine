@@ -277,7 +277,7 @@ hce::co<void> scope_body(
         } catch (...) {
             record_unknown_exception(child_err);
         }
-        hce_destroy_result(raw_res);
+        hce_destroy_result(reinterpret_cast<hce_box_t>(raw_res));
         box.reset();
         if (scope_err && scope_err->code == HCE_OK && child_err && child_err->code != HCE_OK) {
             *scope_err = *child_err;
@@ -318,7 +318,7 @@ hce::co<void> callback_body(
 
     if (done) {
         try {
-            done(done_arg, raw_res);
+            done(done_arg, reinterpret_cast<hce_box_t>(raw_res));
         } catch (const std::exception& e) {
             record_exception(out_err, e);
         } catch (...) {
@@ -580,7 +580,7 @@ void hce_clear_error(void) {
 // Join / result / awaitable lifecycle
 // ---------------------------------------------------------------------------
 
-void* hce_join(hce_awt_t awt) {
+hce_box_t hce_join(hce_awt_t awt) {
     clear_tl_error();
     if (!awt) {
         set_tl_error(HCE_ERR_INVALID_ARG, 0, "hce_join: null awaitable");
@@ -590,14 +590,14 @@ void* hce_join(hce_awt_t awt) {
     auto err = box->error_slot();
     void* res = box->join();
     apply_tl_error(err);
-    return res;
+    return reinterpret_cast<hce_box_t>(res);
 }
 
-void hce_destroy_result(void* result) {
+void hce_destroy_result(hce_box_t result) {
     delete reinterpret_cast<::result*>(result);
 }
 
-void* hce_result_ptr(void* result) {
+void* hce_result_ptr(hce_box_t result) {
     if (!result) return nullptr;
     return reinterpret_cast<::result*>(result)->value();
 }
