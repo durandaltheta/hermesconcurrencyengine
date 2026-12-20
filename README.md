@@ -743,7 +743,10 @@ $
 
 Compile examples with `make hce_ex` and execute `ex/example_002` to see a working module ([host](ex/src/example_002.cpp), [module](ex/src/example_002_shared.cpp)).
 
-A more advanced implementation would define some shared interface between the host and module that gets initialized by the context pointer. 
+A more advanced implementation would define some shared interface between the host and module that gets initialized by the context pointer.  
+
+## Realtime with PREEMPT_RT 
+Read the [PREEMPT_RT soft realtime integration primer](realtime.md) for information on how to use this project with scheduling determinism.
 
 ## Unit Tests
 ### Prerequisites
