@@ -16,8 +16,7 @@ The shim deliberately does **not** initialize or tear down the HCE framework. Th
 ### Design model
 
 - Almost every operation returns an **`hce_awt_t`** (an opaque, move-only awaitable).
-- Awaitables are consumed by `hce_scope_add`, `hce_schedule_callback`,
-  `hce_threadpool_schedule_callback`, or `hce_join`.
+- Awaitables are consumed by either `hce_scope_add` or `hce_join`.
 - Nothing is detached by default; explicit `hce_detach` is provided when fire-and-forget is desired.
 - **`hce_join` is the only function that blocks a C thread.** All other functions are non-blocking and return an awaitable (or a handle).
 - When an awaitable yields a value, `hce_join` returns a `void*` that must later be released with `hce_destroy_result`. Use `hce_result_ptr` to obtain a stable pointer to the stored value.
@@ -66,19 +65,27 @@ hce_scope_destroy(scope);
 ```c
 hce_chan_t ch = hce_chan_make(0);   // 0 = unbuffered, >0 = buffered, <0 = unlimited
 
-// Both sides must be started before either is joined on an unbuffered channel
-hce_awt_t recv_awt = hce_chan_recv(ch);
+void* received = NULL;
+
+// Both sides must be started before either is joined on an unbuffered channel.
+// hce_chan_recv writes the value into *out on success and the awaitable
+// yields a non-NULL result (true) on success.
+hce_awt_t recv_awt = hce_chan_recv(ch, &received);
 hce_awt_t send_awt = hce_chan_send(ch, (void*)0x42);
 
-void* boxed = hce_join(recv_awt);
+void* success = hce_join(recv_awt);   // non-NULL on success
 hce_join(send_awt);
-hce_destroy_result(boxed);
+hce_destroy_result(success);
 
+// received now holds the value (0x42)
 hce_chan_close(ch);
 hce_chan_destroy(ch);
 ```
 
-Non-blocking variants return `1` (success), `0` (would block), or `-1` (closed/error).
+`hce_chan_recv` returns an awaitable that completes with a non-NULL result on success and writes the received `void*` into the caller-supplied `void**`. This matches the out-parameter style of `hce_chan_try_recv` and avoids relying on the join result box for the payload.
+
+Non-blocking variants return `1` (success), `0` (would block), or `-1` (closed/error). On success, `hce_chan_try_recv` writes the value to `*val`.
+
 
 ### Timers and sleep
 
@@ -131,7 +138,7 @@ hce_join(cb);   // completes after both the work and the callback finish
 
 ### Resource management rules
 
-- Every `hce_awt_t` must be consumed exactly once by `hce_join`, `hce_scope_add`, `hce_schedule_callback`, `hce_threadpool_schedule_callback`, or `hce_detach`.
+- Every `hce_awt_t` must be consumed exactly once by `hce_join`, `hce_scope_add`, `hce_detach`, or `hce_destroy_awt`.
 - Every non-NULL result returned by `hce_join` must be passed to `hce_destroy_result`.
 - Handles (`hce_chan_t`, `hce_conn_t`, `hce_scope_t`, etc.) have explicit destroy functions and must not be used after destruction.
 - The C API never starts or stops the HCE lifecycle; that remains the responsibility of C++ code.
@@ -146,3 +153,9 @@ Because the API consists solely of opaque pointers, C function pointers, and POD
 - **Zig / Nim / D / etc.**: direct C ABI import.
 
 The awaitable + join / scope model maps cleanly onto the structured-concurrency or future/promise patterns of the host language, while still allowing the host to stay entirely in C or the foreign language for the business logic.
+
+## Status
+
+The C API is under active development in PR #25. The header, implementation, and unit tests exercise the core scheduling, scope, channel, timer, and blocking paths. Networking and IPC coverage continues to evolve.
+
+`hce_chan_recv` takes a `void**` out-parameter and yields a non-NULL result on success; the received value is written to `*out`. Always consult the latest `inc/hcec/hcec.h` for the authoritative function signatures.
