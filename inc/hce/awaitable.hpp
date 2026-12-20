@@ -275,6 +275,9 @@ struct awaitable : public printable {
      @return true if the awaitable manages an implementation, else false
      */
     bool valid() const;
+    
+    /// return the underlying implementation
+    interface* get();
 
     /// return the underlying implementation
     interface& implementation();

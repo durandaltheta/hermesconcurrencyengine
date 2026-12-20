@@ -16,8 +16,6 @@
  *
  * Result convention (when an awaitable yields a value):
  *   hce_join returns a void* to the result (or NULL for void).
- *   The pointer is valid until the next hce_join on the same thread
- *   or until hce_result_free().
  */
 
 #ifndef HCEC_H
@@ -60,12 +58,14 @@ typedef void (*hce_function2_t)(void*, void*);   /* arg, result */
  *
  * Consumes the awaitable.
  * Returns a pointer to the result (or NULL for void).
- * The pointer remains valid until the next hce_join() on this thread
- * or until hce_result_free().
  */
 void* hce_join(hce_awt_t awt);
 
-void  hce_result_free(void* result);
+/// destroy any void* value returned by hce_join() (or other mechanisms internally)
+void  hce_destroy_result(void* result);
+
+/// destroy any hce_awt_t
+void  hce_destroy_awt(hce_awt_t awt);
 
 /* ------------------------------------------------------------------ */
 /*  Scopes                                                            */
@@ -93,14 +93,26 @@ hce_awt_t hce_scope_await(hce_scope_t scope);
 hce_awt_t hce_schedule(hce_function_t f, void* arg);
 hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg);
 
-/* Awaits the `awt` then schedules `work` with the result of `awt` as the second 
- * argument. 
+/* 
+ * Awaits the `awt` then schedules `work` with the result of `awt` as the second argument. 
  *
- * The returned awaitable must be awaited or joined (via another callback, a 
- * scope or hce_join).
+ * This and hce_scope_await are the primary mechanisms for awaiting the result 
+ * of some operation.
+ *
+ * `awt` parameter is automatically passed to hce_destroy_awt() after getting
+ * the result and `awt_result` to `hce_destroy()` after 
+ * `done(done_arg, awt_result) returns.
+ *
+ * The returned awaitable can be awaited by other mechanisms to join with the 
+ * callback completing.
  */
 hce_awt_t hce_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg);
 hce_awt_t hce_threadpool_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg);
+
+/**
+ * Detach and destroy an awaitable (can no longer be joined)
+ */
+void hce_detach(hce_awt_t awt);
 
 
 /* ------------------------------------------------------------------ */
