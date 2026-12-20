@@ -29,18 +29,18 @@
  *      - Void operations return NULL from hce_join() (no allocation).
  *      - Valued operations allocate a heap result box and return a non-NULL
  *        hce_box_t from hce_join(). The caller MUST free every non-NULL result
- *        box with hce_destroy_result().
+ *        box with hce_destroy_box().
  *      - Call hce_result_ptr(result) to obtain a pointer to the stored value
  *        (e.g., bool*, int*, hce_conn_t*, hce_acceptor_t*, hce_ipc_conn_t*).
- *        That pointer is valid ONLY until hce_destroy_result(result) is called.
- *      - For handle-yielding operations, hce_destroy_result() frees ONLY the
+ *        That pointer is valid ONLY until hce_destroy_box(result) is called.
+ *      - For handle-yielding operations, hce_destroy_box() frees ONLY the
  *        result box — NOT the handle stored inside it. Extract the handle
- *        before calling hce_destroy_result(), and later destroy the handle
+ *        before calling hce_destroy_box(), and later destroy the handle
  *        with its corresponding *_destroy() function.
  *      - Inside hce_schedule_callback / hce_threadpool_schedule_callback
  *        callbacks, the result box passed as the second argument is owned by
  *        the shim and automatically destroyed when the callback returns; do
- *        NOT call hce_destroy_result() on it inside the callback.
+ *        NOT call hce_destroy_box() on it inside the callback.
  *
  *   3. Channels:
  *      Channels transport opaque void* pointers. The channel does NOT own
@@ -149,19 +149,19 @@ void hce_clear_error(void);
  *   - NULL for void awaitables (or if `awt` is NULL/invalid, with
  *     HCE_ERR_INVALID_ARG set).
  *   - A heap-allocated result box (non-NULL hce_box_t) for valued awaitables.
- *     The caller MUST free it with hce_destroy_result().
+ *     The caller MUST free it with hce_destroy_box().
  */
 hce_box_t hce_join(hce_awt_t awt);
 
 /* Frees a result box returned by hce_join(). Safe to pass NULL.
  * Does NOT free any handle (e.g. hce_conn_t) stored inside the box.
  * Does NOT modify the calling thread's last-error state. */
-void hce_destroy_result(hce_box_t result);
+void hce_destroy_box(hce_box_t result);
 
 /* Returns a pointer to the value stored inside a non-NULL result box
  * returned by hce_join() (or NULL if `result` is NULL or void).
  *
- * The returned pointer is valid ONLY until hce_destroy_result(result).
+ * The returned pointer is valid ONLY until hce_destroy_box(result).
  * For handle results (hce_conn_t, hce_acceptor_t, hce_ipc_conn_t), the
  * returned pointer is the address of the stored handle (e.g. hce_conn_t*);
  * dereference it to obtain the handle.
@@ -219,7 +219,7 @@ hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg);
  *   - Consumes `awt` (automatically destroyed after awaiting).
  *   - `result_box` passed to `done` is the boxed result of `awt` (or NULL
  *     for void awaitables). It is valid ONLY during `done` and is
- *     automatically freed with hce_destroy_result() when `done` returns.
+ *     automatically freed with hce_destroy_box() when `done` returns.
  *   - If `awt` recorded an async error, that error is installed in the
  *     callback thread's last-error state before `done` is called and also
  *     propagated to the returned awaitable.
@@ -262,7 +262,7 @@ bool hce_chan_closed(hce_chan_t chan);
 
 /* Async send / receive on a channel.
  * Both return a valued awaitable yielding a boxed `bool` (must be freed
- * with hce_destroy_result):
+ * with hce_destroy_box):
  *   *(bool*)hce_result_ptr(box) == true  : operation succeeded
  *   *(bool*)hce_result_ptr(box) == false : channel was closed (HCE_ERR_CLOSED)
  *
@@ -293,7 +293,7 @@ hce_awt_t hce_sleep_us(uint64_t us);
  * microseconds.
  *
  * Returns a valued awaitable yielding a boxed `bool` (must be freed with
- * hce_destroy_result):
+ * hce_destroy_box):
  *   *(bool*)hce_result_ptr(box) == true  : timer timed out
  *   *(bool*)hce_result_ptr(box) == false : timer was cancelled
  *
@@ -329,7 +329,7 @@ size_t hce_timer_sid_count(void);
 
 /* Imports a shared library module at `path` and runs its start(context).
  * Returns a valued awaitable yielding a boxed `int` (the module's start()
- * return code; must be freed with hce_destroy_result).
+ * return code; must be freed with hce_destroy_box).
  * Returns NULL with HCE_ERR_INVALID_ARG if `path` is NULL/empty, or
  * HCE_ERR_SYSTEM if an explicit filesystem path does not exist. */
 hce_awt_t hce_module_import(const char* path, void* context);
@@ -357,7 +357,7 @@ typedef struct {
  *   - hce_net_accept  : boxed hce_conn_t     (NULL on failure, HCE_ERR_IO)
  *
  * Extract the handle with *(hce_conn_t*)hce_result_ptr(box) (or
- * hce_acceptor_t*), then free the box with hce_destroy_result(box).
+ * hce_acceptor_t*), then free the box with hce_destroy_box(box).
  * The extracted handle is owned by the caller and must be destroyed with
  * hce_conn_destroy() / hce_acceptor_destroy() (or consumed by hce_ipc_*).
  *
@@ -378,7 +378,7 @@ void hce_acceptor_destroy(hce_acceptor_t acc);
  * completes.
  *
  * Both return a valued awaitable yielding a boxed `int` (must be freed
- * with hce_destroy_result):
+ * with hce_destroy_box):
  *   - hce_conn_send : 0 on success, -1 on error (HCE_ERR_IO + sys error)
  *   - hce_conn_recv : >= 0 bytes read (0 on EOF), -1 on error (HCE_ERR_IO)
  *
@@ -399,7 +399,7 @@ hce_awt_t hce_conn_recv(hce_conn_t conn, void* buf, size_t len);
  * passing it to hce_ipc_host() or hce_ipc_join().
  *
  * Returns a valued awaitable yielding a boxed hce_ipc_conn_t (NULL on error,
- * with HCE_ERR_IO + sys error). Free the box with hce_destroy_result(), and
+ * with HCE_ERR_IO + sys error). Free the box with hce_destroy_box(), and
  * destroy any non-NULL handle with hce_ipc_destroy().
  * Returns NULL immediately (with HCE_ERR_INVALID_ARG) if `tcp` is NULL.
  */
@@ -415,7 +415,7 @@ void hce_ipc_destroy(hce_ipc_conn_t ipc);
  * completes.
  *
  * Both return a valued awaitable yielding a boxed `int` (must be freed
- * with hce_destroy_result):
+ * with hce_destroy_box):
  *   - hce_ipc_send : 0 on success, -1 on error (HCE_ERR_IO + sys error)
  *   - hce_ipc_recv : >= 0 bytes read (0 on EOF), -1 on error (HCE_ERR_IO)
  *

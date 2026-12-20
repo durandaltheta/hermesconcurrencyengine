@@ -110,7 +110,7 @@ void record_unknown_exception(const std::shared_ptr<error_info>& err) noexcept {
 
 // ---------------------------------------------------------------------------
 // Boxed results (allocated on valued hce_join / callback, freed by
-// hce_destroy_result)
+// hce_destroy_box)
 // ---------------------------------------------------------------------------
 
 struct result {
@@ -277,7 +277,7 @@ hce::co<void> scope_body(
         } catch (...) {
             record_unknown_exception(child_err);
         }
-        hce_destroy_result(reinterpret_cast<hce_box_t>(raw_res));
+        hce_destroy_box(reinterpret_cast<hce_box_t>(raw_res));
         box.reset();
         if (scope_err && scope_err->code == HCE_OK && child_err && child_err->code != HCE_OK) {
             *scope_err = *child_err;
@@ -593,7 +593,7 @@ hce_box_t hce_join(hce_awt_t awt) {
     return reinterpret_cast<hce_box_t>(res);
 }
 
-void hce_destroy_result(hce_box_t result) {
+void hce_destroy_box(hce_box_t result) {
     delete reinterpret_cast<::result*>(result);
 }
 

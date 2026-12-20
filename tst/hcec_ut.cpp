@@ -51,7 +51,7 @@ T extract_result(hce_box_t boxed) {
     if (!boxed) return T{};
     void* p = hce_result_ptr(boxed);
     T v = p ? *static_cast<T*>(p) : T{};
-    hce_destroy_result(boxed);
+    hce_destroy_box(boxed);
     return v;
 }
 
@@ -64,7 +64,7 @@ void test_schedule_join() {
     CHECK(hce_last_error() == HCE_OK);
     CHECK(v == 11);
     CHECK(g_work_count.load() >= 1);
-    hce_destroy_result(res);
+    hce_destroy_box(res);
 }
 
 void test_threadpool_schedule() {
@@ -246,7 +246,7 @@ void test_timer_sid_reclamation() {
         CHECK(hce_timer_sid_count() == 1);
         hce_timer_cancel(i);
         hce_box_t box = hce_join(awt);
-        hce_destroy_result(box);
+        hce_destroy_box(box);
         CHECK(hce_timer_sid_count() == 0);
     }
 
@@ -519,7 +519,7 @@ void test_schedule_null_fn() {
     hce_awt_t awt = hce_schedule(nullptr, nullptr);
     hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
-    hce_destroy_result(res);
+    hce_destroy_box(res);
 }
 
 void test_timer_timeout() {
@@ -554,7 +554,7 @@ void test_callback_result() {
 void test_destroy_nulls() {
     std::puts("test_destroy_nulls");
     hce_destroy_awt(nullptr);
-    hce_destroy_result(nullptr);
+    hce_destroy_box(nullptr);
     hce_chan_destroy(nullptr);
     hce_scope_destroy(nullptr);
     hce_conn_destroy(nullptr);

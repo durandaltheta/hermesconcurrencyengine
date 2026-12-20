@@ -31,10 +31,10 @@ Understanding the ownership rules makes writing leak-free C and FFI bindings str
 2. **Boxed results (`hce_box_t` returned by `hce_join`)**
    - **Void operations** (`hce_schedule`, `hce_threadpool_schedule`, `hce_schedule_callback`, `hce_threadpool_schedule_callback`, `hce_scope_await`, `hce_block`, `hce_sleep_us`) return `NULL` from `hce_join`. No result box is allocated.
    - **Valued operations** (`hce_chan_send`, `hce_chan_recv`, `hce_timer_start_us`, `hce_module_import`, `hce_net_connect`, `hce_net_listen`, `hce_net_accept`, `hce_conn_send`, `hce_conn_recv`, `hce_ipc_host`, `hce_ipc_join`, `hce_ipc_send`, `hce_ipc_recv`) allocate a heap **result box** and return a non-NULL `hce_box_t` from `hce_join`.
-   - **Every non-NULL result box returned by `hce_join` MUST be freed with `hce_destroy_result(box)`.**
-   - Use `hce_result_ptr(box)` to obtain a pointer to the stored value (`bool*`, `int*`, `hce_conn_t*`, `hce_acceptor_t*`, `hce_ipc_conn_t*`). That pointer is valid **only until `hce_destroy_result(box)`** is called.
-   - For **handle-yielding** operations (`hce_net_connect`, `hce_net_listen`, `hce_net_accept`, `hce_ipc_host`, `hce_ipc_join`), `hce_destroy_result(box)` frees **only the result box**, NOT the handle stored inside it. Extract the handle (e.g. `hce_conn_t c = *(hce_conn_t*)hce_result_ptr(box);`) before calling `hce_destroy_result(box)`, and later free the handle with its `*_destroy` function.
-   - Inside `hce_schedule_callback` / `hce_threadpool_schedule_callback`, the `result_box` passed as the second argument to `done` is owned by the shim and automatically destroyed when `done` returns. Do **not** call `hce_destroy_result` on it inside the callback.
+   - **Every non-NULL result box returned by `hce_join` MUST be freed with `hce_destroy_box(box)`.**
+   - Use `hce_result_ptr(box)` to obtain a pointer to the stored value (`bool*`, `int*`, `hce_conn_t*`, `hce_acceptor_t*`, `hce_ipc_conn_t*`). That pointer is valid **only until `hce_destroy_box(box)`** is called.
+   - For **handle-yielding** operations (`hce_net_connect`, `hce_net_listen`, `hce_net_accept`, `hce_ipc_host`, `hce_ipc_join`), `hce_destroy_box(box)` frees **only the result box**, NOT the handle stored inside it. Extract the handle (e.g. `hce_conn_t c = *(hce_conn_t*)hce_result_ptr(box);`) before calling `hce_destroy_box(box)`, and later free the handle with its `*_destroy` function.
+   - Inside `hce_schedule_callback` / `hce_threadpool_schedule_callback`, the `result_box` passed as the second argument to `done` is owned by the shim and automatically destroyed when `done` returns. Do **not** call `hce_destroy_box` on it inside the callback.
 
 3. **Channel payloads**
    - Channels transport opaque `void*` values (`hce::chan<void*>`). The channel does **not** own or free the pointed-to memory; payload ownership is entirely external.
@@ -64,7 +64,7 @@ Destroy and query helpers (`hce_destroy_*`, `hce_result_ptr`, `hce_last_error*`,
 ```c
 hce_box_t box = hce_join(hce_net_connect(&addr));
 hce_conn_t conn = box ? *(hce_conn_t*)hce_result_ptr(box) : NULL;
-hce_destroy_result(box);
+hce_destroy_box(box);
 if (!conn) {
     fprintf(stderr, "connect failed (err=%d sys=%d): %s\n",
             hce_last_error(), hce_last_sys_error(), hce_last_error_message());
@@ -126,8 +126,8 @@ hce_box_t recv_box = hce_join(recv_awt);
 hce_box_t send_box = hce_join(send_awt);
 bool recv_ok = recv_box && *(bool*)hce_result_ptr(recv_box);
 bool send_ok = send_box && *(bool*)hce_result_ptr(send_box);
-hce_destroy_result(recv_box);
-hce_destroy_result(send_box);
+hce_destroy_box(recv_box);
+hce_destroy_box(send_box);
 
 // received now holds (void*)0x42 (caller owns any pointed-to memory)
 hce_chan_close(ch);
@@ -147,7 +147,7 @@ hce_awt_t timer = hce_timer_start_us(sid, 20000);
 // ... optionally hce_timer_cancel(sid);
 hce_box_t box = hce_join(timer);
 bool timed_out = box && *(bool*)hce_result_ptr(box);
-hce_destroy_result(box);
+hce_destroy_box(box);
 // SID 42 has been automatically reclaimed from the internal SID map.
 ```
 
@@ -169,13 +169,13 @@ hce_join(awt);
 hce_address_t addr = { .host = "127.0.0.1", .port = 8080, .type = HCE_NET_TCP };
 hce_box_t conn_box = hce_join(hce_net_connect(&addr));
 hce_conn_t conn = conn_box ? *(hce_conn_t*)hce_result_ptr(conn_box) : NULL;
-hce_destroy_result(conn_box);
+hce_destroy_box(conn_box);
 
 if (conn) {
     const char msg[] = "hello";
     void* sbox = hce_join(hce_conn_send(conn, msg, sizeof(msg)));
     int sret = sbox ? *(int*)hce_result_ptr(sbox) : -1;  // 0 = ok, -1 = error
-    hce_destroy_result(sbox);
+    hce_destroy_box(sbox);
     hce_conn_destroy(conn);
 }
 ```
