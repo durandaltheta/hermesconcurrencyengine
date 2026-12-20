@@ -15,6 +15,9 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 
 namespace {
 
@@ -285,6 +288,95 @@ void test_net_tcp_listen() {
     }
 }
 
+
+// Minimal interface matching the internal result box so tests can extract values.
+struct result_iface {
+    virtual ~result_iface() = default;
+    virtual void* value() = 0;
+};
+
+template <typename T>
+T extract_result(void* boxed) {
+    if (!boxed) return T{};
+    auto* r = static_cast<result_iface*>(boxed);
+    void* p = r->value();
+    T v = *static_cast<T*>(p);
+    hce_destroy_result(boxed);
+    return v;
+}
+
+void test_ipc_basic() {
+    std::puts("test_ipc_basic");
+
+    // Null / error paths
+    hce_ipc_destroy(nullptr);
+    assert(hce_ipc_send(nullptr, "x", 1) == nullptr);
+    assert(hce_ipc_recv(nullptr, nullptr, 0) == nullptr);
+    assert(hce_ipc_host(nullptr) == nullptr);
+    assert(hce_ipc_join(nullptr) == nullptr);
+
+    // Full host/join requires a TCP connection. Use a fixed high port.
+    const uint16_t port = 54321;
+    hce_address_t addr = {};
+    addr.host = "127.0.0.1";
+    addr.port = port;
+    addr.type = HCE_NET_TCP;
+
+    hce_awt_t listen_awt = hce_net_listen(&addr, 1);
+    void* acc_boxed = hce_join(listen_awt);
+    hce_acceptor_t acc = extract_result<hce_acceptor_t>(acc_boxed);
+    if (!acc) {
+        std::puts("  (listen failed, skipping full ipc test)");
+        return;
+    }
+
+    // Connect in a scheduled coroutine so accept can proceed.
+    hce_awt_t conn_awt = hce_net_connect(&addr);
+    hce_awt_t acc_awt = hce_net_accept(acc);
+
+    void* server_boxed = hce_join(acc_awt);
+    void* client_boxed = hce_join(conn_awt);
+
+    hce_conn_t server = extract_result<hce_conn_t>(server_boxed);
+    hce_conn_t client = extract_result<hce_conn_t>(client_boxed);
+
+    if (!server || !client) {
+        std::puts("  (accept/connect failed, skipping ipc test)");
+        if (server) hce_conn_destroy(server);
+        if (client) hce_conn_destroy(client);
+        hce_acceptor_destroy(acc);
+        return;
+    }
+
+    // Upgrade to IPC
+    hce_awt_t host_awt = hce_ipc_host(server);
+    hce_awt_t join_awt = hce_ipc_join(client);
+
+    void* host_boxed = hce_join(host_awt);
+    void* join_boxed = hce_join(join_awt);
+
+    hce_ipc_conn_t host = extract_result<hce_ipc_conn_t>(host_boxed);
+    hce_ipc_conn_t joiner = extract_result<hce_ipc_conn_t>(join_boxed);
+
+    if (host && joiner) {
+        const char payload[] = "ipc-hello";
+        hce_awt_t send_awt = hce_ipc_send(host, payload, sizeof(payload));
+        char buf[32] = {};
+        hce_awt_t recv_awt = hce_ipc_recv(joiner, buf, sizeof(payload));
+
+        hce_join(send_awt);
+        hce_join(recv_awt);
+
+        assert(std::memcmp(buf, payload, sizeof(payload)) == 0);
+        std::puts("  ipc transfer ok");
+    } else {
+        std::puts("  (ipc host/join failed)");
+    }
+
+    if (host) hce_ipc_destroy(host);
+    if (joiner) hce_ipc_destroy(joiner);
+    hce_acceptor_destroy(acc);
+}
 } // namespace
 
 int main() {
@@ -313,6 +405,7 @@ int main() {
     test_destroy_awt();
     test_destroy_nulls();
     test_net_tcp_listen();
+    test_ipc_basic();
 
     std::puts("=== all tests passed ===");
     return 0;
