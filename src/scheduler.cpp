@@ -14,22 +14,44 @@ hce::scheduler*& hce::detail::scheduler::tl_this_scheduler() {
     return p.ref();
 }
     
+
 hce::detail::scheduler::coroutine_queues::coroutine_queues() :
-    queues(32)
-{ }
+    queues(hce::config::scheduler::config::max_coroutine_priority_queue_count())
+{ 
+    for(auto& q : queues) {
+        q.reset(new hce::list<std::coroutine_handle<>>);
+    }
+}
+
+int hce::detail::scheduler::coroutine_queues::max_priority() {
+    return queues.size() - 1;
+}
 
 void hce::detail::scheduler::coroutine_queues::set(int priority) {
+    if(priority < 0) [[unlikely]] {
+        priority = 0;
+    } else if (priority > max_priority()) [[unlikely]] {
+        priority = max_priority();
+    }
+
     active |= (1u << priority);
 }
 
 void hce::detail::scheduler::coroutine_queues::unset(int priority) {
+    if(priority < 0 || priority > max_priority()) [[unlikely]] {
+        return;
+    }
+
     active &= ~(1u << priority);
 }
 
-int hce::detail::scheduler::coroutine_queues::highest() {
-    if(active) {
-        int prio = 31 - __builtin_clz(active);  // use queues[prio]
+int hce::detail::scheduler::coroutine_queues::highest() const {
+    if(active == 0) {
+        return -1;  // or whatever sentinel you prefer when nothing is runnable
     }
+
+    // __builtin_clz is undefined for 0, which we already guarded
+    return 31 - __builtin_clz(active);
 }
 
 hce::detail::scheduler::coroutine_queues*&
@@ -214,10 +236,7 @@ hce::scheduler::lifecycle::lifecycle(std::shared_ptr<hce::scheduler> sch) :
     HCE_HIGH_CONSTRUCTOR();
 
     // after the thread is running
-    hce::thread::set_priority(
-            thd_, 
-            this->config().priority, 
-            this->config().policy);
+    hce::thread::set_priority(thd_, this->config().priority, this->config().policy);
 }
 
 hce::scheduler::global::~global() { HCE_HIGH_DESTRUCTOR(); }
@@ -567,11 +586,10 @@ void hce::scheduler::run() {
              it is expected a scheduler is executing code within this loop
              */
             while(state_ == executing) [[likely]] {
+                prio = coroutine_queues_.highest();
 
                 // check for waiting coroutines
-                if(coroutine_queue_->size()) [[likely]] {
-                    prio = coroutine_queues_.highest();
-
+                if(prio >=0 && coroutine_queues_.queues[prio]->size()) [[likely]] {
                     if(config_.batch) {
                         /*
                          Acquire the current batch of coroutines by trading the 
@@ -648,6 +666,11 @@ void hce::scheduler::run() {
                 } else [[unlikely]] {
                     // wait for more tasks
                     waiting_for_coroutines_ = true;
+
+                    if(prio >= 0 {
+                        coroutine_queues_.unset(prio);
+                    }
+                    
                     coroutines_cv_.wait(lk);
                 }
             }

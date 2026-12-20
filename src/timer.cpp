@@ -4,10 +4,11 @@
 #include "hce/logging.hpp"
 #include "hce/lifecycle.hpp"
 
-hce::config::scheduler::policy default_scheduling_policy() {
+hce::config::scheduler::policy default_scheduling_policy(int prio) {
     hce::config::scheduler::policy p;
     // aggressively schedule to make timeouts more consistent
     p.operation(hce::config::scheduler::policy::operation_e::LIFO);
+    p.priority(prio);
     return p;
 }
 

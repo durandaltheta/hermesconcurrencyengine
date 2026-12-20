@@ -47,6 +47,10 @@
 #define HCEDEFAULTSCHEDULERBATCHMODE 1
 #endif
 
+#ifndef HCEDEFAULTSCHEDULERPRIORITYQUEUECOUNT
+#define HCEDEFAULTSCHEDULERPRIORITYQUEUECOUNT 8
+#endif 
+
 // the default coroutine resource limit in a scheduler
 #ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
 #define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
@@ -129,11 +133,16 @@ hce::lifecycle::config::allocator::allocator() :
 
 hce::config::scheduler::config::config() :
     loglevel(HCELOGLEVEL),
-    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT),
     priority(HCEDEFAULTSCHEDULERTHREADPRIORITY),
     policy(HCEDEFAULTSCHEDULERTHREADPOLICY),
+    reusable_coroutine_handle_limit(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT),
+    coroutine_priority_queue_count(HCEDEFAULTSCHEDULERPRIORITYQUEUECOUNT),
     batch_mode((bool)HCEDEFAULTSCHEDULERBATCHMODE)
 { }
+    
+int hce::config::scheduler::config::max_coroutine_priority_queue_count() {
+    return 32;
+}
 
 hce::lifecycle::config::scheduler::scheduler() :
     global_config([&]() -> hce::config::scheduler::config {

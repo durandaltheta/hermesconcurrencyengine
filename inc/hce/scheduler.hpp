@@ -63,17 +63,20 @@ using coroutine_queue = std::unique_ptr<hce::list<std::coroutine_handle<>>>;
 struct coroutine_queues {
     coroutine_queues();
 
-    // on enqueue that makes a queue go from empty → non-empty
+    /// maximum priority index
+    int max_priority();
+
+    // on enqueue that makes a queue go from empty to non-empty
     void set(int priority);
 
-    // on dequeue that makes a queue go from non-empty → empty
+    // on dequeue that makes a queue go from non-empty to empty
     void unset(int priority);
 
     // select the highest priority that has work 
     int highest();
 
     std::vector<coroutine_queue> queues;
-    uint32_t active = 0;   // bit i set ⇔ priority i has work
+    uint32_t active = 0;   // if bit i set then priority i has work
 };
 
 // the queue to the thread_local current scheduler, used for lockless reschedule

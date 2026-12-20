@@ -122,17 +122,20 @@ set(PAIRS
 # the default scheduler batch mode is set to true
         HCEDEFAULTSCHEDULERBATCHMODE "1"
 
+# the default count of priority queues a scheduler supports
+        HCEDEFAULTSCHEDULERPRIORITYQUEUECOUNT "8"
+
 # Default configuration of scheduler reusable coroutine handles. A sane value 
 # (roughly equal or above the median count of executing coroutines during busy 
 # periods) allows avoiding unnecessary re-allocation of handles. Handles are 
 # very small allocations (pointer sized).
-        HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "256"
+        HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "64"
 
 # Count of coroutine handles the global scheduler will persist for reuse
-        HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "512"
+        HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "128"
 
 # Count of coroutine handles threadpool schedulers will persist for reuse
-        HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "256"
+        HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "64"
 
 # Count of reusable block worker threads shared amongst the whole process.
 #

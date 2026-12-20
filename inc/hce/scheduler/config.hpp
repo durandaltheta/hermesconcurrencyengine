@@ -25,6 +25,9 @@ namespace scheduler {
 struct config {
     config();
 
+    /// the maximum count of priority queues the scheduler can be configured with
+    static int max_coroutine_priority_queue_count();
+
     /**
      Set the log level of the thread the scheduler is installed on.
 
@@ -32,6 +35,15 @@ struct config {
      Minimum value: -9
      */
     int loglevel;
+
+    /// desired thread priority
+    int priority;
+
+    /// desired thread policy
+    int policy;
+
+    /// the number of priority queues the scheduler is configured with
+    int coroutine_priority_queue_count;
 
     /**
      The count of coroutine handles the scheduler can pool for reuse 
@@ -45,12 +57,6 @@ struct config {
      Handles are very small allocations (pointer sized).
      */
     size_t reusable_coroutine_handle_limit;
-
-    /// desired thread priority
-    int priority;
-
-    /// desired thread policy
-    int policy;
 
     /**
      Task scheduling happens in batches when this is true, favoring throughput.

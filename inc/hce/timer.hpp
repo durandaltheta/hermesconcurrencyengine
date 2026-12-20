@@ -27,7 +27,7 @@ namespace hce {
 namespace config {
 namespace timer {
 
-hce::config::scheduler::policy default_scheduling_policy();
+hce::config::scheduler::policy default_scheduling_policy(int prio=0);
 
 typedef hce::chrono::time_point (*algorithm_function_ptr)(
     const hce::chrono::time_point& now, 
