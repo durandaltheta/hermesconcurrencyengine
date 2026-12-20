@@ -113,6 +113,12 @@ set(PAIRS
 # the default block limit of reusable allocations of a pool allocator
         HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "64"
 
+# the default scheduler thread priority (compatible with PREEMPT_RT)
+        HCEDEFAULTSCHEDULERTHREADPRIORITY "0"
+
+# the default scheduler thread policy
+        HCEDEFAULTSCHEDULERTHREADPOLICY "0"
+
 # the default scheduler batch mode is set to true
         HCEDEFAULTSCHEDULERBATCHMODE "1"
 

@@ -46,6 +46,12 @@ struct config {
      */
     size_t reusable_coroutine_handle_limit;
 
+    /// desired thread priority
+    int priority;
+
+    /// desired thread policy
+    int policy;
+
     /**
      Task scheduling happens in batches when this is true, favoring throughput.
      If this is false, scheduling favors timer precision.

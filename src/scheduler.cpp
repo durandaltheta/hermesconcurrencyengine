@@ -212,6 +212,9 @@ hce::scheduler::lifecycle::lifecycle(std::shared_ptr<hce::scheduler> sch) :
     thd_([](hce::scheduler* sch) { sch->run(); }, sch_.get())
 {
     HCE_HIGH_CONSTRUCTOR();
+
+    // after the thread is running
+    hce::thread::set_priority(thd_, desired_priority, desired_policy);
 }
 
 hce::scheduler::global::~global() { HCE_HIGH_DESTRUCTOR(); }
