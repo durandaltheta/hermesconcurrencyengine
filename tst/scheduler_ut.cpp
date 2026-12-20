@@ -382,3 +382,143 @@ TEST(scheduler, migrate) {
     // join with scheduled coroutine
     sch1->schedule(helper::op(sch1, sch2, schg));
 }
+
+namespace test {
+namespace awaitable {
+
+// Minimal lockable awaitable that can be completed externally by calling complete().
+// Used to exercise detach/orphanage without involving a real coroutine.
+struct controllable_awaitable :
+    public hce::awaitable::lockable<
+        hce::spinlock,
+        hce::awt<int>::interface>
+{
+    controllable_awaitable(std::atomic<bool>* completed_flag = nullptr) :
+        hce::awaitable::lockable<
+            hce::spinlock,
+            hce::awt<int>::interface>(
+                slk_,
+                hce::awaitable::await::policy::defer,
+                hce::awaitable::resume::policy::lock),
+        completed_(completed_flag)
+    {}
+
+    bool on_ready() override { return ready_; }
+    void on_resume(void*) override {
+        ready_ = true;
+        if (completed_) {
+            completed_->store(true, std::memory_order_release);
+        }
+    }
+    int get_result() override { return 42; }
+
+    // Drive completion the same way services do.
+    void complete() { this->resume(nullptr); }
+
+private:
+    hce::spinlock slk_;
+    bool ready_ = false;
+    std::atomic<bool>* completed_ = nullptr;
+};
+
+} // namespace awaitable
+} // namespace test
+
+// ---------------------------------------------------------------------------
+// Tests
+//
+// Notes on detach():
+// - awt::detach() calls the implementation's detach() then releases the
+//   unique_ptr (ownership transfers to the scheduler orphanage).
+// - The implementation orphans itself to hce::scheduler::get().orphanage_.
+// - On resume() the orphanage graduates the awaitable (erases + deletes it).
+// - scheduler::~scheduler() calls orphanage_.wait(), blocking until the set is empty.
+//
+// All tests must complete every detached awaitable before returning.
+// Otherwise the global scheduler's destructor (run at process exit) will hang.
+// ---------------------------------------------------------------------------
+
+TEST(scheduler, detach_marks_detached_and_releases_ownership) {
+    auto* impl = new test::awaitable::controllable_awaitable();
+    hce::awt<int> awt(impl);
+
+    EXPECT_FALSE(awt.detached());
+    EXPECT_TRUE(awt.valid());
+
+    awt.detach();
+
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());   // unique_ptr released
+
+    // Must complete so the orphanage can delete the implementation.
+    impl->complete();
+}
+
+TEST(scheduler, detached_awaitable_graduates_on_resume) {
+    std::atomic<bool> completed{false};
+    auto* impl = new test::awaitable::controllable_awaitable(&completed);
+    hce::awt<int> awt(impl);
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+
+    impl->complete();
+    EXPECT_TRUE(completed.load(std::memory_order_acquire));
+}
+
+TEST(scheduler, multiple_detached_awaitables_all_graduate) {
+    constexpr int N = 4;
+    std::vector<test::awaitable::controllable_awaitable*> impls;
+    std::vector<std::atomic<bool>> flags(N);
+
+    for(int i = 0; i < N; ++i) {
+        flags[i].store(false);
+        auto* impl = new test::awaitable::controllable_awaitable(&flags[i]);
+        hce::awt<int> awt(impl);
+        awt.detach();
+        impls.push_back(impl);
+    }
+
+    // Complete in reverse order.
+    for(int i = N - 1; i >= 0; --i) {
+        impls[i]->complete();
+        EXPECT_TRUE(flags[i].load(std::memory_order_acquire));
+    }
+}
+
+TEST(scheduler, detach_already_completed_awaitable) {
+    auto* impl = new test::awaitable::controllable_awaitable();
+    impl->complete();   // complete before detach
+
+    hce::awt<int> awt(impl);
+    EXPECT_FALSE(awt.detached());
+
+    awt.detach();
+    EXPECT_TRUE(awt.detached());
+    EXPECT_FALSE(awt.valid());
+    // already completed; graduate path should still be safe
+}
+
+TEST(scheduler, detached_query_on_empty_awaitable) {
+    hce::awt<int> empty;
+    EXPECT_TRUE(empty.detached());   // no impl => considered detached
+    EXPECT_FALSE(empty.valid());
+
+    empty.detach();                  // no-op
+    EXPECT_TRUE(empty.detached());
+}
+
+TEST(scheduler, detach_does_not_crash_when_completed_from_other_thread) {
+    std::atomic<bool> completed{false};
+    auto* impl = new test::awaitable::controllable_awaitable(&completed);
+    hce::awt<int> awt(impl);
+    awt.detach();
+
+    std::thread t([impl] {
+        impl->complete();
+    });
+
+    t.join();
+
+    EXPECT_TRUE(completed.load(std::memory_order_acquire));
+}
