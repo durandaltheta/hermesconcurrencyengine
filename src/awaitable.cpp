@@ -241,6 +241,7 @@ std::string hce::awaitable::content() const {
 
 bool hce::awaitable::valid() const { return (bool)impl_; }
 
+hce::awaitable::interface* hce::awaitable::get() { return impl_.get(); }
 hce::awaitable::interface& hce::awaitable::implementation() { return *impl_; }
 
 void hce::awaitable::reset() { impl_.reset(); }

@@ -10,7 +10,7 @@ import traceback
 SCRIPT_PATH = os.path.abspath(__file__)
 SCRIPT_NAME = os.path.basename(SCRIPT_PATH)
 PROJECT_ROOT = os.path.dirname(SCRIPT_PATH)
-UT_BIN_DIR = os.path.join(PROJECT_ROOT, 'tst/ut_bin')
+UT_BIN_DIR = os.path.join(PROJECT_ROOT, 'build/tst')
 LOGFILEPATH=os.path.join(PROJECT_ROOT,'validate.log')
 LOGFILE = None
 NO_TIMING = False
@@ -151,8 +151,8 @@ class Toolchain:
         }
 
 class BuildType:
-    RELEASE = '-DCMAKE_BUILD_TYPE=Release'
-    DEBUG = '-DCMAKE_BUILD_TYPE=Debug'
+    RELEASE = '-Bbuild -DCMAKE_BUILD_TYPE=Release'
+    DEBUG = '-Bbuild -DCMAKE_BUILD_TYPE=Debug'
 
 class Timing:
     DISABLED = '-DTIME_SENSITIVE_TESTS_ENABLED=False'
@@ -238,7 +238,7 @@ class Build:
                 str(self.concurrency), \
                 str(self.optimization), \
                 str(self.address_sanitation)), \
-            'make -j hce_ut']
+            'cmake --build build --parallel --target hce_ut']
 
     @staticmethod
     def validate(attribute, attribute_name):

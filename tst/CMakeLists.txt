@@ -54,16 +54,14 @@ add_library(module_ut_shared
             ${CMAKE_CURRENT_LIST_DIR}/module_ut_shared.cpp)
 target_link_libraries(module_ut_shared PRIVATE hce)
 target_compile_definitions(module_ut_shared PRIVATE ${HCE_UT_COMPILE_DEFINES})
-set_target_properties(module_ut_shared PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${HCE_UT_BIN_DIR}" )
 
 # add main unit test executable
 add_executable(hce_ut ${HCE_UT_SOURCES})
 target_include_directories(hce_ut PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
-target_link_libraries(hce_ut PRIVATE gtest hce)
+target_link_libraries(hce_ut PRIVATE gtest hce hcec)
 target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
 target_compile_definitions(hce_ut PRIVATE MODULE_UT_SHARED_PATH="$<TARGET_FILE:module_ut_shared>")
 add_dependencies(hce_ut module_ut_shared)
-set_target_properties(hce_ut PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${HCE_UT_BIN_DIR}" )
 
 SplitOnWhitespace("${HCE_UT_SOURCES}" PRETTY_HCE_UT_SOURCES)
 SplitOnWhitespace("${HCE_UT_COMPILE_DEFINES}" PRETTY_HCE_UT_COMPILE_DEFINES)
@@ -82,3 +80,10 @@ message("-- HCE UNIT TEST COMPILE DEFINES -- ")
 foreach(item IN LISTS PRETTY_HCE_UT_COMPILE_DEFINES)
     message("${item}")
 endforeach()
+
+set(HCEC_UT_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/hcec_ut.cpp 
+)
+
+add_executable(hcec_ut ${HCEC_UT_SOURCES})
+target_link_libraries(hcec_ut hcec)
