@@ -152,10 +152,11 @@ hce::co<void*> callback_body(hce_awt_t awt, hce_function2_t done, void* done_arg
     co_return nullptr;
 }
 
-hce::co<void*> chan_recv_body(hce::chan<void*> ch) {
+hce::co<void*> chan_recv_body(hce::chan<void*> ch, void** out) {
     void* v = nullptr;
     bool ok = co_await ch.recv(v);
-    co_return ok ? v : nullptr;
+    if (ok && out) *out = v;
+    co_return ok ? reinterpret_cast<void*>(1) : nullptr;
 }
 
 hce::co<bool> chan_send_body(hce::chan<void*> ch, void* val) {
@@ -323,9 +324,9 @@ hce_awt_t hce_chan_send(hce_chan_t chan, void* val) {
     return wrap(hce::schedule(chan_send_body(reinterpret_cast<chan_impl*>(chan)->ch, val)));
 }
 
-hce_awt_t hce_chan_recv(hce_chan_t chan) {
+hce_awt_t hce_chan_recv(hce_chan_t chan, void** out) {
     if (!chan) return nullptr;
-    return wrap(hce::schedule(chan_recv_body(reinterpret_cast<chan_impl*>(chan)->ch)));
+    return wrap(hce::schedule(chan_recv_body(reinterpret_cast<chan_impl*>(chan)->ch, out)));
 }
 
 int hce_chan_try_send(hce_chan_t chan, void* val) {

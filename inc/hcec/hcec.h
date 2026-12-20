@@ -141,11 +141,11 @@ void       hce_chan_destroy(hce_chan_t chan);
 void hce_chan_close(hce_chan_t chan);
 bool hce_chan_closed(hce_chan_t chan);
 
-/* These return awaitables that yield a bool (true = success).
- * For recv the result pointer is the received void*.
+/* These return awaitables that yield a non-NULL result on success.
+ * hce_chan_recv writes the received value to *out on success.
  */
 hce_awt_t hce_chan_send(hce_chan_t chan, void* val);
-hce_awt_t hce_chan_recv(hce_chan_t chan);
+hce_awt_t hce_chan_recv(hce_chan_t chan, void** out);
 
 /* Non-blocking variants. Return codes:
  *   1  = success

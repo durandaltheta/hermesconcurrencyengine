@@ -84,16 +84,19 @@ void test_channel_unbuffered() {
     // Both sides must be started as awaitables before either is joined.
     // Joining a send from inside a scheduler-thread C function deadlocks
     // the only scheduler thread on an unbuffered channel.
-    hce_awt_t rawt = hce_chan_recv(ch);
+    void* received = nullptr;
+    hce_awt_t rawt = hce_chan_recv(ch, &received);
     hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0x42));
 
-    void* boxed = hce_join(rawt);
+    void* success = hce_join(rawt);
     hce_join(sawt);
+    assert(success != nullptr);
+    assert(received == reinterpret_cast<void*>(0x42));
+    hce_destroy_result(success);
 
     hce_chan_close(ch);
     assert(hce_chan_closed(ch));
     hce_chan_destroy(ch);
-    hce_destroy_result(boxed);
 }
 
 void test_channel_buffered_try() {
@@ -157,14 +160,14 @@ void test_destroy_awt() {
 void test_channel_unbuffered_value() {
     std::puts("test_channel_unbuffered_value");
     hce_chan_t ch = hce_chan_make(0);
-    hce_awt_t rawt = hce_chan_recv(ch);
+    void* received = nullptr;
+    hce_awt_t rawt = hce_chan_recv(ch, &received);
     hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0x1234));
-    void* boxed = hce_join(rawt);
+    void* success = hce_join(rawt);
     hce_join(sawt);
-    // boxed is a typed_result<void*> or the value itself depending on impl
-    // At minimum it must not be null on success
-    assert(boxed != nullptr);
-    hce_destroy_result(boxed);
+    assert(success != nullptr);
+    assert(received == reinterpret_cast<void*>(0x1234));
+    hce_destroy_result(success);
     hce_chan_destroy(ch);
 }
 
@@ -191,12 +194,14 @@ void test_channel_unlimited() {
 void test_channel_buffered_blocking() {
     std::puts("test_channel_buffered_blocking");
     hce_chan_t ch = hce_chan_make(1);
+    void* received = nullptr;
     hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0xAB));
-    hce_awt_t rawt = hce_chan_recv(ch);
+    hce_awt_t rawt = hce_chan_recv(ch, &received);
     hce_join(sawt);
-    void* boxed = hce_join(rawt);
-    assert(boxed != nullptr);
-    hce_destroy_result(boxed);
+    void* success = hce_join(rawt);
+    assert(success != nullptr);
+    assert(received == reinterpret_cast<void*>(0xAB));
+    hce_destroy_result(success);
     hce_chan_destroy(ch);
 }
 
