@@ -123,7 +123,6 @@ struct timer : public hce::service<timer>, public hce::printable {
 
      @param id a reference to an hce::sid which will be set to the launched timer's id
      @param timeout an hce::chrono::time_point or hce::chrono::duration when the timer should time out 
-     @param policy optional scheduling policy
      @return an awaitable to join with the timer timing out (returning true) or being cancelled (returning false)
      */
     template <typename TIMEOUT>
@@ -204,13 +203,11 @@ private:
 
     hce::awt<bool> start_(
             hce::sid& sid, 
-            const hce::chrono::time_point& timeout,
-            hce::config::priority::policy policy);
+            const hce::chrono::time_point& timeout);
 
     hce::awt<bool> start_(
             hce::sid& sid, 
-            const hce::chrono::duration& dur,
-            hce::config::priority::policy policy);
+            const hce::chrono::duration& dur);
 
     bool running_(const hce::sid& sid);
     bool cancel_(const hce::sid& sid);
@@ -238,7 +235,6 @@ private:
  state (no need to track success when timer is uncancellable).
 
  @param timeout an hce::chrono::time_point or hce::chrono::duration when the sleep should time out 
- @param policy optional scheduling priority policy
  @return an awaitable to join with the timer timing out or being cancelled
  */
 template <typename TIMEOUT>
@@ -247,7 +243,7 @@ inline hce::awt<void> sleep(const TIMEOUT& timeout)
     hce::sid sid;
 
     // start the timer and convert from awt<bool> to awt<void>
-    return hce::awt<void>(timer::start(sid, timeout).release(), policy);
+    return hce::awt<void>(timer::start(sid, timeout).release());
 }
 
 }
