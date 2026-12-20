@@ -64,6 +64,12 @@ void* hce_join(hce_awt_t awt);
 /// destroy any void* value returned by hce_join() (or other mechanisms internally)
 void  hce_destroy_result(void* result);
 
+/// For a non-void result box returned by hce_join, returns a pointer to the
+/// stored value (or NULL). The pointer is valid until hce_destroy_result.
+/// For pointer results (handles), the returned pointer is the address of the
+/// stored pointer; dereference it to get the handle.
+void* hce_result_ptr(void* result);
+
 /// destroy any hce_awt_t
 void  hce_destroy_awt(hce_awt_t awt);
 

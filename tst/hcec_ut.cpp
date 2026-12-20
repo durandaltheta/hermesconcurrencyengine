@@ -289,18 +289,14 @@ void test_net_tcp_listen() {
 }
 
 
-// Minimal interface matching the internal result box so tests can extract values.
-struct result_iface {
-    virtual ~result_iface() = default;
-    virtual void* value() = 0;
-};
-
+// Extract a value from a result box returned by hce_join.
+// hce_result_ptr returns a pointer to the stored T; we copy it out
+// before destroying the box.
 template <typename T>
 T extract_result(void* boxed) {
     if (!boxed) return T{};
-    auto* r = static_cast<result_iface*>(boxed);
-    void* p = r->value();
-    T v = *static_cast<T*>(p);
+    void* p = hce_result_ptr(boxed);
+    T v = p ? *static_cast<T*>(p) : T{};
     hce_destroy_result(boxed);
     return v;
 }

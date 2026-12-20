@@ -232,6 +232,11 @@ void hce_destroy_result(void* result) {
     delete reinterpret_cast<::result*>(result);
 }
 
+void* hce_result_ptr(void* result) {
+    if (!result) return nullptr;
+    return reinterpret_cast<::result*>(result)->value();
+}
+
 void hce_destroy_awt(hce_awt_t awt) {
     delete reinterpret_cast<awaitable_box*>(awt);
 }
