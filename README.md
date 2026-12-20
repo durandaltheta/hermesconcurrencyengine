@@ -745,6 +745,9 @@ Compile examples with `make hce_ex` and execute `ex/example_002` to see a workin
 
 A more advanced implementation would define some shared interface between the host and module that gets initialized by the context pointer.  
 
+## C API Interoperability 
+This library provides an optional `hcec` library which exposes core functionality of the `hce` framework to raw `C`. See the [hcec primer for details](hcec.md).
+
 ## Realtime with PREEMPT_RT 
 Read the [PREEMPT_RT soft realtime integration primer](realtime.md) for information on how to use this project with scheduling determinism.
 
