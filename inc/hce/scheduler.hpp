@@ -211,7 +211,7 @@ private:
  schedulers properly halted when the process exits, taking into account 
  non-deterministic runtime behavior of scheduled coroutines.
 */
-struct scheduler : public printable {
+struct scheduler : printable {
     /// an enumeration which represents the scheduler's current state
     enum state {
         executing, /// scheduler is executing coroutines
@@ -259,7 +259,7 @@ struct scheduler : public printable {
      implementation of what the compiler requires for it to be considered an 
      awaitable.
      */
-    struct migrater : public printable {
+    struct migrater : printable {
         migrater(hce::scheduler& destination);
         virtual ~migrater();
         static std::string info_name();
@@ -313,7 +313,7 @@ struct scheduler : public printable {
     /**
      @brief object controlling the lifecycle of a scheduler
      */
-    struct lifecycle : public printable {
+    struct lifecycle : printable {
         /**
          @brief process-wide object responsible for managing scheduler lifecycles
          */
@@ -696,7 +696,7 @@ namespace priority {
  If the user requires prioritized scheduled work, they can use this object to 
  enforce thread prioritization on scheduled coroutines.
  */
-struct scheduler : hce::scheduler {
+struct scheduler : printable {
     virtual ~scheduler();
 
     static std::string info_name();
