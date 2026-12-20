@@ -186,16 +186,22 @@ void hce::awaitable::interface::on_suspend() {
 void hce::awaitable::interface::detach() {
     auto rp = this->resume_policy();
 
-    // acquire the lock
-    if(rp == resume::policy::lock){ this->lock(); }
+    if (rp == resume::policy::lock) { this->lock(); }
 
-    // source an orphanage
     this->orphanage_ = (void*)&(hce::scheduler::get().orphanage_);
     auto orph = ((hce::scheduler::orphanage*)(this->orphanage_));
 
-    if(rp == resume::policy::lock){ this->unlock(); }
+    // Already completed? Graduate now so it doesn't linger and hang shutdown.
+    bool already_ready = this->on_ready();
+
+    if (rp == resume::policy::lock) { this->unlock(); }
 
     orph->orphan(this);
+
+    if (already_ready) {
+        // graduate() deletes `this`; no further member access is legal.
+        orph->graduate(this);
+    }
 }
 
 bool hce::awaitable::interface::detached() {
