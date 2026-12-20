@@ -559,6 +559,10 @@ void hce::scheduler::run() {
         // reset scheduler batch evaluating count 
         batch_size_ = 0; 
 
+        if(local_queues.queues[prio].size()) {
+            coroutine_queues_.set(prio);
+        }
+
         // Concatenate every uncompleted coroutine to the back of the 
         // scheduler's main coroutine queue. Concatenation is constant time 
         // with hce::list<T>.

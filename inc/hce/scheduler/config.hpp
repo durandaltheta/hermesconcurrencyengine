@@ -86,7 +86,12 @@ struct policy {
     /**
      @brief set the priority for the operation 
 
-     A higher priority is scheduled more aggressively.
+     A higher priority is scheduled more aggressively. 
+
+     Priority is clamped by whatever priority queue count is configured on the 
+     scheduler.
+
+     The maximum priority queue count a scheduler can support is 31.
 
      @param p the desired priority (0..31)
      */
