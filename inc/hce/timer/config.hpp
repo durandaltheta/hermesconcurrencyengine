@@ -18,6 +18,11 @@ namespace timer {
 int thread_priority();
 
 /**
+ Get the platform specific thread policy to pass to hce::set_thread_priority().
+ */
+int thread_policy();
+
+/**
  Busy-waiting is not ideal, but is sometimes necessary to guarantee precision 
  during short timeouts. This value should be set low (IE, less than 10ms) in 
  order to encourage busy-waiting to occur only when timers are very close to 

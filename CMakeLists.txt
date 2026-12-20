@@ -113,11 +113,11 @@ set(PAIRS
 # the default block limit of reusable allocations of a pool allocator
         HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "64"
 
-# the default scheduler thread priority (compatible with PREEMPT_RT)
+# the default scheduler thread priority 
         HCEDEFAULTSCHEDULERTHREADPRIORITY "0"
 
 # the default scheduler thread policy
-        HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_FIFO"
+        HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_OTHER"
 
 # Default configuration of scheduler reusable coroutine handles. A sane value 
 # (roughly equal or above the median count of executing coroutines during busy 
@@ -147,6 +147,12 @@ set(PAIRS
 # unspecified or set to 0, the framework will decide the final threadcount. The 
 # default is 1, only spawning the global scheduler thread.
         HCETHREADPOOLSCHEDULERCOUNT "1"
+
+# Define the timer thread priority
+        HCETIMERTHREADPRIORITY "0"
+
+# Define the timer thread scheduling policy
+        HCETIMERTHREADPOLICY "SCHED_OTHER"
 
 # Microsecond busy wait timer threshhold. If a timer has this amount of time or 
 # less before timeout, the timer_service will busy-wait

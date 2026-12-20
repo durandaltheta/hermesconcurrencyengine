@@ -182,7 +182,7 @@ private:
 /**
  @brief attempt to set a thread's priority in a system agnostic way 
  */
-bool set_priority(std::thread& thr, int priority);
+bool set_priority(std::thread& thr, int priority, int policy = SCHED_OTHER);
 
 }
 

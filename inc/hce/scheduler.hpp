@@ -708,6 +708,10 @@ struct scheduler : hce::scheduler {
      Thread priority in the provided configuration is the base priority of the 
      lowest priority hce::scheduler. Managed hce::schedulers have ascending 
      thread priority past the base priority.
+
+     If soft realtime is desired, run the code in a kernel with PREEMPT_RT 
+     patches applied and specify the SCHED_FIFO or SCHED_RR thread policy in the 
+     argument config.
      */
     static std::unique_ptr<priority::scheduler> make(
             hce::config::scheduler::config c = {});

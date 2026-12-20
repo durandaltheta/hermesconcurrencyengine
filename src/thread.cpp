@@ -62,7 +62,7 @@ void hce::thread::local::release_(hce::thread::local::table_t* table) {
 /**
 @brief attempt to set a thread's priority in a system agnostic way 
 */
-bool set_priority(std::thread& thr, int priority, int policy = SCHED_OTHER) {
+bool set_priority(std::thread& thr, int priority, int policy) {
 #if defined(_POSIX_VERSION)
     pthread_t native = thr.native_handle();
     struct sched_param param = {};

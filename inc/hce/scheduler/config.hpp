@@ -25,9 +25,6 @@ namespace scheduler {
 struct config {
     config();
 
-    /// the maximum count of priority queues the scheduler can be configured with
-    static int max_coroutine_priority_queue_count();
-
     /**
      Set the log level of the thread the scheduler is installed on.
 

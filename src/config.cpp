@@ -58,6 +58,10 @@ int hce::config::timer::thread_priority() {
     return hce::service<hce::lifecycle>::get().get_config().tmr.priority;
 }
 
+int hce::config::timer::thread_policy() {
+    return hce::service<hce::lifecycle>::get().get_config().tmr.policy;
+}
+
 hce::chrono::duration hce::config::timer::busy_wait_threshold() {
     return 
         std::chrono::microseconds(
