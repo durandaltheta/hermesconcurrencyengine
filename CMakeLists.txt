@@ -117,7 +117,7 @@ set(PAIRS
         HCEDEFAULTSCHEDULERTHREADPRIORITY "0"
 
 # the default scheduler thread policy
-        HCEDEFAULTSCHEDULERTHREADPOLICY "0"
+        HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_FIFO"
 
 # the default scheduler batch mode is set to true
         HCEDEFAULTSCHEDULERBATCHMODE "1"
