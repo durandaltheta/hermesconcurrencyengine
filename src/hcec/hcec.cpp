@@ -75,16 +75,20 @@ struct typed_box : awaitable_box {
 
     hce::awt<void*> as_void_ptr() override {
         // Schedule a small coroutine that awaits the original and boxes the result.
-        return hce::schedule([this]() -> hce::co<void*> {
-            if (!valid()) co_return nullptr;
-            if constexpr (std::is_void_v<T>) {
-                co_await std::move(awt_);
-                co_return nullptr;
-            } else {
-                T v = co_await std::move(awt_);
-                co_return new typed_result<T>(std::move(v));
+        // Use a free function style to avoid capture issues.
+        struct helper {
+            static hce::co<void*> run(typed_box* self) {
+                if (!self || !self->valid()) co_return nullptr;
+                if constexpr (std::is_void_v<T>) {
+                    co_await std::move(self->awt_);
+                    co_return nullptr;
+                } else {
+                    T v = co_await std::move(self->awt_);
+                    co_return new typed_result<T>(std::move(v));
+                }
             }
-        }());
+        };
+        return hce::schedule(helper::run(this));
     }
 
     void detach() override { awt_.detach(); }
@@ -148,16 +152,17 @@ hce::co<void*> callback_body(hce_awt_t awt, hce_function2_t done, void* done_arg
     co_return nullptr;
 }
 
-hce::co<bool> chan_send_body(hce::chan<void*> ch, void* val) {
-    bool ok = co_await ch.send(val);
-    co_return ok;
-}
-
 hce::co<void*> chan_recv_body(hce::chan<void*> ch) {
     void* v = nullptr;
     bool ok = co_await ch.recv(v);
     co_return ok ? v : nullptr;
 }
+
+hce::co<bool> chan_send_body(hce::chan<void*> ch, void* val) {
+    bool ok = co_await ch.send(val);
+    co_return ok;
+}
+
 
 hce::network::address to_address(const hce_address_t* a) {
     hce::network::address addr;
@@ -306,6 +311,7 @@ void hce_chan_close(hce_chan_t chan) {
 bool hce_chan_closed(hce_chan_t chan) {
     return !chan || reinterpret_cast<chan_impl*>(chan)->ch.closed();
 }
+
 
 hce_awt_t hce_chan_send(hce_chan_t chan, void* val) {
     if (!chan) return nullptr;

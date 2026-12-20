@@ -150,6 +150,141 @@ void test_destroy_awt() {
     hce_destroy_awt(awt);   // must not crash
 }
 
+
+void test_channel_unbuffered_value() {
+    std::puts("test_channel_unbuffered_value");
+    hce_chan_t ch = hce_chan_make(0);
+    hce_awt_t rawt = hce_chan_recv(ch);
+    hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0x1234));
+    void* boxed = hce_join(rawt);
+    hce_join(sawt);
+    // boxed is a typed_result<void*> or the value itself depending on impl
+    // At minimum it must not be null on success
+    assert(boxed != nullptr);
+    hce_destroy_result(boxed);
+    hce_chan_destroy(ch);
+}
+
+void test_channel_unlimited() {
+    std::puts("test_channel_unlimited");
+    hce_chan_t ch = hce_chan_make(-1);
+    assert(ch && !hce_chan_closed(ch));
+    // Unlimited never blocks on send
+    for (int i = 0; i < 10; ++i) {
+        int r = hce_chan_try_send(ch, reinterpret_cast<void*>(static_cast<uintptr_t>(i + 1)));
+        assert(r == 1);
+    }
+    void* v = nullptr;
+    int got = 0;
+    while (hce_chan_try_recv(ch, &v) == 1) {
+        ++got;
+    }
+    assert(got == 10);
+    hce_chan_close(ch);
+    assert(hce_chan_closed(ch));
+    hce_chan_destroy(ch);
+}
+
+void test_channel_buffered_blocking() {
+    std::puts("test_channel_buffered_blocking");
+    hce_chan_t ch = hce_chan_make(1);
+    hce_awt_t sawt = hce_chan_send(ch, reinterpret_cast<void*>(0xAB));
+    hce_awt_t rawt = hce_chan_recv(ch);
+    hce_join(sawt);
+    void* boxed = hce_join(rawt);
+    assert(boxed != nullptr);
+    hce_destroy_result(boxed);
+    hce_chan_destroy(ch);
+}
+
+void test_channel_close_try() {
+    std::puts("test_channel_close_try");
+    hce_chan_t ch = hce_chan_make(1);
+    hce_chan_close(ch);
+    assert(hce_chan_closed(ch));
+    int rs = hce_chan_try_send(ch, reinterpret_cast<void*>(1));
+    assert(rs == -1);
+    void* v = nullptr;
+    int rr = hce_chan_try_recv(ch, &v);
+    assert(rr == -1);
+    hce_chan_destroy(ch);
+}
+
+void test_scope_empty() {
+    std::puts("test_scope_empty");
+    hce_scope_t scope = hce_scope_create();
+    hce_awt_t awt = hce_scope_await(scope);
+    hce_join(awt);
+    hce_scope_destroy(scope);
+}
+
+void test_schedule_null_fn() {
+    std::puts("test_schedule_null_fn");
+    hce_awt_t awt = hce_schedule(nullptr, nullptr);
+    void* res = hce_join(awt);
+    hce_destroy_result(res);
+}
+
+void test_timer_timeout() {
+    std::puts("test_timer_timeout");
+    const int sid = 7;
+    auto t0 = std::chrono::steady_clock::now();
+    hce_awt_t awt = hce_timer_start_us(sid, 10000);
+    void* res = hce_join(awt);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - t0).count();
+    assert(ms >= 5);
+    hce_destroy_result(res);
+    assert(!hce_timer_running(sid));
+}
+
+void test_callback_result() {
+    std::puts("test_callback_result");
+    int v = 100;
+    std::atomic<int> seen{0};
+    hce_awt_t work = hce_schedule(increment, &v);
+    hce_awt_t cb = hce_schedule_callback(work, [](void* arg, void* /*res*/) {
+        auto* p = static_cast<std::atomic<int>*>(arg);
+        p->fetch_add(1);
+    }, &seen);
+    hce_join(cb);
+    assert(v == 101);
+    assert(seen.load() == 1);
+}
+
+void test_destroy_nulls() {
+    std::puts("test_destroy_nulls");
+    hce_destroy_awt(nullptr);
+    hce_destroy_result(nullptr);
+    hce_chan_destroy(nullptr);
+    hce_scope_destroy(nullptr);
+    hce_conn_destroy(nullptr);
+    hce_acceptor_destroy(nullptr);
+    hce_ipc_destroy(nullptr);
+}
+
+void test_sleep_zero() {
+    std::puts("test_sleep_zero");
+    hce_awt_t awt = hce_sleep_us(0);
+    hce_join(awt);
+}
+
+void test_net_tcp_listen() {
+    std::puts("test_net_tcp_listen");
+    hce_address_t addr = {};
+    addr.host = "127.0.0.1";
+    addr.port = 0;
+    addr.type = HCE_NET_TCP;
+
+    hce_awt_t listen_awt = hce_net_listen(&addr, 1);
+    void* boxed = hce_join(listen_awt);
+    // boxed is a result object; just ensure it can be destroyed
+    // (full connect/accept requires the bound port which the C API does not expose)
+    if (boxed) {
+        hce_destroy_result(boxed);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -160,13 +295,24 @@ int main() {
     test_schedule_join();
     test_threadpool_schedule();
     test_schedule_callback();
+    test_callback_result();
+    test_schedule_null_fn();
     test_scope();
+    test_scope_empty();
     test_channel_unbuffered();
+    test_channel_unbuffered_value();
     test_channel_buffered_try();
+    test_channel_buffered_blocking();
+    test_channel_unlimited();
+    test_channel_close_try();
     test_sleep();
+    test_sleep_zero();
     test_timer();
+    test_timer_timeout();
     test_block();
     test_destroy_awt();
+    test_destroy_nulls();
+    test_net_tcp_listen();
 
     std::puts("=== all tests passed ===");
     return 0;
