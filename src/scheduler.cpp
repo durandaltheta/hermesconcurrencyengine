@@ -632,7 +632,7 @@ std::unique_ptr<hce::priority::scheduler> hce::priority::scheduler::make(
     // Size construct the vector of scheduler lifecycles but don't instantiate 
     // them (lazy instantiation to preserve user system resources).
     for(uint8_t i=0; i<=hce::config::scheduler::priority::policy::MAXIMUM_PRIORITY; ++i) {
-        sch->schedulers_.push_back(std::unique_ptr<hce::scheduler::lifecycle>());
+        sch->schedulers_.push_back(nullptr);
     }
 
     return sch;

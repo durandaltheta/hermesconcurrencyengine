@@ -39,9 +39,6 @@ struct config {
     /// desired thread policy
     int policy;
 
-    /// the number of priority queues the scheduler is configured with
-    int coroutine_priority_queue_count;
-
     /**
      The count of coroutine handles the scheduler can pool for reuse 
      without deallocating. A sane value (roughly equal or above the median count 
