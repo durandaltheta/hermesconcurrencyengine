@@ -100,7 +100,7 @@ hce_awt_t hce_schedule(hce_function_t f, void* arg);
 hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg);
 
 /* 
- * Awaits the `awt` then schedules `work` with the result of `awt` as the second argument. 
+ * Awaits the `awt` then schedules `done` with the result of `awt` as the second argument. 
  *
  * This and hce_scope_await are the primary mechanisms for awaiting the result 
  * of some operation.
