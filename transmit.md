@@ -1,6 +1,17 @@
-# Networking
+# Data Transmission
 
-## Address
+This document covers byte-oriented and message-oriented communication outside a single process. Two concrete implementations are provided:
+
+- **Network** (`hce/network.hpp`) — asynchronous TCP/UDP over sockets, backed by an epoll-based service.
+- **Interprocess** (`hce/interprocess.hpp`) — extremely fast shared-memory transfer between processes on the same machine. A short-lived TCP connection is used only for negotiation; all payload traffic then moves through shared memory.
+
+Both produce objects that implement the common `hce::transmit::connection` interface defined in `hce/transmit.hpp`. Protocols and the `pump` helper are written against that interface, so the same framing and message-pump code works unchanged over either transport.
+
+---
+
+## Networking
+
+### Address
 
 ```cpp
 struct hce::network::address {
@@ -10,7 +21,7 @@ struct hce::network::address {
 };
 ```
 
-## Client
+### Client
 
 `connect` returns an awaitable that yields a movable `connection` (or an error):
 
@@ -51,7 +62,7 @@ hce::co<void> client() {
 }
 ```
 
-## Server
+### Server
 
 `listen` is synchronous and returns an `acceptor` (or an error). `accept` is an awaitable that yields a ready, non-blocking `connection` already assigned to an IO thread:
 
@@ -88,9 +99,9 @@ hce::co<void> server() {
 }
 ```
 
-## Connection I/O
+### Connection I/O (network)
 
-On a `connection`:
+On a `hce::network::connection` (which implements `hce::transmit::connection`):
 
 - `send(std::span<const std::byte>)` / `recv(std::span<std::byte>)` — single attempt; returns bytes transferred or an error. `EAGAIN`/`EWOULDBLOCK` causes the awaitable to re-register interest.
 - `send_all` / `recv_all` — retry until the full span is transferred or an error occurs.
@@ -104,56 +115,131 @@ All network awaitables suspend the calling coroutine and resume it from the IO b
 
 ---
 
+## Interprocess Shared Memory
+
+Shared-memory transfer between processes on the same device is extremely fast — comparable to mutex-synchronized channel communication inside a single process — and far faster than any network hop.
+
+Because the data lives in shared memory, **everything that is sent or received must be POD** (Plain Old Data). Non-POD types, smart pointers, or anything with internal pointers/ownership cannot be transferred this way.
+
+A short-lived TCP connection is used only to negotiate the shared-memory segment. After negotiation succeeds, both sides receive an `hce::interprocess::connection` and the TCP connection can be discarded.
+
+### Configuration
+
+```cpp
+struct hce::interprocess::config {
+    /// Maximum size of the byte ring used for transmission (each direction).
+    /// Rounded up to the next power of two.
+    size_t ring_bytes = 1u << 20; // 1 MiB default
+};
+```
+
+### Host (server side)
+
+The host creates and owns the shared-memory segment.
+
+```cpp
+#include "hce/network.hpp"
+#include "hce/interprocess.hpp"
+
+hce::co<void> host_handler(hce::network::connection tcp) {
+    hce::interprocess::config cfg{.ring_bytes = 1u << 20};
+
+    auto ip_exp = co_await hce::interprocess::host(std::move(tcp), cfg);
+    if (!ip_exp) {
+        // negotiation failed
+        co_return;
+    }
+
+    auto ip_conn = std::move(ip_exp.value());
+    // ip_conn is now a full hce::transmit::connection over shared memory
+    // use it exactly like a network connection
+}
+```
+
+Typical usage is to accept a TCP connection, then immediately hand it to `host()`.
+
+### Join (client side)
+
+```cpp
+#include "hce/network.hpp"
+#include "hce/interprocess.hpp"
+
+hce::co<void> join_side() {
+    auto& net = hce::service<hce::network>::get();
+    auto tcp_exp = co_await net.connect({.host = "127.0.0.1", .port = 8080});
+    if (!tcp_exp) co_return;
+
+    auto ip_exp = co_await hce::interprocess::join(std::move(tcp_exp.value()));
+    if (!ip_exp) {
+        // negotiation failed
+        co_return;
+    }
+
+    auto ip_conn = std::move(ip_exp.value());
+    // now communicate over shared memory
+}
+```
+
+### Connection I/O (interprocess)
+
+`hce::interprocess::connection` implements the same `hce::transmit::connection` interface as the network connection:
+
+- `send` / `send_all` / `recv` / `recv_all`
+- `shutdown_read` / `shutdown_write`
+- `close` / `valid`
+
+All of the protocol and pump facilities described below work unchanged with an interprocess connection.
+
+---
+
 ## Protocols
 
 Raw `send`/`recv` give you bytes. Most real applications need *messages* — discrete, framed units of data (a request, a response, a record, a framed binary blob, etc.).
 
-The networking service provides a small, optional **protocol** abstraction in `hce/transmit.hpp` for this purpose. A protocol is a type that knows how to read one complete message from a connection and write one complete message to a connection. It sits on top of the byte-oriented `connection` API and is free to call `recv`/`recv_all`/`send`/`send_all` (or any other connection methods) as needed.
+`hce/transmit.hpp` provides a small, optional **protocol** abstraction for this purpose. A protocol knows how to read one complete message from a connection and write one complete message to a connection. It sits on top of the byte-oriented `transmit::connection` API and is free to call `recv`/`recv_all`/`send`/`send_all` (or any other connection methods) as needed.
 
-`hce::transmit::protocol` is part of `transmit.hpp`, included by default in `network.hpp`.
+Because the interface is written against `transmit::connection`, the same protocol works for both network sockets and interprocess shared-memory connections.
 
 ### The `protocol` interface
 
 ```cpp
 #include "hce/transmit.hpp"
-#include "hce/network.hpp"
 
 template<typename RECV_T, typename SEND_T = RECV_T>
-struct hce::transmit::protocol {
-    virtual ~protocol() {}
+struct hce::transmit::protocol::interface {
+    virtual ~interface() {}
 
     // Read one complete message. May call recv/recv_all internally.
     virtual hce::co<hce::expected<RECV_T, std::error_code>>
-    recv(hce::network::connection& conn) = 0;
+    recv(hce::transmit::connection& conn) = 0;
 
     // Write one complete message. May call send/send_all internally.
     virtual hce::co<std::error_code>
-    send(hce::network::connection& conn, SEND_T msg) = 0;
+    send(hce::transmit::connection& conn, SEND_T msg) = 0;
 };
 ```
 
-`T` is the message type you want to work with at the application level. The protocol is responsible for any framing, length prefixes, delimiters, checksums, or serialization needed to turn a stream of bytes into a sequence of `T` values (and vice versa).
+`RECV_T` / `SEND_T` are the message types you want to work with at the application level. The protocol is responsible for any framing, length prefixes, delimiters, checksums, or serialization needed to turn a stream of bytes into a sequence of those values (and vice versa).
 
 Protocols are ordinary C++ types. You can use the supplied helpers or write your own. Because the methods are coroutines, they compose naturally with the rest of the library.
 
 ### Length-prefixed framing (`length_prefixed`)
 
-A common and simple framing scheme is a fixed-size length prefix followed by that many payload bytes. The library includes a ready-to-use implementation for binary blobs:
+A common and simple framing scheme is a fixed-size length prefix followed by that many payload bytes. The library includes ready-to-use implementations.
+
+#### Binary blobs
 
 ```cpp
-#include "hce/transmit.hpp"
-#include "hce/network.hpp"
-
 struct hce::transmit::protocol::length_prefixed::byte
-    : public hce::transmit::protocol<std::vector<std::byte>>
+    : public hce::transmit::protocol::interface<std::vector<std::byte>>
 {
     static constexpr size_t max_payload = 16 * 1024 * 1024; // safety limit
 
     hce::co<hce::expected<std::vector<std::byte>, std::error_code>>
-    recv(hce::network::connection& conn) override;
+    recv(hce::transmit::connection& conn) override;
 
     hce::co<std::error_code>
-    send(hce::network::connection& conn, std::vector<std::byte> msg) override;
+    send(hce::transmit::connection& conn, std::vector<std::byte> msg) override;
 };
 ```
 
@@ -168,14 +254,13 @@ struct hce::transmit::protocol::length_prefixed::byte
 - Payloads larger than `max_payload` are rejected with `std::errc::message_size`.
 - Truncated or unexpected EOF is reported as an error (typically `std::errc::connection_reset` or the underlying error).
 
-#### Example: length-prefixed echo
+#### Example: length-prefixed echo (works for network or interprocess)
 
 ```cpp
 #include "hce/core.hpp"
 #include "hce/transmit.hpp"
-#include "hce/network.hpp"
 
-hce::co<void> handle_client(hce::network::connection conn) {
+hce::co<void> handle_client(hce::transmit::connection& conn) {
     hce::transmit::protocol::length_prefixed::byte proto;
 
     while (conn.valid()) {
@@ -195,52 +280,30 @@ hce::co<void> handle_client(hce::network::connection conn) {
 }
 ```
 
-On the client side the same protocol type is used to send and receive complete messages:
+The same protocol type is used on the client side. You can pass either a `network::connection` or an `interprocess::connection`.
+
+#### Base64 string framing
+
+A higher-level helper that length-prefixes a base64 encoding of a string (or other `std::basic_string`):
 
 ```cpp
-#include "hce/core.hpp"
-#include "hce/transmit.hpp"
-#include "hce/network.hpp"
-
-hce::co<void> client() {
-    auto& net = hce::service<hce::network>::get();
-    auto conn_exp = co_await net.connect({.host = "127.0.0.1", .port = 8080});
-    if (!conn_exp) co_return;
-
-    auto conn = std::move(conn_exp.value());
-    hce::transmit::protocol::length_prefixed::byte proto;
-
-    std::vector<std::byte> payload{/* ... */};
-    if (auto ec = co_await hce::schedule(proto.send(conn, payload))) {
-        // handle error
-        co_return;
-    }
-
-    auto reply = co_await hce::schedule(proto.recv(conn));
-    // ... use reply
-}
+hce::transmit::protocol::length_prefixed::base64<> proto;
+// send/recv std::string
 ```
+
+The length prefix is the size of the base64 encoding. Decode failures surface as an error from `recv`. This is convenient when the payload is textual or when you want to avoid binary serialization frameworks, at the cost of the ~4/3 expansion.
 
 ### Writing your own protocol
 
-Any type that implements the two methods above is a valid protocol. Common patterns:
-
-- **Line-based text** — read until `\n` (or `\r\n`), return `std::string`.
-- **Fixed-size messages** — always read exactly `N` bytes.
-- **Delimiter-framed** — read until a sentinel sequence.
-- **Length-prefixed with a different integer size or endianness**.
-- **Serialized objects** — length prefix + FlatBuffers / custom binary / etc., returning your domain type instead of `std::vector<std::byte>`.
-
-A minimal line-based example (illustrative, there's already a `hce::transmit::protocol::length_prefixed::base64`):
+Any type that implements `protocol::interface<RECV_T, SEND_T>` can be used. A minimal line-based example:
 
 ```cpp
 #include "hce/core.hpp"
 #include "hce/transmit.hpp"
-#include "hce/network.hpp"
 
-struct line_protocol : hce::transmit::protocol<std::string> {
+struct line_protocol : hce::transmit::protocol::interface<std::string> {
     hce::co<hce::expected<std::string, std::error_code>>
-    recv(hce::network::connection& conn) override {
+    recv(hce::transmit::connection& conn) override {
         std::string line;
         std::byte b;
 
@@ -258,7 +321,7 @@ struct line_protocol : hce::transmit::protocol<std::string> {
     }
 
     hce::co<std::error_code>
-    send(hce::network::connection& conn, std::string msg) override {
+    send(hce::transmit::connection& conn, std::string msg) override {
         msg.push_back('\n');
         auto span = std::as_bytes(std::span(msg));
         co_return co_await conn.send_all(span);
@@ -266,9 +329,17 @@ struct line_protocol : hce::transmit::protocol<std::string> {
 };
 ```
 
-### The `pump` helper
+Other common patterns:
 
-Once you have a protocol, you often want to move messages between a connection and the rest of your application without manually writing the read/write loops. `hce::transmit::pump` does exactly that (included in `transmit.hpp`, included by default in `network.hpp`).
+- **Serialized objects** — length prefix + FlatBuffers / custom binary / etc., returning your domain type instead of `std::vector<std::byte>`.
+- **Fixed-size messages** — no length prefix; always read a known number of bytes.
+- **Delimited text** — null-terminated, length-prefixed, or other framing.
+
+---
+
+## The `pump` helper
+
+Once you have a protocol, you often want to move messages between a connection and the rest of your application without manually writing the read/write loops. `hce::transmit::pump` does exactly that.
 
 ```cpp
 struct hce::transmit::pump {
@@ -290,12 +361,12 @@ struct hce::transmit::pump {
     /// Launch a bidirectional pump.
     ///
     /// The protocol object must remain alive for the lifetime of the pump
-    /// (until `state.awt` completes). The connection is moved in and closed
-    /// when both directions finish.
+    /// (until `state.awt` completes). The connection is used for the
+    /// lifetime of the pump.
     template<typename T>
     static state launch(
-        hce::transmit::protocol<T>& proto,
-        hce::network::connection& conn,
+        hce::transmit::protocol::interface<T>& proto,
+        hce::transmit::connection& conn,
         hce::chan<T> inbound,   // connection -> user
         hce::chan<T> outbound); // user -> connection
 };
@@ -308,31 +379,23 @@ struct hce::transmit::pump {
 
 When a direction ends it performs the corresponding half-close (`shutdown_read` / `shutdown_write`) so the peer can observe a clean shutdown. When both directions finish, the connection is fully closed.
 
-The `in` and `out` channels in `state` report why each direction stopped. An empty `std::optional` means the corresponding channel was closed by the user; a value means the connection ended with that error.
-
-#### Example: pumping a length-prefixed connection into channels
+### Example: pump-based echo (network or interprocess)
 
 ```cpp
 #include "hce/core.hpp"
 #include "hce/transmit.hpp"
-#include "hce/network.hpp"
 
-hce::co<void> handle_client(hce::network::connection conn) {
-    auto inbound  = hce::chan<std::vector<std::byte>>::make();
-    auto outbound = hce::chan<std::vector<std::byte>>::make();
+hce::co<void> echo_via_pump(hce::transmit::connection& conn) {
     hce::transmit::protocol::length_prefixed::byte proto;
 
-    // Pump runs in the background; we talk only to the channels.
-    auto state = hce::transmit::pump::launch<std::vector<std::byte>>(
-        proto, conn, inbound, outbound);
+    auto inbound  = hce::chan<std::vector<std::byte>>::make();
+    auto outbound = hce::chan<std::vector<std::byte>>::make();
 
-    // Application logic talks to channels only.
+    auto state = hce::transmit::pump::launch(proto, conn, inbound, outbound);
+
     std::vector<std::byte> msg;
-    while(co_await inbound.recv(msg)) {
-        // process msg, possibly reply
-        if (!co_await outbound.send(/* response */)) {
-            break;
-        }
+    while (co_await inbound.recv(msg)) {
+        co_await outbound.send(std::move(msg));
     }
 
     outbound.close();
@@ -340,101 +403,21 @@ hce::co<void> handle_client(hce::network::connection conn) {
 }
 ```
 
-This pattern keeps protocol framing and connection lifetime management separate from application logic. The same channels can be used from multiple coroutines, combined with other `hce` primitives (timeouts, etc.), or forwarded to other services. The protocol object must outlive the pump (it is taken by reference).
+The identical code works whether `conn` is a `network::connection` or an `interprocess::connection`.
 
-#### Example: length-prefixed base64 echo 
-The base64 protocol frames strings by first base64-encoding them, then applying a length prefix to the encoded form. The length on the wire is the size of the base64 data, not the original string.
-```cpp 
-#include "hce/core.hpp"
-#include "hce/transmit.hpp"
-#include "hce/network.hpp"
+---
 
-hce::co<void> handle_client(hce::network::connection conn) {
-    hce::transmit::protocol::length_prefixed::base64<> proto;
-
-    while(conn.valid()) {
-        auto msg_exp = co_await hce::schedule(proto.recv(conn));
-
-        if(!msg_exp) {
-            // clean close, truncation, or decode failure
-            break;
-        }
-
-        // Echo the original string back.
-        if(auto ec = co_await hce::schedule(
-                proto.send(conn, std::move(msg_exp.value())))) {
-            break;
-        }
-    }
-
-    conn.close();
-}
-```
-
-Client side:
-```cpp
-#include "hce/core.hpp"
-#include "hce/transmit.hpp"
-#include "hce/network.hpp"
-
-hce::co<void> client() {
-    auto& net = hce::service<hce::network>::get();
-    auto conn_exp = co_await net.connect({.host = "127.0.0.1", .port = 8080});
-
-    if(!conn_exp) {
-        co_return;
-    }
-
-    auto conn = std::move(conn_exp.value());
-    hce::transmit::protocol::length_prefixed::base64<> proto;
-
-    std::string payload = "Hello, base64-framed world!";
-
-    if(auto ec = co_await hce::schedule(proto.send(conn, payload))) {
-        // handle error
-        co_return;
-    }
-
-    auto reply = co_await hce::schedule(proto.recv(conn));
-
-    if(reply) {
-        // reply.value() == payload
-    }
-}
-```
-
-The same protocol works with the pump (channels carry `std::string`):
-```cpp
-auto inbound  = hce::chan<std::string>::make();
-auto outbound = hce::chan<std::string>::make();
-hce::transmit::protocol::length_prefixed::base64<> proto;
-
-auto state = hce::transmit::pump::launch<std::string>(
-    proto, conn, inbound, outbound);
-
-std::string msg;
-
-while(co_await inbound.recv(msg)) {
-    co_await outbound.send(std::move(msg));  // echo
-}
-
-outbound.close();
-co_await std::move(state.awt);
-```
-
-##### Notes:
-- The length prefix is the size of the base64 encoding (so a 16 MiB max_payload limit applies after the ~4/3 expansion).
-- Decode failures (invalid base64 on the wire) surface as an error from recv.
-- The default instantiation (base64<>) uses std::string; the template parameters let you use other std::basic_string specializations if needed.
-
-### Summary
+## Summary
 
 | Layer | Responsibility | Typical types |
 |-------|----------------|---------------|
-| Socket / epoll backend | Non-blocking readiness, thread affinity | internal |
-| `connection` | Byte stream I/O (`send`/`recv`/`send_all`/`recv_all`) | `connection` |
-| `protocol<T>` | Framing + serialization into application messages | `length_prefixed::byte`, `length_prefixed::base64`, user-defined |
+| Network backend | Non-blocking readiness, thread affinity | internal (epoll) |
+| Interprocess backend | Shared-memory rings + TCP negotiation | internal |
+| `transmit::connection` | Byte stream I/O (`send`/`recv`/`send_all`/`recv_all`) | `network::connection`, `interprocess::connection` |
+| `protocol::interface<T>` | Framing + serialization into application messages | `length_prefixed::byte`, `length_prefixed::base64`, user-defined |
 | `pump` | Bidirectional message shuttle between connection and channels | `pump::state` |
 | Application | Business logic | channels, coroutines |
 
-Protocols are optional. You can stay at the byte level forever if that matches your protocol (e.g. raw UDP datagrams, or a custom binary format you prefer to parse yourself). When you want message-oriented communication, implement (or reuse) a `protocol<T>` and, if desired, let `pump` move the messages for you.
+Protocols and the pump are optional. You can stay at the byte level forever if that matches your needs (raw UDP datagrams, a custom binary format you prefer to parse yourself, or simple POD blobs over shared memory). When you want message-oriented communication, implement (or reuse) a `protocol` and, if desired, let `pump` move the messages for you.
+
+Shared-memory interprocess is the preferred path for same-machine communication when low latency and high throughput matter and both sides are under your control. Network remains the way to talk to remote hosts or to arbitrary third-party processes.
