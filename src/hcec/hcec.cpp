@@ -148,6 +148,11 @@ hce::co<void*> callback_body(hce_awt_t awt, hce_function2_t done, void* done_arg
     co_return nullptr;
 }
 
+hce::co<bool> chan_send_body(hce::chan<void*> ch, void* val) {
+    bool ok = co_await ch.send(val);
+    co_return ok;
+}
+
 hce::co<void*> chan_recv_body(hce::chan<void*> ch) {
     void* v = nullptr;
     bool ok = co_await ch.recv(v);
@@ -304,7 +309,7 @@ bool hce_chan_closed(hce_chan_t chan) {
 
 hce_awt_t hce_chan_send(hce_chan_t chan, void* val) {
     if (!chan) return nullptr;
-    return wrap(reinterpret_cast<chan_impl*>(chan)->ch.send(val));
+    return wrap(hce::schedule(chan_send_body(reinterpret_cast<chan_impl*>(chan)->ch, val)));
 }
 
 hce_awt_t hce_chan_recv(hce_chan_t chan) {
@@ -316,8 +321,9 @@ int hce_chan_try_send(hce_chan_t chan, void* val) {
     if (!chan) return -1;
     auto& ch = reinterpret_cast<chan_impl*>(chan)->ch;
     auto y = ch.try_send(val);
-    (void)y;
-    return ch.closed() ? -1 : 1;
+    if (y == hce::channel::result::closed) return -1;
+    if (y == hce::channel::result::success) return 1;
+    return 0;
 }
 
 int hce_chan_try_recv(hce_chan_t chan, void** val) {
@@ -325,10 +331,12 @@ int hce_chan_try_recv(hce_chan_t chan, void** val) {
     auto& ch = reinterpret_cast<chan_impl*>(chan)->ch;
     void* v = nullptr;
     auto y = ch.try_recv(v);
-    (void)y;
-    if (ch.closed()) return -1;
-    *val = v;
-    return 1;
+    if (y == hce::channel::result::closed) return -1;
+    if (y == hce::channel::result::success) {
+        *val = v;
+        return 1;
+    }
+    return 0;
 }
 
 hce_awt_t hce_sleep_us(uint64_t us) {
