@@ -67,9 +67,10 @@ bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
     pthread_t native = thr.native_handle();
     struct sched_param param = {};
     param.sched_priority = priority;
+    auto result = pthread_setschedparam(native, policy, &param);
 
-    if(pthread_setschedparam(native, policy, &param) != 0) {
-        HCE_ERROR_FUNCTION_BODY("hce::thread::set_priority", "Failed to get thread scheduling policy on POSIX: Unable to get thread scheduling parameters");
+    if(result != 0) {
+        HCE_ERROR_FUNCTION_BODY("hce::thread::set_priority", "Failed to get thread scheduling policy on POSIX: Unable to get thread scheduling parameters: ", result);
         return false;
     }
 

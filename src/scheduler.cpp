@@ -624,7 +624,7 @@ std::string hce::priority::scheduler::name() const {
 }
 
 std::unique_ptr<hce::priority::scheduler> hce::priority::scheduler::make(
-        hce::config::scheduler::config c)
+        const hce::config::scheduler::config& c)
 {
     std::unique_ptr<hce::priority::scheduler> sch(new hce::priority::scheduler);
     sch->base_cfg_ = c;

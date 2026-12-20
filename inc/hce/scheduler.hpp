@@ -690,18 +690,23 @@ struct scheduler : printable {
     std::string name() const;
 
     /**
-     @brief construct a priority scheduler 
+     @brief construct a priority scheduler with an explicity configuration
 
      Thread priority in the provided configuration is the base priority of the 
      lowest priority hce::scheduler. Managed hce::schedulers have ascending 
      thread priority past the base priority.
 
+     Thread priority is typically going to take a scheduling policy like 
+     SCHED_FIFO or SCHED_RR, not SCHED_OTHER.
+
      If soft realtime is desired, run the code in a kernel with PREEMPT_RT 
-     patches applied and specify the SCHED_FIFO or SCHED_RR thread policy in the 
-     argument config.
+     patches applied and specify the SCHED_FIFO or SCHED_RR thread policy and 
+     ensure the right cap nice policies are set for your process.
+
+     @param config the scheduler configuration
      */
     static std::unique_ptr<priority::scheduler> make(
-            hce::config::scheduler::config c = {});
+            const hce::config::scheduler::config& config);
        
     /// acquire the scheduler associated with a given policy's priority
     hce::scheduler& get_scheduler(hce::config::scheduler::priority::policy policy={});
