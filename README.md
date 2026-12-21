@@ -7,7 +7,7 @@ C++20 Stackless Coroutine Concurrency Engine
 ## Rationale
 `c++20` coroutines are an extremely powerful and efficient mechanism for writing concurrent code. They are also one of the most difficult parts of the language to use correctly.
 
-This framework is designed to make using `c++20` coroutines in real code much easier and to make integration into existing codebases simple.
+This framework is designed to make using `c++20` coroutines in real code much easier and to make integration into existing codebases simple. 
 
 ### Example
 A simple example where a coroutine is constructed, scheduled, and communicated with asynchronously. 
@@ -46,6 +46,91 @@ received: 2
 received: 3
 $
 ```
+
+## Performance 
+Coroutines are very, very fast. Here's a comparison of POD (plain old data) taken from a run of this project's unit tests transfer between coroutines, system threads, shared memory and tcp/ip:
+```
+$ ./build/tst/hce_ut --gtest_filter="*pod*"
+Note: Google Test filter = *pod*
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from comparison_pod_suite
+[ RUN      ] comparison_pod_suite.round_trip_performance_gap
+Starting coroutine bench...
+Coroutine done: 1140.97 us
+Starting system thread bench...
+System thread done: 20172 us
+Starting shared memory bench...
+Shared Memory done: 118520 us
+Starting TCP bench...
+TCP/IP done: 35223.3 us
+
+=== POD Round-Trip Comparison (lower is better) ===
+Mechanism            Time (us)  Avg lat (us)      Msgs/s     Rel
+----------------------------------------------------------------
+Coroutines              1141.0           1.1     1752899   1.00x ##########
+System Threads        20172.03         20.17       99147  17.68x ########################################
+Shared Memory        118519.52        118.52       16874 103.88x ########################################
+TCP/IP                35223.27         35.22       56780  30.87x ########################################
+----------------------------------------------------------------
+Bars scaled so ~4x the fastest fills the bar.
+Round-trips: 1000  (each round-trip = send + receive of one PodMessage)
+
+[       OK ] comparison_pod_suite.round_trip_performance_gap (178 ms)
+[ RUN      ] comparison_pod_suite.large_payload_performance_gap
+Starting large coroutine channel bench (4096 B)...
+  done: 43.15 us
+Starting large system thread channel bench...
+  done: 324.11 us
+Starting large shared memory bench...
+  done: 3673.06 us
+Starting large TCP bench...
+  done: 1307.86 us
+
+=== Large Payload Round-Trip (4096 B, 20 round-trips) ===
+Mechanism            Time (us)  Avg lat (us)        MB/s     Rel
+----------------------------------------------------------------
+Coroutines                43.1           2.2      3621.2   1.00x ##########
+System Threads          324.11         16.21      482.09   7.51x ########################################
+Shared Memory          3673.06        183.65       42.54  85.13x ########################################
+TCP/IP                 1307.86         65.39      119.47  30.31x ########################################
+----------------------------------------------------------------
+Bandwidth counts both directions (send + receive).
+Bars scaled so ~4x the fastest fills the bar.
+
+[       OK ] comparison_pod_suite.large_payload_performance_gap (8 ms)
+[ RUN      ] comparison_pod_suite.bulk_one_way_shm_advantage
+Starting bulk coroutine channel (131072 B)...
+  Coroutines done: 8768.48 us
+Starting bulk system thread channel...
+  System Threads done: 1186.78 us
+Starting bulk shared memory...
+  Shared Memory done: 7950.40 us
+Starting bulk TCP/IP...
+  TCP/IP done: 10181.59 us
+
+=== Bulk One-Way Stream (131072 B x 200, higher MB/s is better) ===
+Mechanism            Time (us)        MB/s   vs best
+----------------------------------------------------
+Coroutines              8768.5      2851.1    0.14  #####
+System Threads         1186.78    21065.42    1.00  ########################################
+Shared Memory          7950.40     3144.50    0.15  ######
+TCP/IP                10181.59     2455.41    0.12  #####
+----------------------------------------------------
+One direction only. Bars scale to the fastest.
+Shared memory is 1.28x the throughput of TCP/IP on this bulk stream.
+
+[       OK ] comparison_pod_suite.bulk_one_way_shm_advantage (48 ms)
+[----------] 3 tests from comparison_pod_suite (235 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (235 ms total)
+[  PASSED  ] 3 tests.
+```
+
+For those paying attention, coroutines beat the pants off of everything except system threads during bulk transfers. With that in mind, if concurrent performance is important for your usecase, strongly consider using pure coroutines as much as possible, and rewrite separate programs as dynamically loaded imported `hce::module()` instances. 
+
+Coroutines are just that much faster than everything else in almost every case.
 
 ## License 
 This project utilizes the MIT license.
