@@ -128,7 +128,7 @@ Shared memory is 1.28x the throughput of TCP/IP on this bulk stream.
 [  PASSED  ] 3 tests.
 ```
 
-For those paying attention, coroutines beat the pants off of everything except system threads during bulk transfers. With that in mind, if concurrent performance is important for your usecase, strongly consider using pure coroutines as much as possible, and rewrite separate programs as dynamically loaded imported `hce::module()` instances. 
+For those paying attention, coroutines beat the pants off of everything except system threads during bulk transfers. With that in mind, if concurrent performance is important for your usecase, strongly consider using pure coroutines as much as possible, and rewrite separate programs as libraries or dynamically loaded imported `hce::module` instances. 
 
 Coroutines are just that much faster than everything else in almost every case.
 
