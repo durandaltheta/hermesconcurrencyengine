@@ -197,6 +197,12 @@ struct typed_box : awaitable_box {
                 return nullptr;
             } else {
                 T v = awt_;
+                // Per the C API contract: a final NULL pointer (simple void
+                // schedules, failed handle ops, etc.) produces NULL from
+                // hce_join() with no allocation.
+                if constexpr (std::is_same_v<T, void*>) {
+                    if (v == nullptr) return nullptr;
+                }
                 return new typed_result<T>(std::move(v));
             }
         } catch (const std::exception& e) {
