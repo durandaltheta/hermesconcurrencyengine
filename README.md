@@ -429,13 +429,57 @@ main joined with my_coroutine and received 17
 $
 ```
 
+It is even possible to specify the `LOCK` and `ALLOCATOR` types used in `hce::chan<T>::make()`, allowing for better performance in certain edgecases for communicating with system threads
+```
+#include <string>
+#include <hce/core.hpp>
+#include <hce/channel/buffered.hpp>
+
+hce::co<void> my_coroutine(hce::chan<int> in_ch, hce::chan<int> out_ch) {
+    int i;
+    
+    // receive a value from main
+    co_await in_ch.recv(i);
+    std::cout << "my_coroutine received " << i << std::endl;
+    
+    // send a value to main
+    co_await out_ch.send(i+1);
+    co_return;
+}
+
+int main() {
+    // std::mutex is better for synchronizing large numbers of system threads 
+    // trying to operate on the object
+    auto in_ch = hce::chan<int>::make<std::mutex>();
+    auto out_ch = hce::chan<int>::make<std::mutex>();
+
+    hce::schedule(my_coroutine(in_ch, out_ch));
+
+    in_ch.send(16); 
+
+    // receive a value from my_coroutine
+    int my_result;
+    out_ch.recv(my_result);
+
+    std::cout << "main received " << my_result << std::endl;
+    return 0;
+}
+```
+
 ### Alternative channel implementations
 `hce::chan`s with a buffered internal queue can be constructed by passing a buffer size to `hce::chan<T>::make(int buffer_size)`. `hce::chan<T>`s with a buffer will not block on `send()` operations until the buffer becomes full. This can be used to optimize send operations from system threads (non-coroutines), where blocking the entire thread is a much more expensive operation.
 
 Meaning of `buffer_size`:
 - `>0`: channel buffer of a specific maximum size (blocks on send if buffer is full and on receive if buffer is empty)
 - `0`: channel buffer of no size (direct point to point data transfer, blocks if no sender or receiver)
-- `<0`: channel buffer of unlimited size (never blocks on send)
+- `<0`: channel buffer of unlimited size (never blocks on send) 
+
+The underlying channel implementations are:
+[hce::channel::unbuffered<T>](inc/hce/channel/unbuffered.hpp)
+[hce::channel::buffered<T>](inc/hce/channel/buffered.hpp)
+[hce::channel::unlimited<T>](inc/hce/channel/unlimited.hpp)
+
+The above implementations have more construction and template options than `hce::chan<T>`, although they have fewer conveniences. For example, they are immovable, and do not provide `shared_ptr` semantics out of the box. 
 
 Generate `Doxygen` documentation to see more, specifically for `hce::chan<T>` unbuffered/buffered/unlimited channel construction and other API.
 
