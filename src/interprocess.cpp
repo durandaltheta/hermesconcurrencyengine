@@ -35,7 +35,7 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
-constexpr int k_spin = 32;
+constexpr int k_spin = 128;
 
 struct map_header {
     uint32_t magic;
@@ -89,11 +89,16 @@ struct endpt {
 };
 
 long futex_wait(uint32_t* addr, uint32_t expect) {
+    // Short timeout so a lost wake (publisher poked before we parked)
+    // is recovered by the caller's recheck loop instead of hanging.
+    struct timespec ts;
+    ts.tv_sec = 0;
+    ts.tv_nsec = 1000 * 1000; // 1 ms
     return ::syscall(SYS_futex,
                      addr,
                      FUTEX_WAIT,
                      expect,
-                     nullptr,
+                     &ts,
                      nullptr,
                      0);
 }
@@ -116,12 +121,11 @@ void poke(uint32_t* seq) {
 }
 
 void poke_if_waiting(uint32_t* wait, uint32_t* seq) {
-    uint32_t parked = std::atomic_ref<uint32_t>(*wait).load(
-        std::memory_order_acquire);
-
-    if(parked != 0) {
-        poke(seq);
-    }
+    // Always wake. Checking the wait flag first races with a consumer
+    // that is between its empty check and its futex_wait; a missed poke
+    // there leaves the consumer parked forever. The wake is cheap.
+    (void)wait;
+    poke(seq);
 }
 
 void store_flag(uint32_t* word) {

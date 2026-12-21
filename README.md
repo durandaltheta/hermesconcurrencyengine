@@ -7,7 +7,7 @@ C++20 Stackless Coroutine Concurrency Engine
 ## Rationale
 `c++20` coroutines are an extremely powerful and efficient mechanism for writing concurrent code. They are also one of the most difficult parts of the language to use correctly.
 
-This framework is designed to make using `c++20` coroutines in real code much easier and to make integration into existing codebases simple.
+This framework is designed to make using `c++20` coroutines in real code much easier and to make integration into existing codebases simple. 
 
 ### Example
 A simple example where a coroutine is constructed, scheduled, and communicated with asynchronously. 
@@ -46,6 +46,91 @@ received: 2
 received: 3
 $
 ```
+
+## Performance 
+Coroutines are very, very fast. Here's a comparison of POD (plain old data) transfer comparisons taken from a run of this project's unit tests between coroutines, system threads, shared memory and tcp/ip:
+```
+$ ./build/tst/hce_ut --gtest_filter="*pod*"
+Note: Google Test filter = *pod*
+[==========] Running 3 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 3 tests from comparison_pod_suite
+[ RUN      ] comparison_pod_suite.round_trip_performance_gap
+Starting coroutine bench...
+Coroutine done: 1140.97 us
+Starting system thread bench...
+System thread done: 20172 us
+Starting shared memory bench...
+Shared Memory done: 118520 us
+Starting TCP bench...
+TCP/IP done: 35223.3 us
+
+=== POD Round-Trip Comparison (lower is better) ===
+Mechanism            Time (us)  Avg lat (us)      Msgs/s     Rel
+----------------------------------------------------------------
+Coroutines              1141.0           1.1     1752899   1.00x ##########
+System Threads        20172.03         20.17       99147  17.68x ########################################
+Shared Memory        118519.52        118.52       16874 103.88x ########################################
+TCP/IP                35223.27         35.22       56780  30.87x ########################################
+----------------------------------------------------------------
+Bars scaled so ~4x the fastest fills the bar.
+Round-trips: 1000  (each round-trip = send + receive of one PodMessage)
+
+[       OK ] comparison_pod_suite.round_trip_performance_gap (178 ms)
+[ RUN      ] comparison_pod_suite.large_payload_performance_gap
+Starting large coroutine channel bench (4096 B)...
+  done: 43.15 us
+Starting large system thread channel bench...
+  done: 324.11 us
+Starting large shared memory bench...
+  done: 3673.06 us
+Starting large TCP bench...
+  done: 1307.86 us
+
+=== Large Payload Round-Trip (4096 B, 20 round-trips) ===
+Mechanism            Time (us)  Avg lat (us)        MB/s     Rel
+----------------------------------------------------------------
+Coroutines                43.1           2.2      3621.2   1.00x ##########
+System Threads          324.11         16.21      482.09   7.51x ########################################
+Shared Memory          3673.06        183.65       42.54  85.13x ########################################
+TCP/IP                 1307.86         65.39      119.47  30.31x ########################################
+----------------------------------------------------------------
+Bandwidth counts both directions (send + receive).
+Bars scaled so ~4x the fastest fills the bar.
+
+[       OK ] comparison_pod_suite.large_payload_performance_gap (8 ms)
+[ RUN      ] comparison_pod_suite.bulk_one_way_shm_advantage
+Starting bulk coroutine channel (131072 B)...
+  Coroutines done: 8768.48 us
+Starting bulk system thread channel...
+  System Threads done: 1186.78 us
+Starting bulk shared memory...
+  Shared Memory done: 7950.40 us
+Starting bulk TCP/IP...
+  TCP/IP done: 10181.59 us
+
+=== Bulk One-Way Stream (131072 B x 200, higher MB/s is better) ===
+Mechanism            Time (us)        MB/s   vs best
+----------------------------------------------------
+Coroutines              8768.5      2851.1    0.14  #####
+System Threads         1186.78    21065.42    1.00  ########################################
+Shared Memory          7950.40     3144.50    0.15  ######
+TCP/IP                10181.59     2455.41    0.12  #####
+----------------------------------------------------
+One direction only. Bars scale to the fastest.
+Shared memory is 1.28x the throughput of TCP/IP on this bulk stream.
+
+[       OK ] comparison_pod_suite.bulk_one_way_shm_advantage (48 ms)
+[----------] 3 tests from comparison_pod_suite (235 ms total)
+
+[----------] Global test environment tear-down
+[==========] 3 tests from 1 test suite ran. (235 ms total)
+[  PASSED  ] 3 tests.
+```
+
+For those paying attention, coroutines beat the pants off of everything except system threads during bulk transfers. With that in mind, if concurrent performance is important for your usecase, strongly consider using pure coroutines as much as possible, and rewrite separate programs as libraries or dynamically loaded imported `hce::module` instances. 
+
+Coroutines are just that much faster than everything else in almost every case.
 
 ## License 
 This project utilizes the MIT license.
@@ -185,7 +270,7 @@ hce::co<std::string> coroutine_with_arguments(int arg1, std::string arg2) {
 
 When an `hce` coroutine is first invoked, it does not immediately run. Instead it constructs the `hce::co<T>` return object. This object can be passed to a `hce` scheduling operation, such as `hce::schedule()` so that it will actually execute.
 
-WARNING: `lambda` functions, as well as Functors (objects with implement the Call operator `()` implemented), can be coroutines. HOWEVER, there are very specific rules on what data is available to the coroutine function when it executes. The shorthand is: do not use `lambda` captures or Functor object members within a coroutine body, pass them in as function arguments. For Functors, ensure the coroutine is a `static` function. See [the en.cppreference.com coroutine documentation](https://en.cppreference.com/w/cpp/language/coroutines) for the complicated details.
+WARNING: `lambda` functions, as well as Functors (objects with the Call operator `()` implemented), can be coroutines. HOWEVER, there are very specific rules on what data is available to the coroutine function when it executes. The shorthand is: do not use `lambda` captures or Functor object members within a coroutine body, pass them in as function arguments. For Functors, ensure the coroutine is a `static` function. See [the en.cppreference.com coroutine documentation](https://en.cppreference.com/w/cpp/language/coroutines) for the complicated details.
 
 Generate `Doxygen` documentation to see more for `hce` coroutine creation.
 
@@ -344,13 +429,57 @@ main joined with my_coroutine and received 17
 $
 ```
 
+It is even possible to specify the `LOCK` and `ALLOCATOR` types used in `hce::chan<T>::make()`, allowing for better performance in certain edgecases for communicating with system threads
+```
+#include <string>
+#include <hce/core.hpp>
+#include <hce/channel/buffered.hpp>
+
+hce::co<void> my_coroutine(hce::chan<int> in_ch, hce::chan<int> out_ch) {
+    int i;
+    
+    // receive a value from main
+    co_await in_ch.recv(i);
+    std::cout << "my_coroutine received " << i << std::endl;
+    
+    // send a value to main
+    co_await out_ch.send(i+1);
+    co_return;
+}
+
+int main() {
+    // std::mutex is better for synchronizing large numbers of system threads 
+    // trying to operate on the object
+    auto in_ch = hce::chan<int>::make<std::mutex>();
+    auto out_ch = hce::chan<int>::make<std::mutex>();
+
+    hce::schedule(my_coroutine(in_ch, out_ch));
+
+    in_ch.send(16); 
+
+    // receive a value from my_coroutine
+    int my_result;
+    out_ch.recv(my_result);
+
+    std::cout << "main received " << my_result << std::endl;
+    return 0;
+}
+```
+
 ### Alternative channel implementations
 `hce::chan`s with a buffered internal queue can be constructed by passing a buffer size to `hce::chan<T>::make(int buffer_size)`. `hce::chan<T>`s with a buffer will not block on `send()` operations until the buffer becomes full. This can be used to optimize send operations from system threads (non-coroutines), where blocking the entire thread is a much more expensive operation.
 
 Meaning of `buffer_size`:
 - `>0`: channel buffer of a specific maximum size (blocks on send if buffer is full and on receive if buffer is empty)
 - `0`: channel buffer of no size (direct point to point data transfer, blocks if no sender or receiver)
-- `<0`: channel buffer of unlimited size (never blocks on send)
+- `<0`: channel buffer of unlimited size (never blocks on send) 
+
+The underlying channel implementations are:
+- [hce::channel::unbuffered<T>](inc/hce/channel/unbuffered.hpp)
+- [hce::channel::buffered<T>](inc/hce/channel/buffered.hpp)
+- [hce::channel::unlimited<T>](inc/hce/channel/unlimited.hpp)
+
+The above implementations have more construction and template options than `hce::chan<T>`, although they have fewer conveniences. For example, they are immovable, and do not provide `shared_ptr` semantics out of the box. 
 
 Generate `Doxygen` documentation to see more, specifically for `hce::chan<T>` unbuffered/buffered/unlimited channel construction and other API.
 
