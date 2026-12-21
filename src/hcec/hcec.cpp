@@ -121,6 +121,10 @@ struct result {
     virtual hce_awt_t as_awt() { return nullptr; }
 };
 
+// Forward declaration so awt_box can refer to it; destructor defined later
+// once the type is complete (required for delete).
+struct awaitable_box;
+
 struct ptr_box : result {
     void* p;
     explicit ptr_box(void* v) : p(v) {}
@@ -131,13 +135,7 @@ struct ptr_box : result {
 struct awt_box : result {
     hce_awt_t awt;
     explicit awt_box(hce_awt_t a) : awt(a) {}
-    ~awt_box() override {
-        // If not extracted, destroy the awaitable to avoid leak
-        if (awt) {
-            delete reinterpret_cast<awaitable_box*>(awt);
-            awt = nullptr;
-        }
-    }
+    ~awt_box() override;  // defined after awaitable_box is complete
     void* value() override { return nullptr; }
     bool is_awt() const override { return true; }
     hce_awt_t as_awt() override {
@@ -171,6 +169,15 @@ struct awaitable_box {
     virtual void detach() = 0;
     virtual std::shared_ptr<error_info> error_slot() const = 0;
 };
+
+awt_box::~awt_box() {
+    // If not extracted, destroy the awaitable to avoid leak.
+    // awaitable_box is now complete, so delete is well-formed.
+    if (awt) {
+        delete reinterpret_cast<awaitable_box*>(awt);
+        awt = nullptr;
+    }
+}
 
 template <typename T>
 struct typed_box : awaitable_box {

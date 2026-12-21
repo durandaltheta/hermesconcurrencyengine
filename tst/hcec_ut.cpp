@@ -40,11 +40,6 @@ hce_box_t increment(void* arg, hce_box_t /*prev*/) {
     return nullptr;
 }
 
-hce_box_t on_done(void* /*arg*/, hce_box_t /*prev*/) {
-    g_callback_count.fetch_add(1, std::memory_order_relaxed);
-    return nullptr;
-}
-
 // Extract a value from a result box returned by hce_join.
 // hce_unbox_ptr returns a pointer to the stored T; we copy it out
 // before destroying the box.
