@@ -1016,3 +1016,365 @@ TEST(comparison_pod_suite, large_payload_performance_gap) {
         EXPECT_GT(r.mb_per_sec, 0.0);
     }
 }
+
+//==============================================================================
+// Bulk one-way streaming
+//
+// Ping-pong (small or 4 KiB) is dominated by per-message synchronization.
+// This suite streams large chunks in one direction only: the producer keeps
+// the pipe full, the consumer drains it. That is the regime where shared
+// memory's single userspace copy beats TCP's userspace-kernel-userspace path.
+//==============================================================================
+
+namespace test {
+
+constexpr size_t kBulkPayload = 128 * 1024;  // 128 KiB
+constexpr uint64_t kBulkCount = 200;         // 25 MiB total
+
+struct BulkResult {
+    const char* name;
+    double elapsed_us = 0.0;
+    double mb_per_sec = 0.0;
+};
+
+void print_bulk_comparison(const std::vector<BulkResult>& results,
+                           size_t payload,
+                           uint64_t count) {
+    if (results.empty()) return;
+
+    double best = results[0].mb_per_sec;
+    for (const auto& r : results) {
+        if (r.mb_per_sec > best) best = r.mb_per_sec;
+    }
+
+    std::cout << "\n=== Bulk One-Way Stream (" << payload
+              << " B x " << count << ", higher MB/s is better) ===\n";
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << std::left << std::setw(18) << "Mechanism"
+              << std::right << std::setw(12) << "Time (us)"
+              << std::setw(12) << "MB/s"
+              << std::setw(10) << "vs best"
+              << "\n";
+    std::cout << std::string(52, '-') << "\n";
+
+    const int bar_width = 40;
+    for (const auto& r : results) {
+        double frac = (best > 0.0) ? (r.mb_per_sec / best) : 0.0;
+        int bars = static_cast<int>(std::round(frac * bar_width));
+        if (bars < 1) bars = 1;
+
+        std::cout << std::left << std::setw(18) << r.name
+                  << std::right << std::setw(12) << r.elapsed_us
+                  << std::setw(12) << r.mb_per_sec
+                  << std::setw(8) << std::setprecision(2) << frac << "  "
+                  << std::string(bars, '#')
+                  << "\n";
+    }
+    std::cout << std::string(52, '-') << "\n";
+    std::cout << "One direction only. Bars scale to the fastest.\n";
+
+    const BulkResult* shm = nullptr;
+    const BulkResult* tcp = nullptr;
+    for (const auto& r : results) {
+        if (std::string(r.name) == "Shared Memory") shm = &r;
+        if (std::string(r.name) == "TCP/IP") tcp = &r;
+    }
+    if (shm && tcp && tcp->mb_per_sec > 0.0) {
+        double ratio = shm->mb_per_sec / tcp->mb_per_sec;
+        std::cout << std::setprecision(2)
+                  << "Shared memory is " << ratio
+                  << "x the throughput of TCP/IP on this bulk stream.\n";
+    }
+    std::cout << "\n";
+}
+
+// ---------------------------------------------------------------------------
+// Shared memory: one-way stream into a large ring
+// ---------------------------------------------------------------------------
+
+hce::co<void> shm_bulk_host(hce::network::acceptor acc,
+                           hce::interprocess::config cfg,
+                           test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out) {
+    auto tcp = co_await acc.accept();
+    if (!tcp) {
+        out.push(hce::unexpected(tcp.error()));
+        co_return;
+    }
+    auto conn = co_await hce::schedule(
+        hce::interprocess::host(std::move(tcp.value()), cfg));
+    out.push(std::move(conn));
+}
+
+hce::co<void> shm_bulk_consumer(hce::interprocess::connection conn,
+                                size_t payload,
+                                uint64_t count) {
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < count; ++i) {
+        auto r = co_await conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) co_return;
+    }
+}
+
+hce::co<void> shm_bulk_transfer(hce::interprocess::connection host_conn,
+                                hce::interprocess::connection join_conn,
+                                size_t payload,
+                                uint64_t count,
+                                test::queue<double>& done) {
+    auto consumer = hce::schedule(
+        shm_bulk_consumer(std::move(join_conn), payload, count));
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    std::vector<std::byte> buf(payload, std::byte{0x5a});
+    for (uint64_t i = 0; i < count; ++i) {
+        if (payload >= sizeof(uint64_t)) {
+            std::memcpy(buf.data(), &i, sizeof(uint64_t));
+        }
+        if (auto ec = co_await host_conn.send_all(std::span(buf))) break;
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+
+    co_await std::move(consumer);
+    host_conn.close();
+    done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+}
+
+double bench_shm_bulk(size_t payload, uint64_t count) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    if (!acc_exp) return -1.0;
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = 0;
+    {
+        sockaddr_in sa{};
+        socklen_t len = sizeof(sa);
+        if (::getsockname(acc.get_socket().fd(),
+                          reinterpret_cast<sockaddr*>(&sa), &len) == 0) {
+            port = ntohs(sa.sin_port);
+        }
+    }
+    if (port == 0) return -1.0;
+
+    // 4 MiB ring so the producer can stay ahead of the consumer.
+    hce::interprocess::config cfg;
+    cfg.ring_bytes = 8u << 20;
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+
+    auto host_awt = hce::schedule(shm_bulk_host(std::move(acc), cfg, host_q));
+    auto join_awt = hce::schedule(shm_join_side(
+        {"127.0.0.1", port, hce::network::address::type_e::tcp}, join_q));
+
+    auto host_exp = host_q.pop();
+    auto join_exp = join_q.pop();
+    if (!host_exp || !join_exp) return -1.0;
+
+    test::queue<double> done;
+    auto xfer = hce::schedule(shm_bulk_transfer(
+        std::move(host_exp.value()), std::move(join_exp.value()),
+        payload, count, done));
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)xfer;
+    return done.pop();
+}
+
+// ---------------------------------------------------------------------------
+// TCP: one-way stream
+// ---------------------------------------------------------------------------
+
+hce::co<void> tcp_bulk_consumer(hce::network::connection conn,
+                                size_t payload,
+                                uint64_t count) {
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < count; ++i) {
+        auto r = co_await conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) co_return;
+    }
+}
+
+hce::co<void> tcp_bulk_transfer(hce::network::connection host_conn,
+                                hce::network::connection join_conn,
+                                size_t payload,
+                                uint64_t count,
+                                test::queue<double>& done) {
+    auto consumer = hce::schedule(
+        tcp_bulk_consumer(std::move(join_conn), payload, count));
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    std::vector<std::byte> buf(payload, std::byte{0x5a});
+    for (uint64_t i = 0; i < count; ++i) {
+        if (payload >= sizeof(uint64_t)) {
+            std::memcpy(buf.data(), &i, sizeof(uint64_t));
+        }
+        if (auto ec = co_await host_conn.send_all(std::span(buf))) break;
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+
+    co_await std::move(consumer);
+    host_conn.close();
+    done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+}
+
+double bench_tcp_bulk(size_t payload, uint64_t count) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    if (!acc_exp) return -1.0;
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = 0;
+    {
+        sockaddr_in sa{};
+        socklen_t len = sizeof(sa);
+        if (::getsockname(acc.get_socket().fd(),
+                          reinterpret_cast<sockaddr*>(&sa), &len) == 0) {
+            port = ntohs(sa.sin_port);
+        }
+    }
+    if (port == 0) return -1.0;
+
+    test::queue<hce::expected<hce::network::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::network::connection, std::error_code>> join_q;
+
+    auto host_awt = hce::schedule(tcp_host_side(std::move(acc), host_q));
+    auto join_awt = hce::schedule(tcp_join_side(
+        {"127.0.0.1", port, hce::network::address::type_e::tcp}, join_q));
+
+    auto host_exp = host_q.pop();
+    auto join_exp = join_q.pop();
+    if (!host_exp || !join_exp) return -1.0;
+
+    test::queue<double> done;
+    auto xfer = hce::schedule(tcp_bulk_transfer(
+        std::move(host_exp.value()), std::move(join_exp.value()),
+        payload, count, done));
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)xfer;
+    return done.pop();
+}
+
+// ---------------------------------------------------------------------------
+// Channels: one-way (coroutine and system thread)
+// ---------------------------------------------------------------------------
+
+double bench_coroutine_channel_bulk(size_t payload, uint64_t count) {
+    struct ops {
+        static hce::co<void> run(size_t payload, uint64_t count,
+                                 test::queue<double>& done) {
+            hce::chan<std::vector<std::byte>> ch;
+            ch.construct<hce::lockfree>(4);
+
+            auto consumer = hce::schedule(ops::drain(ch, payload, count));
+
+            std::vector<std::byte> msg(payload, std::byte{0x5a});
+            auto t0 = std::chrono::high_resolution_clock::now();
+            for (uint64_t i = 0; i < count; ++i) {
+                if (payload >= sizeof(uint64_t)) {
+                    std::memcpy(msg.data(), &i, sizeof(uint64_t));
+                }
+                co_await ch.send(msg); // copy into the channel
+            }
+            auto t1 = std::chrono::high_resolution_clock::now();
+
+            co_await std::move(consumer);
+            done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+        }
+
+        static hce::co<void> drain(hce::chan<std::vector<std::byte>> ch,
+                                   size_t payload,
+                                   uint64_t count) {
+            std::vector<std::byte> msg;
+            for (uint64_t i = 0; i < count; ++i) {
+                co_await ch.recv(msg);
+                if (msg.size() != payload) co_return;
+            }
+        }
+    };
+
+    test::queue<double> done;
+    auto awt = hce::schedule(ops::run(payload, count, done));
+    (void)awt;
+    return done.pop();
+}
+
+double bench_system_thread_channel_bulk(size_t payload, uint64_t count) {
+    struct ops {
+        static void run(size_t payload, uint64_t count, test::queue<double>& done) {
+            hce::chan<std::vector<std::byte>> ch;
+            ch.construct<hce::spinlock>(4);
+
+            std::thread consumer([&] {
+                std::vector<std::byte> msg;
+                for (uint64_t i = 0; i < count; ++i) {
+                    bool ok = ch.recv(msg);
+                    if (!ok) break;
+                }
+            });
+
+            std::vector<std::byte> msg(payload, std::byte{0x5a});
+            auto t0 = std::chrono::high_resolution_clock::now();
+            for (uint64_t i = 0; i < count; ++i) {
+                if (payload >= sizeof(uint64_t)) {
+                    std::memcpy(msg.data(), &i, sizeof(uint64_t));
+                }
+                bool ok = ch.send(msg); // copy into the channel
+                if (!ok) break;
+            }
+            auto t1 = std::chrono::high_resolution_clock::now();
+
+            consumer.join();
+            done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+        }
+    };
+
+    test::queue<double> done;
+    std::thread th(ops::run, payload, count, std::ref(done));
+    th.join();
+    return done.pop();
+}
+
+} // namespace test
+
+TEST(comparison_pod_suite, bulk_one_way_shm_advantage) {
+    using namespace test;
+
+    const size_t payload = kBulkPayload;
+    const uint64_t count = kBulkCount;
+    const double bytes = static_cast<double>(payload) * static_cast<double>(count);
+
+    std::vector<BulkResult> results;
+
+    auto record = [&](const char* name, double us) {
+        if (us > 0) {
+            double mbps = (bytes / (1024.0 * 1024.0)) / (us / 1e6);
+            results.push_back({name, us, mbps});
+            std::cout << "  " << name << " done: " << us << " us\n" << std::flush;
+        } else {
+            std::cout << "  " << name << " failed\n" << std::flush;
+        }
+    };
+
+    std::cout << "Starting bulk coroutine channel (" << payload << " B)...\n" << std::flush;
+    record("Coroutines", bench_coroutine_channel_bulk(payload, count));
+
+    std::cout << "Starting bulk system thread channel...\n" << std::flush;
+    record("System Threads", bench_system_thread_channel_bulk(payload, count));
+
+    std::cout << "Starting bulk shared memory...\n" << std::flush;
+    record("Shared Memory", bench_shm_bulk(payload, count));
+
+    std::cout << "Starting bulk TCP/IP...\n" << std::flush;
+    record("TCP/IP", bench_tcp_bulk(payload, count));
+
+    print_bulk_comparison(results, payload, count);
+
+    EXPECT_GE(results.size(), 2u);
+    for (const auto& r : results) {
+        EXPECT_GT(r.elapsed_us, 0.0);
+        EXPECT_GT(r.mb_per_sec, 0.0);
+    }
+}
