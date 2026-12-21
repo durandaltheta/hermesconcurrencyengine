@@ -32,24 +32,26 @@ namespace {
 std::atomic<int> g_work_count{0};
 std::atomic<int> g_callback_count{0};
 
-void increment(void* arg) {
+hce_box_t increment(void* arg, hce_box_t /*prev*/) {
     if (arg) {
         *static_cast<int*>(arg) += 1;
     }
     g_work_count.fetch_add(1, std::memory_order_relaxed);
+    return nullptr;
 }
 
-void on_done(void* /*arg*/, hce_box_t /*result*/) {
+hce_box_t on_done(void* /*arg*/, hce_box_t /*prev*/) {
     g_callback_count.fetch_add(1, std::memory_order_relaxed);
+    return nullptr;
 }
 
 // Extract a value from a result box returned by hce_join.
-// hce_box_ptr returns a pointer to the stored T; we copy it out
+// hce_unbox_ptr returns a pointer to the stored T; we copy it out
 // before destroying the box.
 template <typename T>
 T extract_result(hce_box_t boxed) {
     if (!boxed) return T{};
-    void* p = hce_box_ptr(boxed);
+    void* p = hce_unbox_ptr(boxed);
     T v = p ? *static_cast<T*>(p) : T{};
     hce_destroy_box(boxed);
     return v;
@@ -77,16 +79,54 @@ void test_threadpool_schedule() {
     CHECK(v == 21);
 }
 
+struct sched_cb_state {
+    int* v;
+    int phase = 0;
+};
+
+hce_box_t schedule_with_callback(void* arg, hce_box_t prev) {
+    auto* st = static_cast<sched_cb_state*>(arg);
+    if (st->phase == 0) {
+        st->phase = 1;
+        return hce_box_awt(hce_schedule(increment, st->v));
+    }
+    g_callback_count.fetch_add(1, std::memory_order_relaxed);
+    if (prev) hce_destroy_box(prev);
+    return nullptr;
+}
+
 void test_schedule_callback() {
     std::puts("test_schedule_callback");
     int v = 30;
-    hce_awt_t work = hce_schedule(increment, &v);
-    hce_awt_t cb = hce_schedule_callback(work, on_done, nullptr);
-    hce_box_t res = hce_join(cb);
+    sched_cb_state st;
+    st.v = &v;
+    hce_awt_t awt = hce_schedule(schedule_with_callback, &st);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(v == 31);
     CHECK(g_callback_count.load() >= 1);
+}
+
+struct tp_cb_state {
+    hce_chan_t ch;
+    void** received;
+    std::atomic<int> called{0};
+    std::atomic<bool> saw_true{false};
+    std::atomic<int> saw_err{-1};
+};
+
+hce_box_t threadpool_with_callback(void* arg, hce_box_t prev) {
+    auto* st = static_cast<tp_cb_state*>(arg);
+    if (!prev) {
+        return hce_box_awt(hce_chan_recv(st->ch, st->received));
+    }
+    bool ok = prev && *static_cast<bool*>(hce_unbox_ptr(prev));
+    st->saw_true.store(ok);
+    st->saw_err.store(static_cast<int>(hce_last_error()));
+    st->called.fetch_add(1);
+    hce_destroy_box(prev);
+    return nullptr;
 }
 
 void test_threadpool_schedule_callback() {
@@ -96,26 +136,13 @@ void test_threadpool_schedule_callback() {
     CHECK(r == 1);
 
     void* received = nullptr;
-    struct cb_state {
-        std::atomic<int> called{0};
-        std::atomic<bool> saw_true{false};
-        std::atomic<int> saw_err{-1};
-    } st;
+    tp_cb_state st;
+    st.ch = ch;
+    st.received = &received;
 
-    hce_awt_t rawt = hce_chan_recv(ch, &received);
-    hce_awt_t cb = hce_threadpool_schedule_callback(
-        rawt,
-        [](void* arg, hce_box_t res_box) {
-            auto* s = static_cast<cb_state*>(arg);
-            bool ok = res_box && *static_cast<bool*>(hce_box_ptr(res_box));
-            s->saw_true.store(ok);
-            s->saw_err.store(static_cast<int>(hce_last_error()));
-            s->called.fetch_add(1);
-        },
-        &st);
-
-    hce_box_t cb_res = hce_join(cb);
-    CHECK(cb_res == nullptr);
+    hce_awt_t awt = hce_threadpool_schedule(threadpool_with_callback, &st);
+    hce_box_t res = hce_join(awt);
+    CHECK(res == nullptr);
     CHECK(hce_last_error() == HCE_OK);
     CHECK(st.called.load() == 1);
     CHECK(st.saw_true.load() == true);
@@ -125,29 +152,37 @@ void test_threadpool_schedule_callback() {
     hce_chan_destroy(ch);
 }
 
+struct err_cb_state {
+    hce_chan_t ch;
+    void** out;
+    std::atomic<int> saw_err{0};
+    std::atomic<bool> saw_false{false};
+};
+
+hce_box_t error_with_callback(void* arg, hce_box_t prev) {
+    auto* st = static_cast<err_cb_state*>(arg);
+    if (!prev) {
+        return hce_box_awt(hce_chan_recv(st->ch, st->out));
+    }
+    bool ok = prev && *static_cast<bool*>(hce_unbox_ptr(prev));
+    st->saw_false.store(!ok);
+    st->saw_err.store(static_cast<int>(hce_last_error()));
+    hce_destroy_box(prev);
+    return nullptr;
+}
+
 void test_callback_error_propagation() {
     std::puts("test_callback_error_propagation");
     hce_chan_t ch = hce_chan_make(0);
     hce_chan_close(ch);
 
-    struct cb_state {
-        std::atomic<int> saw_err{0};
-        std::atomic<bool> saw_false{false};
-    } st;
-
     void* out = nullptr;
-    hce_awt_t rawt = hce_chan_recv(ch, &out);
-    hce_awt_t cb = hce_schedule_callback(
-        rawt,
-        [](void* arg, hce_box_t res_box) {
-            auto* s = static_cast<cb_state*>(arg);
-            bool ok = res_box && *static_cast<bool*>(hce_box_ptr(res_box));
-            s->saw_false.store(!ok);
-            s->saw_err.store(static_cast<int>(hce_last_error()));
-        },
-        &st);
+    err_cb_state st;
+    st.ch = ch;
+    st.out = &out;
 
-    hce_join(cb);
+    hce_awt_t awt = hce_schedule(error_with_callback, &st);
+    hce_join(awt);
     CHECK(st.saw_false.load() == true);
     CHECK(st.saw_err.load() == static_cast<int>(HCE_ERR_CLOSED));
     CHECK(hce_last_error() == HCE_ERR_CLOSED);
@@ -286,9 +321,10 @@ void test_block() {
     std::puts("test_block");
     int v = 0;
     hce_awt_t awt = hce_block(
-        [](void* arg) {
+        [](void* arg, hce_box_t) -> hce_box_t {
             std::this_thread::sleep_for(std::chrono::milliseconds(15));
             *static_cast<int*>(arg) = 99;
+            return nullptr;
         },
         &v);
     hce_box_t res = hce_join(awt);
@@ -306,8 +342,9 @@ void test_detach() {
     std::puts("test_detach");
     std::atomic<int> done{0};
     hce_awt_t awt = hce_schedule(
-        [](void* arg) {
+        [](void* arg, hce_box_t) -> hce_box_t {
             static_cast<std::atomic<int>*>(arg)->store(1);
+            return nullptr;
         },
         &done);
     hce_detach(awt);
@@ -413,11 +450,10 @@ void test_error_invalid_args() {
     CHECK(hce_join(nullptr) == nullptr);
     CHECK(hce_last_error() == HCE_ERR_INVALID_ARG);
 
-    CHECK(hce_schedule_callback(nullptr, on_done, nullptr) == nullptr);
-    CHECK(hce_last_error() == HCE_ERR_INVALID_ARG);
-
-    CHECK(hce_threadpool_schedule_callback(nullptr, on_done, nullptr) == nullptr);
-    CHECK(hce_last_error() == HCE_ERR_INVALID_ARG);
+    // Old callback entry points removed; null function is valid (no-op)
+    hce_awt_t null_awt = hce_schedule(nullptr, nullptr);
+    CHECK(null_awt != nullptr);
+    hce_join(null_awt);
 
     hce_scope_add(nullptr, nullptr);
     CHECK(hce_last_error() == HCE_ERR_INVALID_ARG);
@@ -488,14 +524,14 @@ void test_error_exception_propagation() {
     std::puts("test_error_exception_propagation");
 
     hce_awt_t awt = hce_schedule(
-        [](void*) { throw std::runtime_error("boom from schedule"); },
+        [](void*, hce_box_t) -> hce_box_t { throw std::runtime_error("boom from schedule"); return nullptr; },
         nullptr);
     hce_join(awt);
     CHECK(hce_last_error() == HCE_ERR_EXCEPTION);
     CHECK(std::strstr(hce_last_error_message(), "boom from schedule") != nullptr);
 
     hce_awt_t bawt = hce_block(
-        [](void*) { throw std::runtime_error("boom from block"); },
+        [](void*, hce_box_t) -> hce_box_t { throw std::runtime_error("boom from block"); return nullptr; },
         nullptr);
     hce_join(bawt);
     CHECK(hce_last_error() == HCE_ERR_EXCEPTION);
@@ -536,16 +572,32 @@ void test_timer_timeout() {
     CHECK(hce_timer_sid_count() == 0);
 }
 
+struct result_cb_state {
+    int* v;
+    std::atomic<int>* seen;
+    int phase = 0;
+};
+
+hce_box_t result_with_callback(void* arg, hce_box_t prev) {
+    auto* st = static_cast<result_cb_state*>(arg);
+    if (st->phase == 0) {
+        st->phase = 1;
+        return hce_box_awt(hce_schedule(increment, st->v));
+    }
+    st->seen->fetch_add(1);
+    if (prev) hce_destroy_box(prev);
+    return nullptr;
+}
+
 void test_callback_result() {
     std::puts("test_callback_result");
     int v = 100;
     std::atomic<int> seen{0};
-    hce_awt_t work = hce_schedule(increment, &v);
-    hce_awt_t cb = hce_schedule_callback(work, [](void* arg, hce_box_t /*res*/) {
-        auto* p = static_cast<std::atomic<int>*>(arg);
-        p->fetch_add(1);
-    }, &seen);
-    hce_box_t res = hce_join(cb);
+    result_cb_state st;
+    st.v = &v;
+    st.seen = &seen;
+    hce_awt_t awt = hce_schedule(result_with_callback, &st);
+    hce_box_t res = hce_join(awt);
     CHECK(res == nullptr);
     CHECK(v == 101);
     CHECK(seen.load() == 1);
