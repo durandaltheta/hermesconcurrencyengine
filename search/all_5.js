@@ -14,7 +14,7 @@ var searchData=
   ['erase_11',['erase',['../structhce_1_1list.html#a7d4b59f7808e76adf9513a95d16d768a',1,'hce::list::erase(iterator pos)'],['../structhce_1_1list.html#a86e2decad4c45f1b6c9f2ac11dc6cbc2',1,'hce::list::erase(const T &amp;value)']]],
   ['erased_12',['erased',['../structhce_1_1lifecycle_1_1erased.html',1,'hce::lifecycle']]],
   ['example_13',['Example',['../index.html#autotoc_md3',1,'']]],
-  ['examples_20and_20explanations_14',['Further Examples and Explanations',['../index.html#autotoc_md17',1,'']]],
+  ['examples_20and_20explanations_14',['Further Examples and Explanations',['../index.html#autotoc_md18',1,'']]],
   ['expected_15',['expected',['../structhce_1_1expected.html',1,'hce']]],
-  ['explanations_16',['Further Examples and Explanations',['../index.html#autotoc_md17',1,'']]]
+  ['explanations_16',['Further Examples and Explanations',['../index.html#autotoc_md18',1,'']]]
 ];

@@ -2,8 +2,8 @@ var searchData=
 [
   ['launch_0',['launch',['../structhce_1_1transmit_1_1pump.html#a4071e2c779f2a5cd6ad040e0b0dd813d',1,'hce::transmit::pump']]],
   ['length_5fprefixed_1',['length_prefixed',['../structhce_1_1transmit_1_1protocol_1_1length__prefixed.html',1,'hce::transmit::protocol']]],
-  ['library_2',['Building the Library',['../index.html#autotoc_md5',1,'']]],
-  ['license_3',['License',['../index.html#autotoc_md4',1,'']]],
+  ['library_2',['Building the Library',['../index.html#autotoc_md6',1,'']]],
+  ['license_3',['License',['../index.html#autotoc_md5',1,'']]],
   ['lifecycle_4',['lifecycle',['../structhce_1_1lifecycle.html',1,'hce']]],
   ['lightest_5',['lightest',['../structhce_1_1threadpool.html#ab10b1d3a888d30474851cf165e532b5a',1,'hce::threadpool']]],
   ['limit_6',['limit',['../structhce_1_1pool__allocator.html#a6f2f5e60e7f9cee8135cb571770f1fc3',1,'hce::pool_allocator::limit()'],['../structhce_1_1slab__allocator.html#ac74ff73d5740c2a877dcadaa6c0d4884',1,'hce::slab_allocator::limit()']]],
@@ -12,7 +12,7 @@ var searchData=
   ['list_3c_20t_2c_20hce_3a_3apool_5fallocator_3c_20t_20_3e_20_3e_9',['list&lt; T, hce::pool_allocator&lt; T &gt; &gt;',['../structhce_1_1list.html',1,'hce']]],
   ['listen_10',['listen',['../structhce_1_1network.html#a2beb55f2c81b755a945b31620def5fb5',1,'hce::network']]],
   ['local_11',['local',['../classhce_1_1thread_1_1local.html',1,'hce::thread::local'],['../structhce_1_1coroutine.html#a47585cc750ebd31402ba0650eb636d12',1,'hce::coroutine::local()']]],
-  ['lock_12',['lock',['../structhce_1_1awaitable_1_1interface.html#a680526d98208ff9142ce0dd977bf065c',1,'hce::awaitable::interface::lock()'],['../structhce_1_1mutex.html#a58188fed246db7b614bef4b79d78e881',1,'hce::mutex::lock()'],['../index.html#autotoc_md28',1,'Unique lock']]],
+  ['lock_12',['lock',['../structhce_1_1awaitable_1_1interface.html#a680526d98208ff9142ce0dd977bf065c',1,'hce::awaitable::interface::lock()'],['../structhce_1_1mutex.html#a58188fed246db7b614bef4b79d78e881',1,'hce::mutex::lock()'],['../index.html#autotoc_md29',1,'Unique lock']]],
   ['lockable_13',['lockable',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockable_3c_20hce_3a_3alockfree_2c_20hce_3a_3aawt_5finterface_3c_20t_20_3e_20_3e_14',['lockable&lt; hce::lockfree, hce::awt_interface&lt; T &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockable_3c_20hce_3a_3alockfree_2c_20hce_3a_3aawt_5finterface_3c_20void_20_3e_20_3e_15',['lockable&lt; hce::lockfree, hce::awt_interface&lt; void &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
@@ -24,7 +24,7 @@ var searchData=
   ['lockable_3c_20lock_2c_20awt_5finterface_3c_20bool_20_3e_20_3e_21',['lockable&lt; LOCK, awt_interface&lt; bool &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockfree_22',['lockfree',['../structhce_1_1lockfree.html',1,'hce']]],
   ['logger_23',['logger',['../structhce_1_1logger.html',1,'hce']]],
-  ['logging_24',['Debug Logging',['../index.html#autotoc_md34',1,'']]],
+  ['logging_24',['Debug Logging',['../index.html#autotoc_md35',1,'']]],
   ['logging_25',['logging',['../structhce_1_1lifecycle_1_1config_1_1logging.html',1,'hce::lifecycle::config']]],
   ['loglevel_26',['loglevel',['../structhce_1_1lifecycle_1_1config_1_1logging.html#a843d916a6988deac86621b3151033cf1',1,'hce::lifecycle::config::logging::loglevel'],['../structhce_1_1config_1_1scheduler_1_1config.html#ab1058ce46dcc04e2f569f0b8cefd0c28',1,'hce::config::scheduler::config::loglevel']]]
 ];

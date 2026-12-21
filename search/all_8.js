@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['hce_20coroutines_0',['HCE Coroutines',['../index.html#autotoc_md13',1,'']]],
+  ['hce_20coroutines_0',['HCE Coroutines',['../index.html#autotoc_md14',1,'']]],
   ['hce_3a_3ainterprocess_1',['interprocess',['../namespacehce_1_1interprocess.html',1,'hce']]],
   ['hce_3a_3atransmit_2',['transmit',['../namespacehce_1_1transmit.html',1,'hce']]],
   ['hce_3a_3atype_3',['type',['../namespacehce_1_1type.html',1,'hce']]],

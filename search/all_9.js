@@ -2,7 +2,7 @@ var searchData=
 [
   ['id_0',['id',['../structhce_1_1id.html',1,'hce']]],
   ['implementation_1',['implementation',['../structhce_1_1awaitable.html#a381e5cc5f5b2013cdd35c5b088eef5fe',1,'hce::awaitable']]],
-  ['implementations_2',['Alternative channel implementations',['../index.html#autotoc_md23',1,'']]],
+  ['implementations_2',['Alternative channel implementations',['../index.html#autotoc_md24',1,'']]],
   ['import_3',['import',['../structhce_1_1module.html#a7ec1547fc78197f2f232f626e4268ac0',1,'hce::module::import(std::filesystem::path path, void *context, hce::scheduler &amp;)'],['../structhce_1_1module.html#a3aec85d0b5135a89517e7b05cb010496',1,'hce::module::import(std::filesystem::path path, void *context)']]],
   ['in_4',['in',['../structhce_1_1transmit_1_1pump_1_1state.html#a1060a3090c7f7f7d117889a3e6552c23',1,'hce::transmit::pump::state::in'],['../structhce_1_1coroutine.html#a4686828d748fe972e8f2a3dbd21f6d9b',1,'hce::coroutine::in()']]],
   ['info_5',['info',['../structhce_1_1type_1_1info.html',1,'hce::type']]],
@@ -43,7 +43,7 @@ var searchData=
   ['init_40',['init',['../structhce_1_1timer.html#afabcb3c5ee9f8dfeac1aac977967364c',1,'hce::timer']]],
   ['initialize_41',['initialize',['../structhce_1_1lifecycle.html#a3c0637bb537d3b6b61a6869fc0e3d17e',1,'hce::lifecycle']]],
   ['install_42',['install',['../structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5',1,'hce::cleanup::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()']]],
-  ['integration_43',['Continuous Integration',['../index.html#autotoc_md8',1,'']]],
+  ['integration_43',['Continuous Integration',['../index.html#autotoc_md9',1,'']]],
   ['interest_44',['interest',['../structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716',1,'hce::interface::network::backend']]],
   ['interface_45',['interface',['../structhce_1_1awaitable_1_1interface.html',1,'hce::awaitable::interface'],['../structhce_1_1awt_1_1interface.html',1,'hce::awt&lt; T &gt;::interface'],['../structhce_1_1awt_3_01void_01_4_1_1interface.html',1,'hce::awt&lt; void &gt;::interface'],['../structhce_1_1channel_1_1interface.html',1,'hce::channel::interface&lt; T &gt;'],['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol::interface&lt; RECV_T, SEND_T &gt;']]],
   ['interface_3c_20result_20_3e_46',['interface&lt; result &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
