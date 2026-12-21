@@ -644,3 +644,375 @@ TEST(comparison_pod_suite, round_trip_performance_gap) {
         EXPECT_GT(r.msgs_per_sec, 0.0);
     }
 }
+
+//==============================================================================
+// Large-payload comparison
+//
+// The small PodMessage (16 B) round-trip is dominated by synchronization
+// overhead. This suite uses a much larger payload so the cost of moving the
+// data itself becomes the dominant factor. Shared memory should pull ahead
+// of TCP/IP in this regime.
+//==============================================================================
+
+namespace test {
+
+constexpr size_t kLargePayload = 4096;          // 4 KiB
+constexpr uint64_t kLargeRounds = 20;          // keep total time reasonable
+
+struct LargeBenchResult {
+    const char* name;
+    double elapsed_us = 0.0;
+    double mb_per_sec = 0.0;
+    double avg_latency_us = 0.0;
+};
+
+void print_large_comparison(const std::vector<LargeBenchResult>& results,
+                            size_t payload,
+                            uint64_t rounds) {
+    if (results.empty()) return;
+
+    double min_time = results[0].elapsed_us;
+    for (const auto& r : results) {
+        if (r.elapsed_us < min_time) min_time = r.elapsed_us;
+    }
+
+    std::cout << "\n=== Large Payload Round-Trip (" << payload
+              << " B, " << rounds << " round-trips) ===\n";
+    std::cout << std::fixed << std::setprecision(1);
+    std::cout << std::left << std::setw(18) << "Mechanism"
+              << std::right << std::setw(12) << "Time (us)"
+              << std::setw(14) << "Avg lat (us)"
+              << std::setw(12) << "MB/s"
+              << std::setw(8) << "Rel"
+              << "\n";
+    std::cout << std::string(64, '-') << "\n";
+
+    const int bar_width = 40;
+    for (const auto& r : results) {
+        double rel = r.elapsed_us / min_time;
+        int bars = static_cast<int>(std::round((rel / 4.0) * bar_width));
+        if (bars > bar_width) bars = bar_width;
+        if (bars < 1) bars = 1;
+
+        std::cout << std::left << std::setw(18) << r.name
+                  << std::right << std::setw(12) << r.elapsed_us
+                  << std::setw(14) << r.avg_latency_us
+                  << std::setw(12) << r.mb_per_sec
+                  << std::setw(7) << std::setprecision(2) << rel << "x "
+                  << std::string(bars, '#')
+                  << "\n";
+    }
+    std::cout << std::string(64, '-') << "\n";
+    std::cout << "Bandwidth counts both directions (send + receive).\n";
+    std::cout << "Bars scaled so ~4x the fastest fills the bar.\n\n";
+}
+
+// ---------------------------------------------------------------------------
+// Shared-memory large transfer
+// ---------------------------------------------------------------------------
+
+hce::co<void> shm_large_peer(hce::interprocess::connection join_conn,
+                             size_t payload,
+                             uint64_t rounds) {
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < rounds; ++i) {
+        auto r = co_await join_conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) co_return;
+        if (auto ec = co_await join_conn.send_all(std::span(buf))) co_return;
+    }
+}
+
+hce::co<void> shm_large_transfer(hce::interprocess::connection host_conn,
+                                 hce::interprocess::connection join_conn,
+                                 size_t payload,
+                                 uint64_t rounds,
+                                 test::queue<double>& done) {
+    auto peer = hce::schedule(shm_large_peer(std::move(join_conn), payload, rounds));
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < rounds; ++i) {
+        if (payload >= sizeof(uint64_t)) {
+            std::memcpy(buf.data(), &i, sizeof(uint64_t));
+        }
+        if (auto ec = co_await host_conn.send_all(std::span(buf))) break;
+        auto r = co_await host_conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) break;
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+
+    co_await std::move(peer);
+    host_conn.close();
+    join_conn.close();
+    done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+}
+
+double bench_shared_memory_large(size_t payload, uint64_t rounds) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    if (!acc_exp) return -1.0;
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = 0;
+    {
+        sockaddr_in sa{};
+        socklen_t len = sizeof(sa);
+        if (::getsockname(acc.get_socket().fd(),
+                          reinterpret_cast<sockaddr*>(&sa), &len) == 0) {
+            port = ntohs(sa.sin_port);
+        }
+    }
+    if (port == 0) return -1.0;
+
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+
+    auto host_awt = hce::schedule(shm_host_side(std::move(acc), host_q));
+    auto join_awt = hce::schedule(shm_join_side(
+        {"127.0.0.1", port, hce::network::address::type_e::tcp}, join_q));
+
+    auto host_exp = host_q.pop();
+    auto join_exp = join_q.pop();
+    if (!host_exp || !join_exp) return -1.0;
+
+    auto host_conn = std::move(host_exp.value());
+    auto join_conn = std::move(join_exp.value());
+
+    test::queue<double> done;
+    auto xfer = hce::schedule(shm_large_transfer(
+        std::move(host_conn), std::move(join_conn), payload, rounds, done));
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)xfer;
+    return done.pop();
+}
+
+// ---------------------------------------------------------------------------
+// TCP large transfer
+// ---------------------------------------------------------------------------
+
+hce::co<void> tcp_large_peer(hce::network::connection join_conn,
+                             size_t payload,
+                             uint64_t rounds) {
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < rounds; ++i) {
+        auto r = co_await join_conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) co_return;
+        if (auto ec = co_await join_conn.send_all(std::span(buf))) co_return;
+    }
+}
+
+hce::co<void> tcp_large_transfer(hce::network::connection host_conn,
+                                 hce::network::connection join_conn,
+                                 size_t payload,
+                                 uint64_t rounds,
+                                 test::queue<double>& done) {
+    auto peer = hce::schedule(tcp_large_peer(std::move(join_conn), payload, rounds));
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    std::vector<std::byte> buf(payload);
+    for (uint64_t i = 0; i < rounds; ++i) {
+        if (payload >= sizeof(uint64_t)) {
+            std::memcpy(buf.data(), &i, sizeof(uint64_t));
+        }
+        if (auto ec = co_await host_conn.send_all(std::span(buf))) break;
+        auto r = co_await host_conn.recv_all(std::span(buf));
+        if (!r || r.value() != payload) break;
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+
+    co_await std::move(peer);
+    host_conn.close();
+    join_conn.close();
+    done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+}
+
+double bench_tcp_large(size_t payload, uint64_t rounds) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    if (!acc_exp) return -1.0;
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = 0;
+    {
+        sockaddr_in sa{};
+        socklen_t len = sizeof(sa);
+        if (::getsockname(acc.get_socket().fd(),
+                          reinterpret_cast<sockaddr*>(&sa), &len) == 0) {
+            port = ntohs(sa.sin_port);
+        }
+    }
+    if (port == 0) return -1.0;
+
+    test::queue<hce::expected<hce::network::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::network::connection, std::error_code>> join_q;
+
+    auto host_awt = hce::schedule(tcp_host_side(std::move(acc), host_q));
+    auto join_awt = hce::schedule(tcp_join_side(
+        {"127.0.0.1", port, hce::network::address::type_e::tcp}, join_q));
+
+    auto host_exp = host_q.pop();
+    auto join_exp = join_q.pop();
+    if (!host_exp || !join_exp) return -1.0;
+
+    auto host_conn = std::move(host_exp.value());
+    auto join_conn = std::move(join_exp.value());
+
+    test::queue<double> done;
+    auto xfer = hce::schedule(tcp_large_transfer(
+        std::move(host_conn), std::move(join_conn), payload, rounds, done));
+
+    (void)host_awt;
+    (void)join_awt;
+    (void)xfer;
+    return done.pop();
+}
+
+// ---------------------------------------------------------------------------
+// Channel large transfer (coroutine + system thread)
+// ---------------------------------------------------------------------------
+
+double bench_coroutine_channel_large(size_t payload, uint64_t rounds) {
+    struct ops {
+        static hce::co<void> run(size_t payload, uint64_t rounds, test::queue<double>& done) {
+            hce::chan<std::vector<std::byte>> ch0, ch1;
+            ch0.construct<hce::lockfree>(1);
+            ch1.construct<hce::lockfree>(1);
+
+            auto peer = hce::schedule(ops::peer(ch0, ch1, payload, rounds));
+
+            auto t0 = std::chrono::high_resolution_clock::now();
+            std::vector<std::byte> msg(payload);
+            for (uint64_t i = 0; i < rounds; ++i) {
+                if (payload >= sizeof(uint64_t)) {
+                    std::memcpy(msg.data(), &i, sizeof(uint64_t));
+                }
+                co_await ch0.send(msg);
+                co_await ch1.recv(msg);
+            }
+            auto t1 = std::chrono::high_resolution_clock::now();
+
+            co_await std::move(peer);
+            done.push(std::chrono::duration<double, std::micro>(t1 - t0).count());
+        }
+
+        static hce::co<void> peer(hce::chan<std::vector<std::byte>> ch0,
+                                  hce::chan<std::vector<std::byte>> ch1,
+                                  size_t payload,
+                                  uint64_t rounds) {
+            std::vector<std::byte> msg(payload);
+            for (uint64_t i = 0; i < rounds; ++i) {
+                co_await ch0.recv(msg);
+                co_await ch1.send(msg);
+            }
+        }
+    };
+
+    test::queue<double> done;
+    hce::schedule(ops::run(payload, rounds, done));
+    return done.pop();
+}
+
+double bench_system_thread_channel_large(size_t payload, uint64_t rounds) {
+    struct ops {
+        static void peer(hce::chan<std::vector<std::byte>> ch0,
+                         hce::chan<std::vector<std::byte>> ch1,
+                         size_t payload,
+                         uint64_t rounds) {
+            std::vector<std::byte> msg(payload);
+            for (uint64_t i = 0; i < rounds; ++i) {
+                ch0.recv(msg);
+                ch1.send(msg);
+            }
+        }
+    };
+
+    hce::chan<std::vector<std::byte>> ch0, ch1;
+    ch0.construct<hce::spinlock>(1);
+    ch1.construct<hce::spinlock>(1);
+
+    std::thread th(ops::peer, ch0, ch1, payload, rounds);
+
+    auto t0 = std::chrono::high_resolution_clock::now();
+    std::vector<std::byte> msg(payload);
+    for (uint64_t i = 0; i < rounds; ++i) {
+        if (payload >= sizeof(uint64_t)) {
+            std::memcpy(msg.data(), &i, sizeof(uint64_t));
+        }
+        ch0.send(msg);
+        ch1.recv(msg);
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+
+    th.join();
+    return std::chrono::duration<double, std::micro>(t1 - t0).count();
+}
+
+} // namespace test
+
+TEST(comparison_pod_suite, large_payload_performance_gap) {
+    using namespace test;
+
+    const size_t payload = kLargePayload;
+    const uint64_t rounds = kLargeRounds;
+    const double bytes_moved = static_cast<double>(payload) * rounds * 2.0;
+
+    std::vector<LargeBenchResult> results;
+
+    std::cout << "Starting large coroutine channel bench (" << payload << " B)...\n" << std::flush;
+    {
+        double us = bench_coroutine_channel_large(payload, rounds);
+        if (us > 0) {
+            double avg = us / rounds;
+            double mbps = (bytes_moved / (1024.0 * 1024.0)) / (us / 1e6);
+            results.push_back({"Coroutines", us, mbps, avg});
+            std::cout << "  done: " << us << " us\n" << std::flush;
+        }
+    }
+
+    std::cout << "Starting large system thread channel bench...\n" << std::flush;
+    {
+        double us = bench_system_thread_channel_large(payload, rounds);
+        if (us > 0) {
+            double avg = us / rounds;
+            double mbps = (bytes_moved / (1024.0 * 1024.0)) / (us / 1e6);
+            results.push_back({"System Threads", us, mbps, avg});
+            std::cout << "  done: " << us << " us\n" << std::flush;
+        }
+    }
+
+    std::cout << "Starting large shared memory bench...\n" << std::flush;
+    {
+        double us = bench_shared_memory_large(payload, rounds);
+        if (us > 0) {
+            double avg = us / rounds;
+            double mbps = (bytes_moved / (1024.0 * 1024.0)) / (us / 1e6);
+            results.push_back({"Shared Memory", us, mbps, avg});
+            std::cout << "  done: " << us << " us\n" << std::flush;
+        } else {
+            std::cout << "  Shared Memory large bench failed\n" << std::flush;
+        }
+    }
+
+    std::cout << "Starting large TCP bench...\n" << std::flush;
+    {
+        double us = bench_tcp_large(payload, rounds);
+        if (us > 0) {
+            double avg = us / rounds;
+            double mbps = (bytes_moved / (1024.0 * 1024.0)) / (us / 1e6);
+            results.push_back({"TCP/IP", us, mbps, avg});
+            std::cout << "  done: " << us << " us\n" << std::flush;
+        } else {
+            std::cout << "  TCP/IP large bench failed\n" << std::flush;
+        }
+    }
+
+    print_large_comparison(results, payload, rounds);
+
+    EXPECT_GE(results.size(), 2u);
+    for (const auto& r : results) {
+        EXPECT_GT(r.elapsed_us, 0.0);
+        EXPECT_GT(r.mb_per_sec, 0.0);
+    }
+}
