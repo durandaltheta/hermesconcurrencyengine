@@ -20,27 +20,33 @@
  *      Every non-NULL hce_awt_t must be consumed EXACTLY ONCE by one of:
  *        - hce_join()
  *        - hce_scope_add()
- *        - hce_schedule_callback() / hce_threadpool_schedule_callback()
  *        - hce_detach()
  *        - hce_destroy_awt()
+ *        - or by being boxed via hce_box_awt() and then consumed by the
+ *          scheduler loop inside hce_schedule / hce_threadpool_schedule
  *      Using an awaitable after it has been consumed is undefined behavior.
  *
- *   2. Boxed results (hce_box_t returned by hce_join() or passed to callbacks):
- *      - Void operations return NULL from hce_join() (no allocation).
+ *   2. Boxed results (hce_box_t):
+ *      - A box may contain either a void* (final value) or an hce_awt_t
+ *        (to be awaited by the engine).
+ *      - Void operations and simple schedules that return a final NULL pointer
+ *        produce NULL from hce_join() (no allocation).
  *      - Valued operations allocate a heap result box and return a non-NULL
  *        hce_box_t from hce_join(). The caller MUST free every non-NULL result
  *        box with hce_destroy_box().
- *      - Call hce_box_ptr(result) to obtain a pointer to the stored value
+ *      - Call hce_unbox_ptr(result) to obtain a pointer to the stored value
  *        (e.g., bool*, int*, hce_conn_t*, hce_acceptor_t*, hce_ipc_conn_t*).
  *        That pointer is valid ONLY until hce_destroy_box(result) is called.
  *      - For handle-yielding operations, hce_destroy_box() frees ONLY the
  *        result box — NOT the handle stored inside it. Extract the handle
  *        before calling hce_destroy_box(), and later destroy the handle
  *        with its corresponding *_destroy() function.
- *      - Inside hce_schedule_callback / hce_threadpool_schedule_callback
- *        callbacks, the result box passed as the second argument is owned by
- *        the shim and automatically destroyed when the callback returns; do
- *        NOT call hce_destroy_box() on it inside the callback.
+ *      - Boxes returned by a scheduled hce_function_t that report
+ *        hce_box_is_awt() true are owned by the engine; the function must
+ *        not destroy them. The engine extracts the awaitable, destroys the
+ *        box, awaits, and feeds the result box back into the next call.
+ *      - The final non-awt box returned by the function is destroyed by the
+ *        engine after extracting its pointer for the coroutine result.
  *
  *   3. Channels:
  *      Channels transport opaque void* pointers. The channel does NOT own
@@ -68,7 +74,7 @@
  *     captured on the awaitable and propagated to the calling thread's
  *     thread-local error state when hce_join() returns (and to the callback
  *     thread immediately before a callback runs).
- *   - Destroy and query helpers (hce_destroy_*, hce_box_ptr,
+ *   - Destroy and query helpers (hce_destroy_*, hce_unbox_ptr,
  *     hce_last_error*) do NOT overwrite or clear the calling thread's last
  *     error, so you may inspect errors after freeing a result box.
  */
@@ -100,8 +106,10 @@ typedef struct hce_ipc_conn_s*   hce_ipc_conn_t;
 /*  Function pointer types                                            */
 /* ------------------------------------------------------------------ */
 
-typedef void (*hce_function_t)(void*);
-typedef void (*hce_function2_t)(void*, hce_box_t);   /* done_arg, result_box */
+/* Scheduled function: receives user arg and previous result box (NULL on first call).
+ * Returns a box that is either an awaitable (engine will co_await it and call again)
+ * or a final pointer value (engine stops and co_returns the unboxed pointer). */
+typedef hce_box_t (*hce_function_t)(void*, hce_box_t);
 
 /* ------------------------------------------------------------------ */
 /*  Coarse error reporting (thread-local)                             */
@@ -158,15 +166,29 @@ hce_box_t hce_join(hce_awt_t awt);
  * Does NOT modify the calling thread's last-error state. */
 void hce_destroy_box(hce_box_t result);
 
+/* Box constructors. Caller owns the returned box and must eventually
+ * destroy it with hce_destroy_box() unless it is returned from a scheduled
+ * function (in which case the engine takes ownership). */
+hce_box_t hce_box_awt(hce_awt_t awt);
+hce_box_t hce_box_ptr(void* ptr);
+
+bool hce_box_is_awt(hce_box_t box);
+bool hce_box_is_ptr(hce_box_t box);
+
+/* Extract the awaitable from an awt box. Returns NULL if not an awt box.
+ * Does NOT consume/destroy the box; caller still owns the box. */
+hce_awt_t hce_unbox_awt(hce_box_t box);
+
 /* Returns a pointer to the value stored inside a non-NULL result box
- * returned by hce_join() (or NULL if `result` is NULL or void).
+ * (or NULL if `result` is NULL, an awt box, or void).
  *
  * The returned pointer is valid ONLY until hce_destroy_box(result).
  * For handle results (hce_conn_t, hce_acceptor_t, hce_ipc_conn_t), the
  * returned pointer is the address of the stored handle (e.g. hce_conn_t*);
  * dereference it to obtain the handle.
  * Does NOT modify the calling thread's last-error state. */
-void* hce_box_ptr(hce_box_t result);
+void* hce_unbox_ptr(hce_box_t result);
+
 
 /* Destroys an unconsumed hce_awt_t without joining it. Safe to pass NULL.
  * Note: For timers discarded with hce_destroy_awt(), call
@@ -207,34 +229,39 @@ hce_awt_t hce_scope_await(hce_scope_t scope);
 /* ------------------------------------------------------------------ */
 
 /* Schedules a C function on the default HCE scheduler or threadpool.
- * Returns a void awaitable (hce_join returns NULL).
- * `f` may be NULL (completes immediately as a no-op). */
+ *
+ * The function is invoked at least once with (arg, NULL). While the returned
+ * box satisfies hce_box_is_awt(), the engine extracts the awaitable, destroys
+ * the box, co_awaits it, and invokes the function again with the result box
+ * of that await. When a non-awt box is returned, the engine extracts the
+ * pointer via hce_unbox_ptr, destroys the box, and the scheduled coroutine
+ * co_returns that pointer.
+ *
+ * The returned awaitable, when joined, yields a box containing that final
+ * pointer (or NULL if the final pointer was NULL).
+ *
+ * `f` may be NULL (completes immediately as a no-op, join returns NULL).
+ */
 hce_awt_t hce_schedule(hce_function_t f, void* arg);
 hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg);
-
-/* Awaits `awt`, then invokes `done(done_arg, result_box)` on the scheduler
- * (hce_schedule_callback) or threadpool (hce_threadpool_schedule_callback).
- *
- * Ownership:
- *   - Consumes `awt` (automatically destroyed after awaiting).
- *   - `result_box` passed to `done` is the boxed result of `awt` (or NULL
- *     for void awaitables). It is valid ONLY during `done` and is
- *     automatically freed with hce_destroy_box() when `done` returns.
- *   - If `awt` recorded an async error, that error is installed in the
- *     callback thread's last-error state before `done` is called and also
- *     propagated to the returned awaitable.
- *   - Returns a void awaitable (hce_join returns NULL), or NULL with
- *     HCE_ERR_INVALID_ARG if `awt` is NULL.
- */
-hce_awt_t hce_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg);
-hce_awt_t hce_threadpool_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg);
 
 /* ------------------------------------------------------------------ */
 /*  Blocking offload (hce::block)                                     */
 /* ------------------------------------------------------------------ */
 
 /* Runs a C function on a dedicated blocking worker thread.
- * Returns a void awaitable (hce_join returns NULL).
+ * The function is called once with (arg, NULL).
+ *
+ * Return value:
+ *   - If the function returns a pointer box (hce_box_ptr), the unboxed
+ *     pointer becomes the result of the awaitable. hce_join() yields a
+ *     box containing that pointer, or NULL if the pointer was NULL
+ *     (void-style completion or explicit null).
+ *   - If the function returns an awt box, that is an error (blocking
+ *     offload does not support suspension); the awaitable is destroyed,
+ *     HCE_ERR_INVALID_ARG is recorded, and the result is NULL.
+ *   - If f is NULL, the operation completes immediately with a NULL result.
+ *
  * Safe to call from a coroutine or from a plain C thread. */
 hce_awt_t hce_block(hce_function_t f, void* arg);
 
@@ -263,8 +290,8 @@ bool hce_chan_closed(hce_chan_t chan);
 /* Async send / receive on a channel.
  * Both return a valued awaitable yielding a boxed `bool` (must be freed
  * with hce_destroy_box):
- *   *(bool*)hce_box_ptr(box) == true  : operation succeeded
- *   *(bool*)hce_box_ptr(box) == false : channel was closed (HCE_ERR_CLOSED)
+ *   *(bool*)hce_unbox_ptr(box) == true  : operation succeeded
+ *   *(bool*)hce_unbox_ptr(box) == false : channel was closed (HCE_ERR_CLOSED)
  *
  * For hce_chan_recv: on success, if `out` is non-NULL, the received void*
  * is written to *out. `out` must remain valid until the awaitable completes.
@@ -294,8 +321,8 @@ hce_awt_t hce_sleep_us(uint64_t us);
  *
  * Returns a valued awaitable yielding a boxed `bool` (must be freed with
  * hce_destroy_box):
- *   *(bool*)hce_box_ptr(box) == true  : timer timed out
- *   *(bool*)hce_box_ptr(box) == false : timer was cancelled
+ *   *(bool*)hce_unbox_ptr(box) == true  : timer timed out
+ *   *(bool*)hce_unbox_ptr(box) == false : timer was cancelled
  *
  * SID lifetime:
  *   The internal map entry for `sid` is created synchronously before this
@@ -356,7 +383,7 @@ typedef struct {
  *   - hce_net_listen  : boxed hce_acceptor_t (NULL on failure, HCE_ERR_IO)
  *   - hce_net_accept  : boxed hce_conn_t     (NULL on failure, HCE_ERR_IO)
  *
- * Extract the handle with *(hce_conn_t*)hce_box_ptr(box) (or
+ * Extract the handle with *(hce_conn_t*)hce_unbox_ptr(box) (or
  * hce_acceptor_t*), then free the box with hce_destroy_box(box).
  * The extracted handle is owned by the caller and must be destroyed with
  * hce_conn_destroy() / hce_acceptor_destroy() (or consumed by hce_ipc_*).

@@ -116,6 +116,33 @@ void record_unknown_exception(const std::shared_ptr<error_info>& err) noexcept {
 struct result {
     virtual ~result() = default;
     virtual void* value() = 0;
+    virtual bool is_awt() const { return false; }
+    virtual bool is_ptr() const { return false; }
+    virtual hce_awt_t as_awt() { return nullptr; }
+};
+
+// Forward declaration so awt_box can refer to it; destructor defined later
+// once the type is complete (required for delete).
+struct awaitable_box;
+
+struct ptr_box : result {
+    void* p;
+    explicit ptr_box(void* v) : p(v) {}
+    void* value() override { return p; }
+    bool is_ptr() const override { return true; }
+};
+
+struct awt_box : result {
+    hce_awt_t awt;
+    explicit awt_box(hce_awt_t a) : awt(a) {}
+    ~awt_box() override;  // defined after awaitable_box is complete
+    void* value() override { return nullptr; }
+    bool is_awt() const override { return true; }
+    hce_awt_t as_awt() override {
+        hce_awt_t a = awt;
+        awt = nullptr;  // transfer ownership out
+        return a;
+    }
 };
 
 template <typename T>
@@ -143,6 +170,15 @@ struct awaitable_box {
     virtual std::shared_ptr<error_info> error_slot() const = 0;
 };
 
+awt_box::~awt_box() {
+    // If not extracted, destroy the awaitable to avoid leak.
+    // awaitable_box is now complete, so delete is well-formed.
+    if (awt) {
+        delete reinterpret_cast<awaitable_box*>(awt);
+        awt = nullptr;
+    }
+}
+
 template <typename T>
 struct typed_box : awaitable_box {
     typed_box(hce::awt<T> awt, std::shared_ptr<error_info> err)
@@ -161,6 +197,12 @@ struct typed_box : awaitable_box {
                 return nullptr;
             } else {
                 T v = awt_;
+                // Per the C API contract: a final NULL pointer (simple void
+                // schedules, failed handle ops, etc.) produces NULL from
+                // hce_join() with no allocation.
+                if constexpr (std::is_same_v<T, void*>) {
+                    if (v == nullptr) return nullptr;
+                }
                 return new typed_result<T>(std::move(v));
             }
         } catch (const std::exception& e) {
@@ -249,17 +291,65 @@ std::unordered_map<int, hce::sid> sid_map;
 // Free-function coroutines
 // ---------------------------------------------------------------------------
 
-hce::co<void> run_fn(hce_function_t f, void* arg, std::shared_ptr<error_info> err) {
+hce::co<void*> run_fn(hce_function_t f, void* arg, std::shared_ptr<error_info> err) {
+    hce_box_t box = nullptr;
     if (f) {
         try {
-            f(arg);
+            box = f(arg, nullptr);
+            while (box && hce_box_is_awt(box)) {
+                hce_awt_t awt = hce_unbox_awt(box);
+                hce_destroy_box(box);
+                box = nullptr;
+                if (!awt) break;
+
+                // Drive the awaitable
+                std::unique_ptr<awaitable_box> abox(reinterpret_cast<awaitable_box*>(awt));
+                void* raw = nullptr;
+                try {
+                    raw = co_await abox->as_void_ptr();
+                } catch (const std::exception& e) {
+                    record_exception(err, e);
+                } catch (...) {
+                    record_unknown_exception(err);
+                }
+
+                // Propagate the child awaitable's error into the schedule's
+                // error slot (so the outer join sees it) and install it in
+                // the thread-local error state before calling the function
+                // again. This matches the old callback contract: the function
+                // can observe the error via hce_last_error().
+                auto child_err = abox->error_slot();
+                abox.reset();
+                if (child_err && child_err->code != HCE_OK) {
+                    if (err && err->code == HCE_OK) {
+                        *err = *child_err;
+                    }
+                    apply_tl_error(child_err);
+                } else {
+                    // Clear any stale TL error so a successful step reports OK.
+                    clear_tl_error();
+                }
+
+                // Feed the result box back into the function
+                box = f(arg, reinterpret_cast<hce_box_t>(raw));
+                // Note: raw (if non-null) is a typed_result owned by the box we just passed;
+                // the function may destroy it or the next iteration will.
+            }
         } catch (const std::exception& e) {
             record_exception(err, e);
         } catch (...) {
             record_unknown_exception(err);
         }
     }
-    co_return;
+
+    void* final_ptr = nullptr;
+    if (box) {
+        if (hce_box_is_ptr(box)) {
+            final_ptr = hce_unbox_ptr(box);
+        }
+        hce_destroy_box(box);
+    }
+    co_return final_ptr;
 }
 
 hce::co<void> scope_body(
@@ -286,47 +376,6 @@ hce::co<void> scope_body(
     co_return;
 }
 
-hce::co<void> callback_body(
-    std::unique_ptr<awaitable_box> box,
-    hce_function2_t done,
-    void* done_arg,
-    std::shared_ptr<error_info> out_err)
-{
-    auto inner_err = box->error_slot();
-    void* raw_res = nullptr;
-    try {
-        raw_res = co_await box->as_void_ptr();
-    } catch (const std::exception& e) {
-        record_exception(inner_err, e);
-    } catch (...) {
-        record_unknown_exception(inner_err);
-    }
-    box.reset();
-
-    // RAII guard ensures result box is always destroyed when callback returns
-    // (even if done() throws).
-    std::unique_ptr<result> res_guard(reinterpret_cast<result*>(raw_res));
-
-    // Propagate inner error to this thread's TLS so done() can inspect
-    // hce_last_error*() if desired.
-    clear_tl_error();
-    apply_tl_error(inner_err);
-
-    if (out_err && inner_err && inner_err->code != HCE_OK) {
-        *out_err = *inner_err;
-    }
-
-    if (done) {
-        try {
-            done(done_arg, reinterpret_cast<hce_box_t>(raw_res));
-        } catch (const std::exception& e) {
-            record_exception(out_err, e);
-        } catch (...) {
-            record_unknown_exception(out_err);
-        }
-    }
-    co_return;
-}
 
 hce::co<bool> chan_recv_body(
     hce::chan<void*> ch,
@@ -597,9 +646,34 @@ void hce_destroy_box(hce_box_t result) {
     delete reinterpret_cast<::result*>(result);
 }
 
-void* hce_box_ptr(hce_box_t result) {
+hce_box_t hce_box_awt(hce_awt_t awt) {
+    return reinterpret_cast<hce_box_t>(new awt_box(awt));
+}
+
+hce_box_t hce_box_ptr(void* ptr) {
+    return reinterpret_cast<hce_box_t>(new ptr_box(ptr));
+}
+
+bool hce_box_is_awt(hce_box_t box) {
+    if (!box) return false;
+    return reinterpret_cast<::result*>(box)->is_awt();
+}
+
+bool hce_box_is_ptr(hce_box_t box) {
+    if (!box) return false;
+    return reinterpret_cast<::result*>(box)->is_ptr();
+}
+
+hce_awt_t hce_unbox_awt(hce_box_t box) {
+    if (!hce_box_is_awt(box)) return nullptr;
+    return reinterpret_cast<::result*>(box)->as_awt();
+}
+
+void* hce_unbox_ptr(hce_box_t result) {
     if (!result) return nullptr;
-    return reinterpret_cast<::result*>(result)->value();
+    auto* r = reinterpret_cast<::result*>(result);
+    if (r->is_awt()) return nullptr;
+    return r->value();
 }
 
 void hce_destroy_awt(hce_awt_t awt) {
@@ -731,43 +805,7 @@ hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg) {
     }
 }
 
-hce_awt_t hce_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg) {
-    clear_tl_error();
-    if (!awt) {
-        set_tl_error(HCE_ERR_INVALID_ARG, 0, "hce_schedule_callback: null awaitable");
-        return nullptr;
-    }
-    std::unique_ptr<awaitable_box> box(reinterpret_cast<awaitable_box*>(awt));
-    try {
-        auto err = std::make_shared<error_info>();
-        return wrap(hce::schedule(callback_body(std::move(box), done, done_arg, err)), err);
-    } catch (const std::exception& e) {
-        set_tl_error(HCE_ERR_EXCEPTION, 0, e.what() ? e.what() : "std::exception");
-        return nullptr;
-    } catch (...) {
-        set_tl_error(HCE_ERR_EXCEPTION, 0, "unknown C++ exception in hce_schedule_callback");
-        return nullptr;
-    }
-}
 
-hce_awt_t hce_threadpool_schedule_callback(hce_awt_t awt, hce_function2_t done, void* done_arg) {
-    clear_tl_error();
-    if (!awt) {
-        set_tl_error(HCE_ERR_INVALID_ARG, 0, "hce_threadpool_schedule_callback: null awaitable");
-        return nullptr;
-    }
-    std::unique_ptr<awaitable_box> box(reinterpret_cast<awaitable_box*>(awt));
-    try {
-        auto err = std::make_shared<error_info>();
-        return wrap(hce::threadpool::schedule(callback_body(std::move(box), done, done_arg, err)), err);
-    } catch (const std::exception& e) {
-        set_tl_error(HCE_ERR_EXCEPTION, 0, e.what() ? e.what() : "std::exception");
-        return nullptr;
-    } catch (...) {
-        set_tl_error(HCE_ERR_EXCEPTION, 0, "unknown C++ exception in hce_threadpool_schedule_callback");
-        return nullptr;
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Blocking offload
@@ -777,14 +815,33 @@ hce_awt_t hce_block(hce_function_t f, void* arg) {
     clear_tl_error();
     try {
         auto err = std::make_shared<error_info>();
-        return wrap(hce::service<hce::blocking>::get().block([f, arg, err] {
-            if (!f) return;
+        // The blocking worker returns the unboxed pointer. A NULL pointer
+        // (void function or explicit null) produces NULL from hce_join();
+        // a non-NULL pointer is boxed by join for the caller to unbox.
+        return wrap(hce::service<hce::blocking>::get().block([f, arg, err]() -> void* {
+            if (!f) return nullptr;
             try {
-                f(arg);
+                hce_box_t b = f(arg, nullptr);
+                if (hce_box_is_awt(b)) {
+                    hce_awt_t a = hce_unbox_awt(b);
+                    if (a) hce_destroy_awt(a);
+                    if (err) err->set(HCE_ERR_INVALID_ARG, 0,
+                        "hce_block: function returned an awaitable (suspension not supported)");
+                    hce_destroy_box(b);
+                    return nullptr;
+                }
+                void* ptr = nullptr;
+                if (b && hce_box_is_ptr(b)) {
+                    ptr = hce_unbox_ptr(b);
+                }
+                hce_destroy_box(b);
+                return ptr;
             } catch (const std::exception& e) {
                 record_exception(err, e);
+                return nullptr;
             } catch (...) {
                 record_unknown_exception(err);
+                return nullptr;
             }
         }), err);
     } catch (const std::exception& e) {
