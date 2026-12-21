@@ -148,14 +148,23 @@ hce::interface::network::backend::op_id epoll_backend::register_op(int fd,
     op_ptr->user = user;
     op_ptr->complete = std::move(complete);
 
+    uint32_t events = EPOLLET | EPOLLERR | EPOLLHUP;
     {
         std::lock_guard<std::mutex> lk(ts.mutex);
         ts.ops_by_id[op_ptr->id] = op_ptr;
-        ts.ops_by_fd[fd] = op_ptr;
+        auto& fdops = ts.ops_by_fd[fd];
+        if(static_cast<uint32_t>(i) & static_cast<uint32_t>(hce::interface::network::backend::interest::read)) {
+            fdops.read_op = op_ptr;
+        }
+        if(static_cast<uint32_t>(i) & static_cast<uint32_t>(hce::interface::network::backend::interest::write)) {
+            fdops.write_op = op_ptr;
+        }
+        if(fdops.read_op) events |= EPOLLIN;
+        if(fdops.write_op) events |= EPOLLOUT;
     }
 
     epoll_event ev{};
-    ev.events = static_cast<uint32_t>(i) | EPOLLET | EPOLLERR | EPOLLHUP;
+    ev.events = events;
     ev.data.fd = fd;
 
     int rc = ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_ADD, fd, &ev);
@@ -166,7 +175,14 @@ hce::interface::network::backend::op_id epoll_backend::register_op(int fd,
     if(rc < 0) {
         std::lock_guard<std::mutex> lk(ts.mutex);
         ts.ops_by_id.erase(op_ptr->id);
-        ts.ops_by_fd.erase(fd);
+        auto it = ts.ops_by_fd.find(fd);
+        if(it != ts.ops_by_fd.end()) {
+            if(it->second.read_op == op_ptr) it->second.read_op.reset();
+            if(it->second.write_op == op_ptr) it->second.write_op.reset();
+            if(!it->second.read_op && !it->second.write_op) {
+                ts.ops_by_fd.erase(it);
+            }
+        }
         return 0;
     }
 
@@ -182,6 +198,7 @@ bool epoll_backend::cancel(hce::interface::network::backend::op_id id) {
     for(auto& ts_ptr : threads_) {
         auto& ts = *ts_ptr;
         std::shared_ptr<op> op_ptr;
+        int fd = -1;
 
         {
             std::lock_guard<std::mutex> lk(ts.mutex);
@@ -190,17 +207,43 @@ bool epoll_backend::cancel(hce::interface::network::backend::op_id id) {
                 continue;
             }
             op_ptr = it->second;
+            fd = op_ptr->fd;
             op_ptr->cancelled = true;
             ts.ops_by_id.erase(it);
-            ts.ops_by_fd.erase(op_ptr->fd);
+
+            auto fd_it = ts.ops_by_fd.find(fd);
+            if(fd_it != ts.ops_by_fd.end()) {
+                if(fd_it->second.read_op == op_ptr) fd_it->second.read_op.reset();
+                if(fd_it->second.write_op == op_ptr) fd_it->second.write_op.reset();
+                if(!fd_it->second.read_op && !fd_it->second.write_op) {
+                    ts.ops_by_fd.erase(fd_it);
+                }
+            }
         }
 
-        // Remove from epoll (best effort).
-        ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_DEL, op_ptr->fd, nullptr);
+        // Update or remove from epoll.
+        auto fd_it_check = [&]() {
+            std::lock_guard<std::mutex> lk(ts.mutex);
+            return ts.ops_by_fd.find(fd) == ts.ops_by_fd.end();
+        };
+        if(fd_it_check()) {
+            ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_DEL, fd, nullptr);
+        } else {
+            uint32_t events = EPOLLET | EPOLLERR | EPOLLHUP;
+            {
+                std::lock_guard<std::mutex> lk(ts.mutex);
+                auto it = ts.ops_by_fd.find(fd);
+                if(it != ts.ops_by_fd.end()) {
+                    if(it->second.read_op) events |= EPOLLIN;
+                    if(it->second.write_op) events |= EPOLLOUT;
+                }
+            }
+            epoll_event ev{};
+            ev.events = events;
+            ev.data.fd = fd;
+            ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+        }
 
-        // Deliver cancellation on the owning thread by waking it.
-        // The IO thread will notice the op is gone and we complete here
-        // directly so the caller sees a deterministic result.
         if(op_ptr->complete) {
             op_ptr->complete(op_ptr->fd,
                              make_ec(ECANCELED),
@@ -239,22 +282,53 @@ void epoll_backend::io_thread_main(size_t index) {
                 continue;
             }
 
-            std::shared_ptr<op> op_ptr;
+            std::shared_ptr<op> read_op, write_op;
+            bool has_remaining = false;
             {
                 std::lock_guard<std::mutex> lk(ts.mutex);
                 auto it = ts.ops_by_fd.find(fd);
                 if(it == ts.ops_by_fd.end()) {
                     continue;
                 }
-                op_ptr = it->second;
-                // Remove so it is not re-delivered (edge-triggered + one-shot).
-                ts.ops_by_id.erase(op_ptr->id);
-                ts.ops_by_fd.erase(it);
+                auto& fdops = it->second;
+
+                bool err_or_hup = (ev & (EPOLLERR | EPOLLHUP)) != 0;
+
+                if((ev & EPOLLIN || err_or_hup) && fdops.read_op) {
+                    read_op = fdops.read_op;
+                    fdops.read_op.reset();
+                    ts.ops_by_id.erase(read_op->id);
+                }
+                if((ev & EPOLLOUT || err_or_hup) && fdops.write_op) {
+                    write_op = fdops.write_op;
+                    fdops.write_op.reset();
+                    ts.ops_by_id.erase(write_op->id);
+                }
+
+                has_remaining = fdops.read_op || fdops.write_op;
+                if(!has_remaining) {
+                    ts.ops_by_fd.erase(it);
+                }
             }
 
-            // Remove from epoll before invoking completion so a re-register
-            // from inside the callback is clean.
-            ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_DEL, fd, nullptr);
+            // Update epoll before invoking completions so re-register is clean.
+            if(!has_remaining) {
+                ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_DEL, fd, nullptr);
+            } else {
+                uint32_t events = EPOLLET | EPOLLERR | EPOLLHUP;
+                {
+                    std::lock_guard<std::mutex> lk(ts.mutex);
+                    auto it = ts.ops_by_fd.find(fd);
+                    if(it != ts.ops_by_fd.end()) {
+                        if(it->second.read_op) events |= EPOLLIN;
+                        if(it->second.write_op) events |= EPOLLOUT;
+                    }
+                }
+                epoll_event e{};
+                e.events = events;
+                e.data.fd = fd;
+                ::epoll_ctl(ts.epoll_fd, EPOLL_CTL_MOD, fd, &e);
+            }
 
             std::error_code ec;
             if(ev & (EPOLLERR | EPOLLHUP)) {
@@ -268,8 +342,11 @@ void epoll_backend::io_thread_main(size_t index) {
                 }
             }
 
-            if(op_ptr->complete && !op_ptr->cancelled) {
-                op_ptr->complete(fd, ec, ev, op_ptr->user);
+            if(read_op && read_op->complete && !read_op->cancelled) {
+                read_op->complete(fd, ec, ev, read_op->user);
+            }
+            if(write_op && write_op->complete && !write_op->cancelled) {
+                write_op->complete(fd, ec, ev, write_op->user);
             }
         }
     }

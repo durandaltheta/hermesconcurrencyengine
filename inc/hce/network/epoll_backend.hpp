@@ -99,6 +99,11 @@ private:
         bool cancelled = false;
     };
 
+    struct fd_ops {
+        std::shared_ptr<op> read_op;
+        std::shared_ptr<op> write_op;
+    };
+
     struct thread_state {
         int epoll_fd = -1;
         int wake_fd = -1;               // eventfd for stopping / waking
@@ -109,7 +114,7 @@ private:
         // The IO thread itself never takes the mutex while in epoll_wait.
         std::mutex mutex;
         std::unordered_map<hce::interface::network::backend::op_id, std::shared_ptr<op>> ops_by_id;
-        std::unordered_map<int, std::shared_ptr<op>> ops_by_fd;
+        std::unordered_map<int, fd_ops> ops_by_fd;
     };
 
     void io_thread_main(size_t index);
