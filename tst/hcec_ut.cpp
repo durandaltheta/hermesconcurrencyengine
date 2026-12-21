@@ -327,6 +327,47 @@ void test_block() {
     CHECK(v == 99);
 }
 
+void test_block_return_value() {
+    std::puts("test_block_return_value");
+    int value = 42;
+    hce_awt_t awt = hce_block(
+        [](void* arg, hce_box_t) -> hce_box_t {
+            // Return the pointer as the block result
+            return hce_box_ptr(arg);
+        },
+        &value);
+    void* got = extract_result<void*>(hce_join(awt));
+    CHECK(got == &value);
+    CHECK(*static_cast<int*>(got) == 42);
+    CHECK(hce_last_error() == HCE_OK);
+}
+
+void test_block_return_null_ptr() {
+    std::puts("test_block_return_null_ptr");
+    hce_awt_t awt = hce_block(
+        [](void*, hce_box_t) -> hce_box_t {
+            return hce_box_ptr(nullptr);
+        },
+        nullptr);
+    hce_box_t res = hce_join(awt);
+    CHECK(res == nullptr);
+    CHECK(hce_last_error() == HCE_OK);
+}
+
+void test_block_awt_error() {
+    std::puts("test_block_awt_error");
+    hce_awt_t awt = hce_block(
+        [](void*, hce_box_t) -> hce_box_t {
+            // Returning an awaitable from block is not supported
+            return hce_box_awt(hce_schedule(nullptr, nullptr));
+        },
+        nullptr);
+    hce_box_t res = hce_join(awt);
+    CHECK(res == nullptr);
+    CHECK(hce_last_error() == HCE_ERR_INVALID_ARG);
+    CHECK(std::strstr(hce_last_error_message(), "awaitable") != nullptr);
+}
+
 void test_destroy_awt() {
     std::puts("test_destroy_awt");
     hce_awt_t awt = hce_schedule(increment, nullptr);
@@ -775,6 +816,9 @@ int main() {
     test_timer_timeout();
     test_timer_sid_reclamation();
     test_block();
+    test_block_return_value();
+    test_block_return_null_ptr();
+    test_block_awt_error();
     test_destroy_awt();
     test_detach();
     test_destroy_nulls();

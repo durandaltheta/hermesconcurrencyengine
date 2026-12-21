@@ -250,10 +250,18 @@ hce_awt_t hce_threadpool_schedule(hce_function_t f, void* arg);
 /* ------------------------------------------------------------------ */
 
 /* Runs a C function on a dedicated blocking worker thread.
- * The function is called once with (arg, NULL). If it returns an awt box,
- * that is an error (blocking offload does not support suspension); the
- * awaitable is destroyed and an error is recorded. Otherwise the returned
- * pointer box is ignored (join returns NULL).
+ * The function is called once with (arg, NULL).
+ *
+ * Return value:
+ *   - If the function returns a pointer box (hce_box_ptr), the unboxed
+ *     pointer becomes the result of the awaitable. hce_join() yields a
+ *     box containing that pointer, or NULL if the pointer was NULL
+ *     (void-style completion or explicit null).
+ *   - If the function returns an awt box, that is an error (blocking
+ *     offload does not support suspension); the awaitable is destroyed,
+ *     HCE_ERR_INVALID_ARG is recorded, and the result is NULL.
+ *   - If f is NULL, the operation completes immediately with a NULL result.
+ *
  * Safe to call from a coroutine or from a plain C thread. */
 hce_awt_t hce_block(hce_function_t f, void* arg);
 

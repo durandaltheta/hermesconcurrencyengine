@@ -815,20 +815,33 @@ hce_awt_t hce_block(hce_function_t f, void* arg) {
     clear_tl_error();
     try {
         auto err = std::make_shared<error_info>();
-        return wrap(hce::service<hce::blocking>::get().block([f, arg, err] {
-            if (!f) return;
+        // The blocking worker returns the unboxed pointer. A NULL pointer
+        // (void function or explicit null) produces NULL from hce_join();
+        // a non-NULL pointer is boxed by join for the caller to unbox.
+        return wrap(hce::service<hce::blocking>::get().block([f, arg, err]() -> void* {
+            if (!f) return nullptr;
             try {
                 hce_box_t b = f(arg, nullptr);
                 if (hce_box_is_awt(b)) {
                     hce_awt_t a = hce_unbox_awt(b);
                     if (a) hce_destroy_awt(a);
-                    if (err) err->set(HCE_ERR_INVALID_ARG, 0, "hce_block: function returned an awaitable (suspension not supported)");
+                    if (err) err->set(HCE_ERR_INVALID_ARG, 0,
+                        "hce_block: function returned an awaitable (suspension not supported)");
+                    hce_destroy_box(b);
+                    return nullptr;
+                }
+                void* ptr = nullptr;
+                if (b && hce_box_is_ptr(b)) {
+                    ptr = hce_unbox_ptr(b);
                 }
                 hce_destroy_box(b);
+                return ptr;
             } catch (const std::exception& e) {
                 record_exception(err, e);
+                return nullptr;
             } catch (...) {
                 record_unknown_exception(err);
+                return nullptr;
             }
         }), err);
     } catch (const std::exception& e) {
