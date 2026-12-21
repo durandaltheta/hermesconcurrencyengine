@@ -48,7 +48,7 @@ $
 ```
 
 ## Performance 
-Coroutines are very, very fast. Here's a comparison of POD (plain old data) taken from a run of this project's unit tests transfer between coroutines, system threads, shared memory and tcp/ip:
+Coroutines are very, very fast. Here's a comparison of POD (plain old data) transfer comparisons taken from a run of this project's unit tests between coroutines, system threads, shared memory and tcp/ip:
 ```
 $ ./build/tst/hce_ut --gtest_filter="*pod*"
 Note: Google Test filter = *pod*
