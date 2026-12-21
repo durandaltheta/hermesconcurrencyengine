@@ -312,7 +312,23 @@ hce::co<void*> run_fn(hce_function_t f, void* arg, std::shared_ptr<error_info> e
                 } catch (...) {
                     record_unknown_exception(err);
                 }
+
+                // Propagate the child awaitable's error into the schedule's
+                // error slot (so the outer join sees it) and install it in
+                // the thread-local error state before calling the function
+                // again. This matches the old callback contract: the function
+                // can observe the error via hce_last_error().
+                auto child_err = abox->error_slot();
                 abox.reset();
+                if (child_err && child_err->code != HCE_OK) {
+                    if (err && err->code == HCE_OK) {
+                        *err = *child_err;
+                    }
+                    apply_tl_error(child_err);
+                } else {
+                    // Clear any stale TL error so a successful step reports OK.
+                    clear_tl_error();
+                }
 
                 // Feed the result box back into the function
                 box = f(arg, reinterpret_cast<hce_box_t>(raw));
