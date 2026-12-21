@@ -823,8 +823,8 @@ hce::co<void> pump_base64_echo_once(hce::network::acceptor acc,
     }
 
     auto conn = std::move(conn_exp.value());
-    auto inbound  = hce::chan<std::string>::make();
-    auto outbound = hce::chan<std::string>::make();
+    auto inbound  = hce::chan<std::string>::make(1);
+    auto outbound = hce::chan<std::string>::make(1);
     hce::transmit::protocol::length_prefixed::base64<> proto;
 
     auto state = hce::transmit::pump::launch<std::string>(
@@ -833,11 +833,13 @@ hce::co<void> pump_base64_echo_once(hce::network::acceptor acc,
     std::string msg;
     if(!co_await inbound.recv(msg)) {
         status.push("inbound closed early");
+        co_await std::move(state.awt);
         co_return;
     }
 
     if(!co_await outbound.send(std::move(msg))) {
         status.push("outbound send failed");
+        co_await std::move(state.awt);
         co_return;
     }
 
@@ -857,8 +859,8 @@ hce::co<void> pump_base64_client(hce::network::address addr,
     }
 
     auto conn = std::move(conn_exp.value());
-    auto inbound  = hce::chan<std::string>::make();
-    auto outbound = hce::chan<std::string>::make();
+    auto inbound  = hce::chan<std::string>::make(1);
+    auto outbound = hce::chan<std::string>::make(1);
     hce::transmit::protocol::length_prefixed::base64<> proto;
 
     auto state = hce::transmit::pump::launch<std::string>(
@@ -866,6 +868,7 @@ hce::co<void> pump_base64_client(hce::network::address addr,
 
     if(!co_await outbound.send(payload)) {
         status.push("outbound send failed");
+        co_await std::move(state.awt);
         co_return;
     }
 
@@ -874,11 +877,13 @@ hce::co<void> pump_base64_client(hce::network::address addr,
     std::string echoed;
     if(!co_await inbound.recv(echoed)) {
         status.push("inbound closed early");
+        co_await std::move(state.awt);
         co_return;
     }
 
     if(echoed != payload) {
         status.push("payload mismatch");
+        co_await std::move(state.awt);
         co_return;
     }
 

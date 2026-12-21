@@ -337,9 +337,11 @@ void epoll_backend::io_thread_main(size_t index) {
                 if(::getsockopt(fd, SOL_SOCKET, SO_ERROR,
                                  &err, &len) == 0 && err != 0) {
                     ec = make_ec(err);
-                } else {
-                    ec = make_ec(ECONNRESET);
                 }
+                // Pure EPOLLHUP with SO_ERROR==0 is a clean peer shutdown.
+                // Do not force an error; let the awaitable try_progress()
+                // observe the EOF (recv returns 0) so remaining data can
+                // still be drained.
             }
 
             if(read_op && read_op->complete && !read_op->cancelled) {
