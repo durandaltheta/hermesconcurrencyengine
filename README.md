@@ -475,9 +475,9 @@ Meaning of `buffer_size`:
 - `<0`: channel buffer of unlimited size (never blocks on send) 
 
 The underlying channel implementations are:
-[hce::channel::unbuffered<T>](inc/hce/channel/unbuffered.hpp)
-[hce::channel::buffered<T>](inc/hce/channel/buffered.hpp)
-[hce::channel::unlimited<T>](inc/hce/channel/unlimited.hpp)
+- [hce::channel::unbuffered<T>](inc/hce/channel/unbuffered.hpp)
+- [hce::channel::buffered<T>](inc/hce/channel/buffered.hpp)
+- [hce::channel::unlimited<T>](inc/hce/channel/unlimited.hpp)
 
 The above implementations have more construction and template options than `hce::chan<T>`, although they have fewer conveniences. For example, they are immovable, and do not provide `shared_ptr` semantics out of the box. 
 
