@@ -1,7 +1,0 @@
-<map id="hce::interprocess::connection" name="hce::interprocess::connection">
-<area shape="rect" id="Node000001" title="a shared memory interprocess connection" alt="" coords="28,157,169,201"/>
-<area shape="rect" id="Node000002" href="$structhce_1_1transmit_1_1connection.html" title="an interface for connections" alt="" coords="5,81,192,109"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="100,123,101,157,96,155,97,127"/>
-<area shape="rect" id="Node000003" href="$structhce_1_1printable.html" title=" " alt="" coords="43,5,154,33"/>
-<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="100,46,101,81,96,80,97,51"/>
-</map>

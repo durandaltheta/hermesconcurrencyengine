@@ -1,7 +1,7 @@
 var searchData=
 [
   ['templatize_0',['templatize',['../namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636',1,'hce::type']]],
-  ['thread_5fcount_1',['thread_count',['../structhce_1_1detail_1_1network_1_1epoll__backend.html#a391f18b6c04a82bcf829f63338a167d3',1,'hce::detail::network::epoll_backend::thread_count()'],['../structhce_1_1interface_1_1network_1_1backend.html#a6b46a6fda54c9b5744d51508f7e1c443',1,'hce::interface::network::backend::thread_count()']]],
+  ['thread_5fcount_1',['thread_count',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d',1,'hce::impl::network::epoll_backend::thread_count()'],['../structhce_1_1interface_1_1network_1_1backend.html#a6b46a6fda54c9b5744d51508f7e1c443',1,'hce::interface::network::backend::thread_count()']]],
   ['thread_5flog_5flevel_2',['thread_log_level',['../structhce_1_1logger.html#aa3d9af0dffe1faa28295549580aa40f9',1,'hce::logger::thread_log_level()'],['../structhce_1_1logger.html#adebee1bf2339f3acc28ca5fc8790eaca',1,'hce::logger::thread_log_level(int level)']]],
   ['to_3',['to',['../chrono_8hpp.html#a486c0484c7e2e4845fcabd5943c91d38',1,'hce::chrono']]],
   ['to_5fdestination_4',['to_destination',['../structhce_1_1awaitable_1_1interface.html#a867195d13bab897bbf04d6ae35a4feac',1,'hce::awaitable::interface']]],

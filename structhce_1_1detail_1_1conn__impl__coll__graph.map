@@ -1,0 +1,9 @@
+<map id="hce::detail::conn_impl" name="hce::detail::conn_impl">
+<area shape="rect" id="Node000001" title=" " alt="" coords="16,260,181,288"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1network_1_1connection.html" title="a connected TCP stream." alt="" coords="6,159,191,187"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="101,201,101,260,96,259,96,204"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1transmit_1_1connection.html" title="an interface for connections" alt="" coords="5,82,192,110"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="100,123,101,160,96,158,97,128"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1printable.html" title=" " alt="" coords="43,5,154,33"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="99,46,101,82,96,82,98,51"/>
+</map>

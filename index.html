@@ -215,8 +215,11 @@ Prerequisites</h2>
 <p>This library is currently untested on windows. That said, it's not closed off to potential support.</p>
 <h2 class="doxsection"><a class="anchor" id="autotoc_md8"></a>
 Build</h2>
-<p>Set your environment variables (IE, <span class="tt">HCELOGLEVEL</span>, etc.) and execute: </p><div class="fragment"><div class="line">cmake .</div>
-<div class="line">make hce</div>
+<p>Set your environment variables (IE, <span class="tt">HCELOGLEVEL</span>, etc.) and execute: </p><div class="fragment"><div class="line">cmake -Bbuild</div>
+<div class="line">cmake --build build --parallel hce-core</div>
+</div><!-- fragment --><p>Optionally compile extended feature libraries </p><div class="fragment"><div class="line">cmake --build build --parallel hce-module</div>
+<div class="line">cmake --build build --parallel hce-network</div>
+<div class="line">cmake --build build --parallel hce-sharedmemory</div>
 </div><!-- fragment --><p><span class="tt">libhce.a</span> can be linked against by user software (it should be small, at time of writing it's sub 1 megabyte). The directories <span class="tt">inc/</span> and <span class="tt">loguru/</span> will need to be added as user code include directories.</p>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md9"></a>
 Continuous Integration</h1>
@@ -631,11 +634,23 @@ Timers</h1>
 <div class="ttc" id="astructhce_1_1timer_html_afabcb3c5ee9f8dfeac1aac977967364c"><div class="ttname"><a href="structhce_1_1timer.html#afabcb3c5ee9f8dfeac1aac977967364c">hce::timer::init</a></div><div class="ttdeci">static void init()</div><div class="ttdoc">optionally ensure the timer service thread is running</div></div>
 </div><!-- fragment --><h1 class="doxsection"><a class="anchor" id="autotoc_md32"></a>
 Network, Shared Memory and Data Transmittion</h1>
-<p>The framework includes an asynchronous TCP/UDP networking service in <span class="tt"><a class="el" href="network_8hpp_source.html">hce/network.hpp</a></span> built on an epoll-based backend. It lets coroutines open client connections, accept server connections, and perform non-blocking send/receive without blocking the scheduler or requiring manual <span class="tt">hce::block()</span> / <span class="tt"><a class="el" href="structhce_1_1yield.html" title="co_await to suspend execution and allow other coroutines to run.">hce::yield()</a></span> glue.</p>
-<p>The service is registered automatically with the <span class="tt">lifecycle</span>. Access it with:</p>
-<div class="fragment"><div class="line"><span class="preprocessor">#include &quot;hce/network.hpp&quot;</span></div>
+<p>The framework includes an asynchronous TCP/UDP networking service in <span class="tt"><a class="el" href="network_8hpp_source.html">hce/network.hpp</a></span>. It lets coroutines open client connections, accept server connections, and perform non-blocking send/receive without blocking the scheduler or requiring manual <span class="tt">hce::block()</span> / <span class="tt"><a class="el" href="structhce_1_1yield.html" title="co_await to suspend execution and allow other coroutines to run.">hce::yield()</a></span> glue.</p>
+<p>The <span class="tt"><a class="el" href="structhce_1_1network.html" title="a tcp networking service">hce::network</a></span> implementation requires an implementation of <span class="tt"><a class="el" href="structhce_1_1interface_1_1network_1_1backend.html">hce::interface::network::backend</a></span> to be provided and installed with <span class="tt"><a class="el" href="structhce_1_1service.html" title="services are singleton objects">hce::service</a>&lt;<a class="el" href="structhce_1_1network.html" title="a tcp networking service">hce::network</a>&gt;::get().install_backend(std::unique_ptr&lt;<a class="el" href="structhce_1_1interface_1_1network_1_1backend.html">hce::interface::network::backend</a>&gt;)</span>.</p>
+<p>The extended feature library <span class="tt">hce-network</span> provides an epoll-based backend.</p>
+<p>The service is registered automatically with the <span class="tt">lifecycle</span>. Access it with: </p><div class="fragment"><div class="line"><span class="preprocessor">#include &quot;hce/network.hpp&quot;</span></div>
+<div class="line"><span class="preprocessor">#include &quot;hce/network/epoll_backend.hpp&quot;</span></div>
 <div class="line"> </div>
-<div class="line"><span class="keyword">auto</span>&amp; net = <a class="code hl_function" href="structhce_1_1service.html#a2e80ade14775d95280b6004a44cd81ce">hce::service&lt;hce::network&gt;::get</a>();</div>
+<div class="line"><span class="keywordtype">int</span> foo() {</div>
+<div class="line">    <span class="comment">// ...</span></div>
+<div class="line">    <span class="keyword">auto</span>&amp; net = <a class="code hl_function" href="structhce_1_1service.html#a2e80ade14775d95280b6004a44cd81ce">hce::service&lt;hce::network&gt;::get</a>();</div>
+<div class="line"> </div>
+<div class="line">    <span class="comment">// install a viable backend</span></div>
+<div class="line">    net.install_backend(</div>
+<div class="line">        std::unique_ptr&lt;hce::interface::network::backend&gt;(</div>
+<div class="line">            <span class="keyword">new</span> <a class="code hl_struct" href="structhce_1_1impl_1_1network_1_1epoll__backend.html">hce::impl::network::epoll_backend</a>));</div>
+<div class="line"> </div>
+<div class="line">    <span class="comment">// ...</span></div>
+<div class="ttc" id="astructhce_1_1impl_1_1network_1_1epoll__backend_html"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1epoll__backend.html">hce::impl::network::epoll_backend</a></div><div class="ttdoc">Multi-threaded edge-triggered epoll backend.</div><div class="ttdef"><b>Definition</b> epoll_backend.hpp:36</div></div>
 <div class="ttc" id="astructhce_1_1service_html_a2e80ade14775d95280b6004a44cd81ce"><div class="ttname"><a href="structhce_1_1service.html#a2e80ade14775d95280b6004a44cd81ce">hce::service::get</a></div><div class="ttdeci">static IMPLEMENTATION &amp; get()</div><div class="ttdef"><b>Definition</b> service.hpp:36</div></div>
 </div><!-- fragment --><p>See the networking header <a href="inc/hce/network.hpp">inc/hce/network.hpp</a>;</p>
 <p>Worker thread count is controlled by <span class="tt">hce::config::network::thread_count()</span>. A value of <span class="tt">0</span> defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity.</p>

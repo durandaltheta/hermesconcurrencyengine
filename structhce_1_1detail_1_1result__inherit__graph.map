@@ -1,0 +1,12 @@
+<map id="hce::detail::result" name="hce::detail::result">
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,74,140,102"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1detail_1_1typed__result_3_01void_01_4.html" title=" " alt="" coords="197,5,331,50"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="153,69,217,49,213,52,155,73"/>
+<area shape="poly" id="edge5_Node000001_Node000002" title=" " alt="" coords="112,65,198,38,194,42,115,70"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1detail_1_1awt__box.html" title=" " alt="" coords="188,74,340,102"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="154,85,190,87,185,89,156,90"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1detail_1_1ptr__box.html" title=" " alt="" coords="191,126,337,154"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="141,103,213,124,208,126,141,109"/>
+<area shape="rect" id="Node000005" href="$structhce_1_1detail_1_1typed__result.html" title=" " alt="" coords="197,177,331,222"/>
+<area shape="poly" id="edge4_Node000001_Node000005" title=" " alt="" coords="106,108,189,163,213,177,207,177,186,167,104,113"/>
+</map>

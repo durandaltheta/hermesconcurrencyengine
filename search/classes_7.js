@@ -40,5 +40,6 @@ var searchData=
   ['interface_3c_20result_20_3e_37',['interface&lt; result &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
   ['interface_3c_20std_3a_3abasic_5fstring_3c_20char_2c_20std_3a_3achar_5ftraits_3c_20char_20_3e_2c_20std_3a_3aallocator_3c_20char_20_3e_20_3e_20_3e_38',['interface&lt; std::basic_string&lt; char, std::char_traits&lt; char &gt;, std::allocator&lt; char &gt; &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
   ['interface_3c_20std_3a_3avector_3c_20std_3a_3abyte_20_3e_20_3e_39',['interface&lt; std::vector&lt; std::byte &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
-  ['iterator_40',['iterator',['../structhce_1_1list_1_1iterator.html',1,'hce::list']]]
+  ['interface_3c_20void_20_2a_20_3e_40',['interface&lt; void * &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
+  ['iterator_41',['iterator',['../structhce_1_1list_1_1iterator.html',1,'hce::list']]]
 ];

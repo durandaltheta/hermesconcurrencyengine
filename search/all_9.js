@@ -43,11 +43,13 @@ var searchData=
   ['init_40',['init',['../structhce_1_1timer.html#afabcb3c5ee9f8dfeac1aac977967364c',1,'hce::timer']]],
   ['initialize_41',['initialize',['../structhce_1_1lifecycle.html#a3c0637bb537d3b6b61a6869fc0e3d17e',1,'hce::lifecycle']]],
   ['install_42',['install',['../structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5',1,'hce::cleanup::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()']]],
-  ['integration_43',['Continuous Integration',['../index.html#autotoc_md9',1,'']]],
-  ['interest_44',['interest',['../structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716',1,'hce::interface::network::backend']]],
-  ['interface_45',['interface',['../structhce_1_1awaitable_1_1interface.html',1,'hce::awaitable::interface'],['../structhce_1_1awt_1_1interface.html',1,'hce::awt&lt; T &gt;::interface'],['../structhce_1_1awt_3_01void_01_4_1_1interface.html',1,'hce::awt&lt; void &gt;::interface'],['../structhce_1_1channel_1_1interface.html',1,'hce::channel::interface&lt; T &gt;'],['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol::interface&lt; RECV_T, SEND_T &gt;']]],
-  ['interface_3c_20result_20_3e_46',['interface&lt; result &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
-  ['interface_3c_20std_3a_3abasic_5fstring_3c_20char_2c_20std_3a_3achar_5ftraits_3c_20char_20_3e_2c_20std_3a_3aallocator_3c_20char_20_3e_20_3e_20_3e_47',['interface&lt; std::basic_string&lt; char, std::char_traits&lt; char &gt;, std::allocator&lt; char &gt; &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
-  ['interface_3c_20std_3a_3avector_3c_20std_3a_3abyte_20_3e_20_3e_48',['interface&lt; std::vector&lt; std::byte &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
-  ['iterator_49',['iterator',['../structhce_1_1list_1_1iterator.html',1,'hce::list']]]
+  ['install_5fbackend_43',['install_backend',['../structhce_1_1network.html#a2e97c31232db239a9e062da08cb0a26b',1,'hce::network']]],
+  ['integration_44',['Continuous Integration',['../index.html#autotoc_md9',1,'']]],
+  ['interest_45',['interest',['../structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716',1,'hce::interface::network::backend']]],
+  ['interface_46',['interface',['../structhce_1_1awaitable_1_1interface.html',1,'hce::awaitable::interface'],['../structhce_1_1awt_1_1interface.html',1,'hce::awt&lt; T &gt;::interface'],['../structhce_1_1awt_3_01void_01_4_1_1interface.html',1,'hce::awt&lt; void &gt;::interface'],['../structhce_1_1channel_1_1interface.html',1,'hce::channel::interface&lt; T &gt;'],['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol::interface&lt; RECV_T, SEND_T &gt;']]],
+  ['interface_3c_20result_20_3e_47',['interface&lt; result &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
+  ['interface_3c_20std_3a_3abasic_5fstring_3c_20char_2c_20std_3a_3achar_5ftraits_3c_20char_20_3e_2c_20std_3a_3aallocator_3c_20char_20_3e_20_3e_20_3e_48',['interface&lt; std::basic_string&lt; char, std::char_traits&lt; char &gt;, std::allocator&lt; char &gt; &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
+  ['interface_3c_20std_3a_3avector_3c_20std_3a_3abyte_20_3e_20_3e_49',['interface&lt; std::vector&lt; std::byte &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
+  ['interface_3c_20void_20_2a_20_3e_50',['interface&lt; void * &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
+  ['iterator_51',['iterator',['../structhce_1_1list_1_1iterator.html',1,'hce::list']]]
 ];
