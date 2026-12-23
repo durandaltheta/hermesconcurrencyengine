@@ -1,3 +1,5 @@
+//SPDX-License-Identifier: MIT
+//Author: Blayne Dennis 
 /* hcec.h
  *
  * C API shim for Hermes Concurrency Engine (HCE).
@@ -79,8 +81,8 @@
  *     error, so you may inspect errors after freeing a result box.
  */
 
-#ifndef HCEC_H
-#define HCEC_H
+#ifndef HCEC_CORE_H
+#define HCEC_CORE_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -350,110 +352,8 @@ void hce_timer_destroy_sid(int sid);
  * the calling thread's last-error state. */
 size_t hce_timer_sid_count(void);
 
-/* ------------------------------------------------------------------ */
-/*  Modules                                                           */
-/* ------------------------------------------------------------------ */
-
-/* Imports a shared library module at `path` and runs its start(context).
- * Returns a valued awaitable yielding a boxed `int` (the module's start()
- * return code; must be freed with hce_destroy_box).
- * Returns NULL with HCE_ERR_INVALID_ARG if `path` is NULL/empty, or
- * HCE_ERR_SYSTEM if an explicit filesystem path does not exist. */
-hce_awt_t hce_module_import(const char* path, void* context);
-
-/* ------------------------------------------------------------------ */
-/*  Networking                                                        */
-/* ------------------------------------------------------------------ */
-
-typedef enum {
-    HCE_NET_TCP = 0,
-    HCE_NET_UDP = 1
-} hce_net_type_t;
-
-typedef struct {
-    const char*    host;   /* NULL or "" = any */
-    uint16_t       port;
-    hce_net_type_t type;
-} hce_address_t;
-
-/* Async connect / listen / accept.
- *
- * All three return a valued awaitable yielding a boxed handle:
- *   - hce_net_connect : boxed hce_conn_t     (NULL on failure, HCE_ERR_IO)
- *   - hce_net_listen  : boxed hce_acceptor_t (NULL on failure, HCE_ERR_IO)
- *   - hce_net_accept  : boxed hce_conn_t     (NULL on failure, HCE_ERR_IO)
- *
- * Extract the handle with *(hce_conn_t*)hce_unbox_ptr(box) (or
- * hce_acceptor_t*), then free the box with hce_destroy_box(box).
- * The extracted handle is owned by the caller and must be destroyed with
- * hce_conn_destroy() / hce_acceptor_destroy() (or consumed by hce_ipc_*).
- *
- * Returns NULL immediately (with HCE_ERR_INVALID_ARG) if `addr` or `acc`
- * is NULL.
- */
-hce_awt_t hce_net_connect(const hce_address_t* addr);
-hce_awt_t hce_net_listen(const hce_address_t* addr, int backlog);
-hce_awt_t hce_net_accept(hce_acceptor_t acc);
-
-/* Destroys a network connection or acceptor handle. Safe to pass NULL.
- * Does NOT modify the calling thread's last-error state. */
-void hce_conn_destroy(hce_conn_t conn);
-void hce_acceptor_destroy(hce_acceptor_t acc);
-
-/* Async send / receive on a network connection.
- * Caller's buffer (`data` / `buf`) must remain valid until the awaitable
- * completes.
- *
- * Both return a valued awaitable yielding a boxed `int` (must be freed
- * with hce_destroy_box):
- *   - hce_conn_send : 0 on success, -1 on error (HCE_ERR_IO + sys error)
- *   - hce_conn_recv : >= 0 bytes read (0 on EOF), -1 on error (HCE_ERR_IO)
- *
- * Returns NULL immediately (with HCE_ERR_INVALID_ARG) if `conn` is NULL,
- * if `len > 0` and `data`/`buf` is NULL, or (for recv) if `len > INT_MAX`.
- */
-hce_awt_t hce_conn_send(hce_conn_t conn, const void* data, size_t len);
-hce_awt_t hce_conn_recv(hce_conn_t conn, void* buf, size_t len);
-
-/* ------------------------------------------------------------------ */
-/*  Interprocess (shared-memory IPC upgraded from TCP)                */
-/* ------------------------------------------------------------------ */
-
-/* Upgrades an established TCP connection into a shared-memory IPC channel.
- *
- * IMPORTANT: Both functions IMMEDIATELY consume and destroy `tcp` (even if
- * the IPC handshake later fails). Do NOT call hce_conn_destroy(tcp) after
- * passing it to hce_ipc_host() or hce_ipc_join().
- *
- * Returns a valued awaitable yielding a boxed hce_ipc_conn_t (NULL on error,
- * with HCE_ERR_IO + sys error). Free the box with hce_destroy_box(), and
- * destroy any non-NULL handle with hce_ipc_destroy().
- * Returns NULL immediately (with HCE_ERR_INVALID_ARG) if `tcp` is NULL.
- */
-hce_awt_t hce_ipc_host(hce_conn_t tcp);
-hce_awt_t hce_ipc_join(hce_conn_t tcp);
-
-/* Destroys an IPC connection handle. Safe to pass NULL.
- * Does NOT modify the calling thread's last-error state. */
-void hce_ipc_destroy(hce_ipc_conn_t ipc);
-
-/* Async send / receive on an IPC connection.
- * Caller's buffer (`data` / `buf`) must remain valid until the awaitable
- * completes.
- *
- * Both return a valued awaitable yielding a boxed `int` (must be freed
- * with hce_destroy_box):
- *   - hce_ipc_send : 0 on success, -1 on error (HCE_ERR_IO + sys error)
- *   - hce_ipc_recv : >= 0 bytes read (0 on EOF), -1 on error (HCE_ERR_IO)
- *
- * Returns NULL immediately (with HCE_ERR_INVALID_ARG) if `ipc` is NULL,
- * if `len > 0` and `data`/`buf` is NULL, or (for recv) if `len > INT_MAX`.
- */
-hce_awt_t hce_ipc_send(hce_ipc_conn_t ipc, const void* data, size_t len);
-hce_awt_t hce_ipc_recv(hce_ipc_conn_t ipc, void* buf, size_t len);
-
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* HCEC_H */
+#endif /* HCEC_CORE_H */

@@ -20,7 +20,7 @@ namespace hce {
  Because the transferred data is shared memory, everything sent and received 
  needs to be POD (Plain Old Data).
  */
-namespace interprocess {
+namespace sharedmemory {
 
 struct connection;
 
@@ -38,7 +38,7 @@ struct config {
  @param tcp a tcp connection with some client 
  @param cfg the configuration for this interprocess 
  */
-hce::co<hce::expected<interprocess::connection, std::error_code>>
+hce::co<hce::expected<sharedmemory::connection, std::error_code>>
 host(network::connection tcp, config cfg = {});
 
 /**
@@ -49,7 +49,7 @@ host(network::connection tcp, config cfg = {});
 
  @param tcp a tcp connection with some host
  */
-hce::co<hce::expected<interprocess::connection, std::error_code>>
+hce::co<hce::expected<sharedmemory::connection, std::error_code>>
 join(network::connection tcp);
 
 /**
@@ -90,5 +90,5 @@ private:
     join(network::connection tcp);
 };
 
-}
-}
+} // sharedmemory
+} // hce

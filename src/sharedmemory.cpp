@@ -1,7 +1,7 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
 
-#include "hce/interprocess.hpp"
+#include "hce/sharedmemory.hpp"
 
 #include "hce/atomic.hpp"
 #include "hce/service.hpp"
@@ -593,7 +593,7 @@ std::error_code take_frame(
 
 namespace hce {
 
-namespace interprocess {
+namespace sharedmemory {
 
 struct connection::state {
     network::connection tcp;
@@ -1262,7 +1262,7 @@ connection::~connection() {
 }
 
 std::string connection::info_name() {
-    return "hce::interprocess::connection";
+    return "hce::sharedmemory::connection";
 }
 
 std::string connection::name() const {
@@ -1483,5 +1483,5 @@ join(network::connection tcp) {
     co_return connection(std::move(st));
 }
 
-} //interprocess
+} //sharedmemory
 } // hce
