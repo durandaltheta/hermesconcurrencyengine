@@ -52,7 +52,7 @@ add_library(module_ut_shared
             SHARED 
             ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
             ${CMAKE_CURRENT_LIST_DIR}/module_ut_shared.cpp)
-target_link_libraries(module_ut_shared PRIVATE hce-core)
+target_link_libraries(module_ut_shared PRIVATE hce-core hce-module)
 target_compile_definitions(module_ut_shared PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # add main unit test executable
