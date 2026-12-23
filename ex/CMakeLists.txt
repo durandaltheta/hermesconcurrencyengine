@@ -7,7 +7,8 @@ set(HCE_EX_COMPILE_DEFINES ${HCE_COMPILE_DEFINES})
 
 set(EX_LIBS
     pthread
-    hce 
+    hce-core
+    hce-module
     )
 
 set(EXAMPLE_NUMS
