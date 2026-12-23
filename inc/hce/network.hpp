@@ -134,13 +134,16 @@ struct network : service<network>, printable {
      */
     hce::expected<acceptor, std::error_code> listen(const address& addr, int backlog = SOMAXCONN);
 
+    /// install a backend
+    void install_backend(std::unique_ptr<hce::interface::network::backend> b);
+
     /// return the backend via its interface
     hce::interface::network::backend& get_backend();
 
 private:
     network();
 
-    hce::detail::network::epoll_backend backend;
+    std::unique_ptr<hce::interface::network::backend> backend;
 
     friend hce::owner<network>;
 };

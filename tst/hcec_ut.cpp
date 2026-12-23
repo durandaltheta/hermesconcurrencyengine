@@ -790,6 +790,11 @@ void test_ipc_basic() {
 int main() {
     std::puts("=== hcec unit tests ===");
     auto lifecycle = hce::initialize();
+
+    hce::service<hce::network>::get().install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+
     CHECK(lifecycle);
 
     test_schedule_join();

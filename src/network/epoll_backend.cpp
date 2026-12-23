@@ -14,7 +14,7 @@
 #include "hce/network/epoll_backend.hpp"
 
 namespace hce {
-namespace detail {
+namespace impl {
 namespace network {
 
 namespace {
@@ -355,6 +355,6 @@ void epoll_backend::io_thread_main(size_t index) {
 }
 
 } // network
-} // detail
+} // impl
 } // hce
 

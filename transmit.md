@@ -8,6 +8,21 @@ This document covers byte-oriented and message-oriented communication outside a 
 Both produce objects that implement the common `hce::transmit::connection` interface defined in `hce/transmit.hpp`. Protocols and the `pump` helper are written against that interface, so the same framing and message-pump code works unchanged over either transport.
 
 ---
+## Initialization 
+A network backend must be installed into the network service after the `hce` framework is initialized. An epoll based backend is provided as part of `hce-network`.
+```
+#include "hce/network.hpp"
+#include "hce/network/epoll_backend.hpp"
+
+int foo() {
+    // ...
+    auto& net = hce::service<hce::network>::get();
+
+    // install a viable backend
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+```
 
 ## Networking
 

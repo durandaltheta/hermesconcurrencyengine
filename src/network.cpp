@@ -532,14 +532,13 @@ network::acceptor::accept() {
 // network service
 // ---------------------------------------------------------------------------
 
-network::network()
-    : backend(hce::config::network::thread_count())
-{
-    backend.start();
+network::network() {
 }
 
 network::~network() {
-    backend.stop();
+    if(backend) {
+        backend->stop();
+    }
 }
 
 std::string network::info_name() {
@@ -726,9 +725,14 @@ network::listen(const address& addr, int backlog) {
     a.socket = detail::network::socket(fd);
     return a;
 }
+    
+void network::install_backend(std::unique_ptr<hce::interface::network::backend> b) {
+    backend = std::move(b);
+    backend->start();
+}
 
 hce::interface::network::backend& network::get_backend() {
-    return backend;
+    return *backend;
 }
 
 } // hce
