@@ -4,6 +4,9 @@
 // C API shim implementation for Hermes Concurrency Engine
 
 #include "hcec/hcec-network.h"
+#include "hcec/hcec-detail.hpp"
+
+using namespace hce::detail;
 
 extern "C" {
 

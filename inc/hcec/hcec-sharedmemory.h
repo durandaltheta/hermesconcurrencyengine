@@ -1,7 +1,7 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis 
-#ifndef HCEC_MODULE_H
-#define HCEC_MODULE_H
+#ifndef HCEC_SHAREDMEMORY_H
+#define HCEC_SHAREDMEMORY_H
 
 #include "hcec/hcec-core.h"
 #include "hcec/hcec-network.h"
@@ -51,4 +51,4 @@ hce_awt_t hce_ipc_recv(hce_ipc_conn_t ipc, void* buf, size_t len);
 }
 #endif
 
-#endif /* HCEC_MODULE_H */
+#endif /* HCEC_SHAREDMEMORY_H */

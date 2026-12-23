@@ -334,10 +334,12 @@ endforeach()
 
 # hce c shim libraries
 set(HCEC_CORE_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec-detail.hpp
     ${HCE_INCLUDE_DIR}/hcec/hcec-core.h
 )
 
 set(HCEC_CORE_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec-detail.cpp 
     ${HCE_SOURCE_DIR}/hcec/hcec-core.cpp 
 )
 

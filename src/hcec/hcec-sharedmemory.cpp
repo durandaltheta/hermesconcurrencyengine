@@ -3,6 +3,55 @@
 // C API shim implementation for Hermes Concurrency Engine
 
 #include "hcec/hcec-sharedmemory.h"
+#include "hcec/hcec-detail.hpp"
+
+using namespace hce::detail;
+
+namespace { // anonymous 
+
+struct ipc_impl { hce::sharedmemory::connection conn; };
+
+hce::co<void*> ipc_host_body(
+    hce::network::connection tcp,
+    std::shared_ptr<error_info> err)
+{
+    try {
+        auto exp = co_await hce::schedule(hce::sharedmemory::host(std::move(tcp)));
+        if (!exp) {
+            if (err) err->set_ec(HCE_ERR_IO, exp.error());
+            co_return nullptr;
+        }
+        co_return new ipc_impl{std::move(exp.value())};
+    } catch (const std::exception& e) {
+        record_exception(err, e);
+        co_return nullptr;
+    } catch (...) {
+        record_unknown_exception(err);
+        co_return nullptr;
+    }
+}
+
+hce::co<void*> ipc_join_body(
+    hce::network::connection tcp,
+    std::shared_ptr<error_info> err)
+{
+    try {
+        auto exp = co_await hce::schedule(hce::sharedmemory::join(std::move(tcp)));
+        if (!exp) {
+            if (err) err->set_ec(HCE_ERR_IO, exp.error());
+            co_return nullptr;
+        }
+        co_return new ipc_impl{std::move(exp.value())};
+    } catch (const std::exception& e) {
+        record_exception(err, e);
+        co_return nullptr;
+    } catch (...) {
+        record_unknown_exception(err);
+        co_return nullptr;
+    }
+}
+
+} // anonymous
 
 extern "C" { 
 

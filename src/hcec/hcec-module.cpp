@@ -2,7 +2,13 @@
 // Author: Blayne Dennis
 // C API shim implementation for Hermes Concurrency Engine
 
+#include <filesystem>
+
 #include "hcec/hcec-core.h"
+#include "hcec/hcec-detail.hpp"
+#include "hce/module.hpp"
+
+using namespace hce::detail;
 
 extern "C" {
 
