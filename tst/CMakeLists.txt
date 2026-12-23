@@ -29,7 +29,7 @@ set(HCE_UT_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/synchronization_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/base64_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/interprocess_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
     )
 
@@ -52,13 +52,13 @@ add_library(module_ut_shared
             SHARED 
             ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
             ${CMAKE_CURRENT_LIST_DIR}/module_ut_shared.cpp)
-target_link_libraries(module_ut_shared PRIVATE hce)
+target_link_libraries(module_ut_shared PRIVATE hce-core hce-module)
 target_compile_definitions(module_ut_shared PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # add main unit test executable
 add_executable(hce_ut ${HCE_UT_SOURCES})
 target_include_directories(hce_ut PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
-target_link_libraries(hce_ut PRIVATE gtest hce hcec)
+target_link_libraries(hce_ut PRIVATE gtest hce::core hce::module hce::network hce::sharedmemory)
 target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
 target_compile_definitions(hce_ut PRIVATE MODULE_UT_SHARED_PATH="$<TARGET_FILE:module_ut_shared>")
 add_dependencies(hce_ut module_ut_shared)
@@ -86,4 +86,4 @@ set(HCEC_UT_SOURCES
 )
 
 add_executable(hcec_ut ${HCEC_UT_SOURCES})
-target_link_libraries(hcec_ut hcec)
+target_link_libraries(hcec_ut hcec::core hcec::module hcec::network hcec::sharedmemory)

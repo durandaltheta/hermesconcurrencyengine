@@ -247,8 +247,8 @@ private:
  @brief a convenience for calling `hce::lifecycle::initialize()`
  @returns the newly allocated and constructed process `hce::lifecycle` pointer
  */
-inline std::unique_ptr<lifecycle> initialize() {
-    return hce::lifecycle::initialize();
+inline std::unique_ptr<lifecycle> initialize(lifecycle::config c = {}) {
+    return hce::lifecycle::initialize(c);
 }
 
 }

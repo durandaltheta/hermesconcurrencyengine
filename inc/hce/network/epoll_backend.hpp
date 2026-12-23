@@ -19,7 +19,7 @@
 #include "hce/network/interface.hpp"
 
 namespace hce {
-namespace detail {
+namespace impl {
 namespace network {
 
 /**
@@ -33,7 +33,7 @@ namespace network {
  caller is expected to post the resume of any waiting coroutine onto a
  Hermes scheduler from inside the completion function.
  */
-struct epoll_backend : public hce::interface::network::backend {
+struct epoll_backend : hce::interface::network::backend {
     explicit epoll_backend(size_t thread_count = 1);
     virtual ~epoll_backend();
 
@@ -130,5 +130,5 @@ private:
 };
 
 } // network
-} // detail
+} // impl
 } // hce

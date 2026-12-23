@@ -12,11 +12,11 @@
 #include <gtest/gtest.h>
 
 #include "hce/core.hpp"
-#include "hce/interprocess.hpp"
+#include "hce/sharedmemory.hpp"
 #include "hce/network.hpp"
 #include "test_helpers.hpp"
 
-namespace test::interprocess {
+namespace test::sharedmemory {
 
 /// Retrieve the locally-bound port of an acceptor (mirrors network_ut helper).
 uint16_t get_local_port(hce::network::acceptor& acc) {
@@ -32,11 +32,11 @@ uint16_t get_local_port(hce::network::acceptor& acc) {
     return ntohs(sa.sin_port);
 }
 
-/// Host side: accept one TCP connection, then call interprocess::host.
+/// Host side: accept one TCP connection, then call sharedmemory::host.
 hce::co<void> host_side(
     hce::network::acceptor acc,
-    hce::interprocess::config cfg,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out,
+    hce::sharedmemory::config cfg,
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>>& out,
     test::queue<std::string>& status)
 {
     auto tcp_exp = co_await acc.accept();
@@ -47,7 +47,7 @@ hce::co<void> host_side(
         co_return;
     }
 
-    auto conn_exp = co_await hce::schedule(hce::interprocess::host(
+    auto conn_exp = co_await hce::schedule(hce::sharedmemory::host(
         std::move(tcp_exp.value()), cfg));
 
     if(!conn_exp) {
@@ -58,10 +58,10 @@ hce::co<void> host_side(
     co_return;
 }
 
-/// Join side: connect TCP, then call interprocess::join.
+/// Join side: connect TCP, then call sharedmemory::join.
 hce::co<void> join_side(
     hce::network::address addr,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out,
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>>& out,
     test::queue<std::string>& status)
 {
     auto& net = hce::service<hce::network>::get();
@@ -73,7 +73,7 @@ hce::co<void> join_side(
         co_return;
     }
 
-    auto conn_exp = co_await hce::schedule(hce::interprocess::join(
+    auto conn_exp = co_await hce::schedule(hce::sharedmemory::join(
         std::move(tcp_exp.value())));
 
     if(!conn_exp) {
@@ -86,8 +86,8 @@ hce::co<void> join_side(
 
 /// One-way transfer: host sends, joiner receives.
 hce::co<void> one_way(
-    hce::interprocess::connection host_conn,
-    hce::interprocess::connection join_conn,
+    hce::sharedmemory::connection host_conn,
+    hce::sharedmemory::connection join_conn,
     std::vector<std::byte> payload,
     test::queue<std::string>& status)
 {
@@ -123,8 +123,8 @@ hce::co<void> one_way(
 
 /// Bidirectional transfer.
 hce::co<void> duplex(
-    hce::interprocess::connection host_conn,
-    hce::interprocess::connection join_conn,
+    hce::sharedmemory::connection host_conn,
+    hce::sharedmemory::connection join_conn,
     std::vector<std::byte> host_payload,
     std::vector<std::byte> join_payload,
     test::queue<std::string>& status)
@@ -163,49 +163,49 @@ hce::co<void> duplex(
     co_return;
 }
 
-} // namespace test::interprocess
+} // namespace test::sharedmemory
 
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
-TEST(interprocess, info_name) {
-    EXPECT_EQ(hce::interprocess::connection::info_name(),
-              "hce::interprocess::connection");
+TEST(sharedmemory, info_name) {
+    EXPECT_EQ(hce::sharedmemory::connection::info_name(),
+              "hce::sharedmemory::connection");
 }
 
-TEST(interprocess, default_config) {
-    hce::interprocess::config cfg;
+TEST(sharedmemory, default_config) {
+    hce::sharedmemory::config cfg;
     EXPECT_EQ(cfg.ring_bytes, 1u << 20);
 }
 
-TEST(interprocess, connection_default_name_and_valid) {
+TEST(sharedmemory, connection_default_name_and_valid) {
     // Default-constructed connection has no state.
-    hce::interprocess::connection c;
-    EXPECT_EQ(c.name(), "hce::interprocess::connection");
+    hce::sharedmemory::connection c;
+    EXPECT_EQ(c.name(), "hce::sharedmemory::connection");
     EXPECT_FALSE(c.valid());
 }
 
-TEST(interprocess, negotiate_and_basic_transfer) {
+TEST(sharedmemory, negotiate_and_basic_transfer) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp) << acc_exp.error().message();
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> host_status;
     test::queue<std::string> join_status;
 
     // Schedule both sides from the test body (same pattern as network_ut).
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(
+        test::sharedmemory::host_side(
             std::move(acc), {}, host_q, host_status));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, join_status));
 
@@ -220,13 +220,13 @@ TEST(interprocess, negotiate_and_basic_transfer) {
     EXPECT_TRUE(host_conn.valid());
     EXPECT_TRUE(join_conn.valid());
 
-    const std::string payload_str = "hello interprocess";
+    const std::string payload_str = "hello sharedmemory";
     std::vector<std::byte> payload(payload_str.size());
     std::memcpy(payload.data(), payload_str.data(), payload_str.size());
 
     test::queue<std::string> xfer_status;
     auto xfer_awt = hce::schedule(
-        test::interprocess::one_way(
+        test::sharedmemory::one_way(
             std::move(host_conn), std::move(join_conn),
             std::move(payload), xfer_status));
 
@@ -237,23 +237,23 @@ TEST(interprocess, negotiate_and_basic_transfer) {
     (void)xfer_awt;
 }
 
-TEST(interprocess, empty_payload) {
+TEST(sharedmemory, empty_payload) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -262,7 +262,7 @@ TEST(interprocess, empty_payload) {
 
     test::queue<std::string> xfer_status;
     auto xfer_awt = hce::schedule(
-        test::interprocess::one_way(
+        test::sharedmemory::one_way(
             std::move(host_conn), std::move(join_conn),
             {}, xfer_status));
 
@@ -273,7 +273,7 @@ TEST(interprocess, empty_payload) {
     (void)xfer_awt;
 }
 
-TEST(interprocess, modest_payload) {
+TEST(sharedmemory, modest_payload) {
     constexpr size_t N = 4096;
     std::vector<std::byte> payload(N);
     for (size_t i = 0; i < N; ++i) {
@@ -285,17 +285,17 @@ TEST(interprocess, modest_payload) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -304,7 +304,7 @@ TEST(interprocess, modest_payload) {
 
     test::queue<std::string> xfer_status;
     auto xfer_awt = hce::schedule(
-        test::interprocess::one_way(
+        test::sharedmemory::one_way(
             std::move(host_conn), std::move(join_conn),
             std::move(payload), xfer_status));
 
@@ -315,8 +315,8 @@ TEST(interprocess, modest_payload) {
     (void)xfer_awt;
 }
 
-TEST(interprocess, custom_ring_size) {
-    hce::interprocess::config cfg;
+TEST(sharedmemory, custom_ring_size) {
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 4096;
 
     auto& net = hce::service<hce::network>::get();
@@ -324,17 +324,17 @@ TEST(interprocess, custom_ring_size) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -347,34 +347,34 @@ TEST(interprocess, custom_ring_size) {
     (void)join_awt;
 }
 
-TEST(interprocess, move_semantics) {
+TEST(sharedmemory, move_semantics) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
     auto host_conn = std::move(host_q.pop().value());
     EXPECT_TRUE(host_conn.valid());
 
-    hce::interprocess::connection moved(std::move(host_conn));
+    hce::sharedmemory::connection moved(std::move(host_conn));
     EXPECT_TRUE(moved.valid());
     EXPECT_FALSE(host_conn.valid());
 
-    hce::interprocess::connection assigned;
+    hce::sharedmemory::connection assigned;
     assigned = std::move(moved);
     EXPECT_TRUE(assigned.valid());
     EXPECT_FALSE(moved.valid());
@@ -386,23 +386,23 @@ TEST(interprocess, move_semantics) {
     (void)join_awt;
 }
 
-TEST(interprocess, close_and_shutdown) {
+TEST(sharedmemory, close_and_shutdown) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -425,23 +425,23 @@ TEST(interprocess, close_and_shutdown) {
     (void)join_awt;
 }
 
-TEST(interprocess, bidirectional_transfer) {
+TEST(sharedmemory, bidirectional_transfer) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -456,7 +456,7 @@ TEST(interprocess, bidirectional_transfer) {
 
     test::queue<std::string> xfer_status;
     auto xfer_awt = hce::schedule(
-        test::interprocess::duplex(
+        test::sharedmemory::duplex(
             std::move(host_conn), std::move(join_conn),
             std::move(hp), std::move(jp), xfer_status));
 
@@ -468,7 +468,7 @@ TEST(interprocess, bidirectional_transfer) {
 }
 
 // ---------------------------------------------------------------------------
-// Protocol + pump tests over interprocess connections
+// Protocol + pump tests over sharedmemory connections
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -483,8 +483,8 @@ std::vector<std::byte> to_bytes(std::string_view s) {
 
 /// Protocol-level one-way: host sends a framed message, joiner receives it.
 hce::co<void> proto_one_way(
-    hce::interprocess::connection host_conn,
-    hce::interprocess::connection join_conn,
+    hce::sharedmemory::connection host_conn,
+    hce::sharedmemory::connection join_conn,
     std::vector<std::byte> payload,
     test::queue<std::string>& status)
 {
@@ -513,7 +513,7 @@ hce::co<void> proto_one_way(
 
 /// Pump-based echo: joiner side pumps into channels, echoes the message back.
 hce::co<void> pump_echo_server(
-    hce::interprocess::connection conn,
+    hce::sharedmemory::connection conn,
     test::queue<std::string>& status)
 {
     hce::transmit::protocol::length_prefixed::byte proto;
@@ -545,7 +545,7 @@ hce::co<void> pump_echo_server(
 
 /// Pump client: send one message via outbound, receive echo on inbound.
 hce::co<void> pump_echo_client(
-    hce::interprocess::connection conn,
+    hce::sharedmemory::connection conn,
     std::vector<std::byte> payload,
     test::queue<std::string>& status)
 {
@@ -582,23 +582,23 @@ hce::co<void> pump_echo_client(
     co_return;
 }
 
-TEST(interprocess, length_prefixed_protocol_transfer) {
+TEST(sharedmemory, length_prefixed_protocol_transfer) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp) << acc_exp.error().message();
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -607,7 +607,7 @@ TEST(interprocess, length_prefixed_protocol_transfer) {
     ASSERT_TRUE(host_conn.valid());
     ASSERT_TRUE(join_conn.valid());
 
-    const auto payload = to_bytes("framed interprocess message");
+    const auto payload = to_bytes("framed sharedmemory message");
 
     test::queue<std::string> xfer_status;
     auto xfer_awt = hce::schedule(
@@ -622,23 +622,23 @@ TEST(interprocess, length_prefixed_protocol_transfer) {
     (void)xfer_awt;
 }
 
-TEST(interprocess, transmit_pump_echo) {
+TEST(sharedmemory, transmit_pump_echo) {
     auto& net = hce::service<hce::network>::get();
     auto acc_exp = net.listen({"127.0.0.1", 0, hce::network::address::type_e::tcp});
     ASSERT_TRUE(acc_exp) << acc_exp.error().message();
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), {}, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -670,19 +670,19 @@ TEST(interprocess, transmit_pump_echo) {
 }
 
 // ---------------------------------------------------------------------------
-// Additional interprocess unit tests
-// Append to the bottom of interprocess_ut.cpp
+// Additional sharedmemory unit tests
+// Append to the bottom of sharedmemory_ut.cpp
 // ---------------------------------------------------------------------------
 
-namespace test::interprocess {
+namespace test::sharedmemory {
 
 /// Helper that runs a one-way transfer and reports status.
 /// (re-declared here only if the original is not visible; it already exists
 /// in the original file, so this is a no-op if you keep everything in one
 /// translation unit.)
 hce::co<void> one_way_checked(
-    hce::interprocess::connection sender,
-    hce::interprocess::connection receiver,
+    hce::sharedmemory::connection sender,
+    hce::sharedmemory::connection receiver,
     std::vector<std::byte> payload,
     test::queue<std::string>& status)
 {
@@ -716,8 +716,8 @@ hce::co<void> one_way_checked(
 
 /// Send several messages that force the ring to wrap, then verify them.
 hce::co<void> wrap_around_transfer(
-    hce::interprocess::connection host_conn,
-    hce::interprocess::connection join_conn,
+    hce::sharedmemory::connection host_conn,
+    hce::sharedmemory::connection join_conn,
     std::vector<std::vector<std::byte>> messages,
     test::queue<std::string>& status)
 {
@@ -751,7 +751,7 @@ hce::co<void> wrap_around_transfer(
 
 /// After the peer has shut down its write side, a recv should fail.
 hce::co<void> expect_recv_after_shutdown(
-    hce::interprocess::connection receiver,
+    hce::sharedmemory::connection receiver,
     test::queue<std::string>& status)
 {
     std::vector<std::byte> buf(64);
@@ -768,8 +768,8 @@ hce::co<void> expect_recv_after_shutdown(
 
 /// Start a blocking recv, then the peer closes. The recv must finish.
 hce::co<void> pending_recv_then_close(
-    hce::interprocess::connection receiver,
-    hce::interprocess::connection peer,
+    hce::sharedmemory::connection receiver,
+    hce::sharedmemory::connection peer,
     test::queue<std::string>& status)
 {
     // Kick off the recv (it will block because nothing has been sent).
@@ -792,15 +792,15 @@ hce::co<void> pending_recv_then_close(
     co_return;
 }
 
-} // namespace test::interprocess
+} // namespace test::sharedmemory
 
 // ---------------------------------------------------------------------------
 // Corrected additional tests
 // ---------------------------------------------------------------------------
 
-TEST(interprocess, small_ring_size_normalized) {
+TEST(sharedmemory, small_ring_size_normalized) {
     // Values below k_ring_min are clamped upward, not rejected.
-    hce::interprocess::config cfg;
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 1024;
 
     auto& net = hce::service<hce::network>::get();
@@ -808,17 +808,17 @@ TEST(interprocess, small_ring_size_normalized) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -837,7 +837,7 @@ TEST(interprocess, small_ring_size_normalized) {
     const auto payload = to_bytes("normalized");
     test::queue<std::string> status;
     auto xfer = hce::schedule(
-        test::interprocess::one_way(
+        test::sharedmemory::one_way(
             std::move(host_conn), std::move(join_conn),
             payload, status));
 
@@ -848,9 +848,9 @@ TEST(interprocess, small_ring_size_normalized) {
     (void)xfer;
 }
 
-TEST(interprocess, zero_ring_size_uses_default) {
+TEST(sharedmemory, zero_ring_size_uses_default) {
     // normalize_ring treats 0 as "use the default" (1 << 20).
-    hce::interprocess::config cfg;
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 0;
 
     auto& net = hce::service<hce::network>::get();
@@ -858,17 +858,17 @@ TEST(interprocess, zero_ring_size_uses_default) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -882,9 +882,9 @@ TEST(interprocess, zero_ring_size_uses_default) {
     (void)join_awt;
 }
 
-TEST(interprocess, non_power_of_two_rounded_up) {
+TEST(sharedmemory, non_power_of_two_rounded_up) {
     // 5000 is not a power of two; normalize_ring rounds it up.
-    hce::interprocess::config cfg;
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 5000;
 
     auto& net = hce::service<hce::network>::get();
@@ -892,17 +892,17 @@ TEST(interprocess, non_power_of_two_rounded_up) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -916,8 +916,8 @@ TEST(interprocess, non_power_of_two_rounded_up) {
     (void)join_awt;
 }
 
-TEST(interprocess, ring_size_too_large) {
-    hce::interprocess::config cfg;
+TEST(sharedmemory, ring_size_too_large) {
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = (size_t{1} << 30) + 1;
 
     auto& net = hce::service<hce::network>::get();
@@ -925,17 +925,17 @@ TEST(interprocess, ring_size_too_large) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -954,14 +954,14 @@ TEST(interprocess, ring_size_too_large) {
 // ---------------------------------------------------------------------------
 
 namespace test {
-namespace interprocess {
+namespace sharedmemory {
 
 /// Drive a send that must cross the ring boundary.
 /// Uses send_all so the implementation is forced to loop (or, once
 /// send is single-shot, the caller would loop). Peer is already
 /// scheduled and draining.
 hce::co<void> segmented_send(
-    hce::interprocess::connection& host_conn,
+    hce::sharedmemory::connection& host_conn,
     std::vector<std::byte> payload,
     test::queue<std::string>& status)
 {
@@ -974,7 +974,7 @@ hce::co<void> segmented_send(
 }
 
 hce::co<void> segmented_recv(
-    hce::interprocess::connection& join_conn,
+    hce::sharedmemory::connection& join_conn,
     size_t expect,
     test::queue<std::vector<std::byte>>& out,
     test::queue<std::string>& status)
@@ -999,14 +999,14 @@ hce::co<void> segmented_recv(
     co_return;
 }
 
-} // interprocess
+} // sharedmemory
 } // test
 
 /// Payload larger than the ring. The send side must make multiple
 /// write_some calls (segmented). Concurrent receiver drains the ring
 /// so the send can complete.
-TEST(interprocess, segmented_send_larger_than_ring) {
-    hce::interprocess::config cfg;
+TEST(sharedmemory, segmented_send_larger_than_ring) {
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 4096;                  // minimum power-of-two
 
     auto& net = hce::service<hce::network>::get();
@@ -1015,17 +1015,17 @@ TEST(interprocess, segmented_send_larger_than_ring) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -1047,11 +1047,11 @@ TEST(interprocess, segmented_send_larger_than_ring) {
 
     // Start the receiver first so it is ready to drain.
     auto recv_awt = hce::schedule(
-        test::interprocess::segmented_recv(
+        test::sharedmemory::segmented_recv(
             join_conn, total, recv_data, recv_status));
 
     auto send_awt = hce::schedule(
-        test::interprocess::segmented_send(
+        test::sharedmemory::segmented_send(
             host_conn, payload, send_status));
 
     EXPECT_EQ(send_status.pop(), "ok");
@@ -1070,8 +1070,8 @@ TEST(interprocess, segmented_send_larger_than_ring) {
 /// Fill the ring completely, then issue another send that can only
 /// make progress after the peer has read some bytes. Verifies the
 /// wait/wake path used by a partial (or looping) send.
-TEST(interprocess, send_waits_until_space_available) {
-    hce::interprocess::config cfg;
+TEST(sharedmemory, send_waits_until_space_available) {
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 4096;
 
     auto& net = hce::service<hce::network>::get();
@@ -1080,17 +1080,17 @@ TEST(interprocess, send_waits_until_space_available) {
     ASSERT_TRUE(acc_exp);
 
     auto acc = std::move(acc_exp.value());
-    uint16_t port = test::interprocess::get_local_port(acc);
+    uint16_t port = test::sharedmemory::get_local_port(acc);
     ASSERT_GT(port, 0);
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
     test::queue<std::string> dummy;
 
     auto host_awt = hce::schedule(
-        test::interprocess::host_side(std::move(acc), cfg, host_q, dummy));
+        test::sharedmemory::host_side(std::move(acc), cfg, host_q, dummy));
     auto join_awt = hce::schedule(
-        test::interprocess::join_side(
+        test::sharedmemory::join_side(
             {"127.0.0.1", port, hce::network::address::type_e::tcp},
             join_q, dummy));
 
@@ -1102,7 +1102,7 @@ TEST(interprocess, send_waits_until_space_available) {
     test::queue<std::string> fill_status;
 
     auto fill_awt = hce::schedule(
-        test::interprocess::segmented_send(
+        test::sharedmemory::segmented_send(
             host_conn, full, fill_status));   
     EXPECT_EQ(fill_status.pop(), "ok");
 
@@ -1113,12 +1113,12 @@ TEST(interprocess, send_waits_until_space_available) {
 
     // Start the blocking send first.
     auto more_awt = hce::schedule(
-        test::interprocess::segmented_send(
+        test::sharedmemory::segmented_send(
             host_conn, more, more_status));
 
     // Then drain enough for it to complete.
     auto drain_awt = hce::schedule(
-        test::interprocess::segmented_recv(
+        test::sharedmemory::segmented_recv(
             join_conn,
             cfg.ring_bytes + more.size(),
             drained,

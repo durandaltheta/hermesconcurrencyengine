@@ -4,9 +4,13 @@
 //
 // The process must have an active hce::lifecycle; this file creates one.
 
-#include "hcec/hcec.h"
+#include "hcec/hcec-core.h"
+#include "hcec/hcec-module.h"
+#include "hcec/hcec-network.h"
+#include "hcec/hcec-sharedmemory.h"
 #include <hce/core.hpp>
 #include <hce/lifecycle.hpp>
+#include <hce/network.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -790,6 +794,11 @@ void test_ipc_basic() {
 int main() {
     std::puts("=== hcec unit tests ===");
     auto lifecycle = hce::initialize();
+
+    hce::service<hce::network>::get().install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+
     CHECK(lifecycle);
 
     test_schedule_join();

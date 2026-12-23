@@ -149,8 +149,15 @@ This library is currently untested on windows. That said, it's not closed off to
 ### Build 
 Set your environment variables (IE, `HCELOGLEVEL`, etc.) and execute:
 ```
-cmake .
-make hce
+cmake -Bbuild
+cmake --build build --parallel hce-core
+```
+
+Optionally compile extended feature libraries 
+```
+cmake --build build --parallel hce-module
+cmake --build build --parallel hce-network
+cmake --build build --parallel hce-sharedmemory
 ```
 
 `libhce.a` can be linked against by user software (it should be small, at time of writing it's sub 1 megabyte). The directories `inc/` and `loguru/` will need to be added as user code include directories.
@@ -726,14 +733,27 @@ hce::awt<void> hce::sleep(const hce::chrono::duration& dur);
 
 ## Network, Shared Memory and Data Transmittion 
 
-The framework includes an asynchronous TCP/UDP networking service in `hce/network.hpp` built on an epoll-based backend. It lets coroutines open client connections, accept server connections, and perform non-blocking send/receive without blocking the scheduler or requiring manual `hce::block()` / `hce::yield()` glue.
+The framework includes an asynchronous TCP/UDP networking service in `hce/network.hpp`. It lets coroutines open client connections, accept server connections, and perform non-blocking send/receive without blocking the scheduler or requiring manual `hce::block()` / `hce::yield()` glue.
+
+The `hce::network` implementation requires an implementation of `hce::interface::network::backend` to be provided and installed with `hce::service<hce::network>::get().install_backend(std::unique_ptr<hce::interface::network::backend>)`.
+
+The extended feature library `hce-network` provides an epoll-based backend. 
 
 The service is registered automatically with the `lifecycle`. Access it with:
-
 ```cpp 
 #include "hce/network.hpp"
+#include "hce/network/epoll_backend.hpp"
 
-auto& net = hce::service<hce::network>::get();
+int foo() {
+    // ...
+    auto& net = hce::service<hce::network>::get();
+
+    // install a viable backend
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+
+    // ...
 ```
 
 See the networking header [inc/hce/network.hpp](inc/hce/network.hpp);

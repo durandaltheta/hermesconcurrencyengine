@@ -30,7 +30,7 @@ function(pow2 result exponent)
     set(${result} ${value} PARENT_SCOPE)
 endfunction()
 
-set(HCE_HEADER_FILES 
+set(HCE_CORE_HEADER_FILES 
     ${LOGURU_DIR}/loguru.hpp
     ${HCE_INCLUDE_DIR}/hce/base.hpp
     ${HCE_INCLUDE_DIR}/hce/utility.hpp
@@ -52,13 +52,7 @@ set(HCE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/list.hpp
     ${HCE_INCLUDE_DIR}/hce/timer/config.hpp 
     ${HCE_INCLUDE_DIR}/hce/timer.hpp 
-    ${HCE_INCLUDE_DIR}/hce/transmit.hpp 
-    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
-    ${HCE_INCLUDE_DIR}/hce/network/interface.hpp
-    ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
-    ${HCE_INCLUDE_DIR}/hce/network/socket.hpp
-    ${HCE_INCLUDE_DIR}/hce/network.hpp
-    ${HCE_INCLUDE_DIR}/hce/interprocess.hpp
+    ${HCE_INCLUDE_DIR}/hce/transmit.hpp  
     ${HCE_INCLUDE_DIR}/hce/synchronized_list.hpp
     ${HCE_INCLUDE_DIR}/hce/coroutine.hpp
     ${HCE_INCLUDE_DIR}/hce/awaitable.hpp
@@ -69,12 +63,14 @@ set(HCE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/threadpool/config.hpp
     ${HCE_INCLUDE_DIR}/hce/threadpool.hpp
     ${HCE_INCLUDE_DIR}/hce/thread_key_map.hpp
+    ${HCE_INCLUDE_DIR}/hce/network/interface.hpp
+    ${HCE_INCLUDE_DIR}/hce/network/socket.hpp
+    ${HCE_INCLUDE_DIR}/hce/network.hpp
     ${HCE_INCLUDE_DIR}/hce/lifecycle.hpp
     ${HCE_INCLUDE_DIR}/hce/environment.hpp
-    ${HCE_INCLUDE_DIR}/hce/module.hpp
 )
 
-set(HCE_SOURCE_FILES
+set(HCE_CORE_SOURCE_FILES
     ${LOGURU_DIR}/loguru.cpp
     ${HCE_SOURCE_DIR}/logging.cpp
     ${HCE_SOURCE_DIR}/cleanup.cpp
@@ -87,19 +83,41 @@ set(HCE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/blocking.cpp
     ${HCE_SOURCE_DIR}/synchronization.cpp
     ${HCE_SOURCE_DIR}/timer.cpp 
-    ${HCE_SOURCE_DIR}/codec/base64.cpp
-    ${HCE_SOURCE_DIR}/network.cpp
-    ${HCE_SOURCE_DIR}/network/interface.cpp
-    ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
-    ${HCE_SOURCE_DIR}/network/socket.cpp
-    ${HCE_SOURCE_DIR}/interprocess.cpp
     ${HCE_SOURCE_DIR}/thread.cpp
     ${HCE_SOURCE_DIR}/threadpool.cpp
-    ${HCE_SOURCE_DIR}/transmit.cpp
     ${HCE_SOURCE_DIR}/service.cpp
     ${HCE_SOURCE_DIR}/lifecycle.cpp
-    ${HCE_SOURCE_DIR}/module.cpp
     ${HCE_SOURCE_DIR}/config.cpp
+    ${HCE_SOURCE_DIR}/transmit.cpp
+    ${HCE_SOURCE_DIR}/network.cpp
+    ${HCE_SOURCE_DIR}/network/interface.cpp
+    ${HCE_SOURCE_DIR}/network/socket.cpp
+)
+
+set(HCE_MODULE_HEADER_FILES
+    ${HCE_INCLUDE_DIR}/hce/module.hpp 
+)
+
+set(HCE_MODULE_SOURCE_FILES
+    ${HCE_SOURCE_DIR}/module.cpp
+)
+
+set(HCE_NETWORK_HEADER_FILES
+    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
+    ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
+)
+
+set(HCE_NETWORK_SOURCE_FILES
+    ${HCE_SOURCE_DIR}/codec/base64.cpp
+    ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
+)
+
+set(HCE_SHAREDMEMORY_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hce/sharedmemory.hpp
+)
+
+set(HCE_SHAREDMEMORY_SOURCE_FILES
+    ${HCE_SOURCE_DIR}/sharedmemory.cpp
 )
 
 # Compile unit tests with or without time sensitive tests (which take a long 
@@ -191,25 +209,39 @@ while(i LESS len)
 endwhile()
 
 if(BUILD_SHARED_LIBS)
-    add_library(hce SHARED ${HCE_HEADER_FILES} ${HCE_SOURCE_FILES})
+    add_library(hce-core SHARED ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
+    add_library(hce-module SHARED ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
+    add_library(hce-network SHARED ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
+    add_library(hce-sharedmemory SHARED ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
 else()
-    add_library(hce STATIC ${HCE_HEADER_FILES} ${HCE_SOURCE_FILES})
+    add_library(hce-core STATIC ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
+    add_library(hce-module STATIC ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
+    add_library(hce-network STATIC ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
+    add_library(hce-sharedmemory STATIC ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
 endif()
 
+target_link_libraries(hce-module PUBLIC hce-core)
+target_link_libraries(hce-network PUBLIC hce-core)
+target_link_libraries(hce-sharedmemory PUBLIC hce-core hce-network)
+
 # Apply the shared/static setting
-set_target_properties(hce PROPERTIES
+set_target_properties(hce-core PROPERTIES
+    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+)
+set_target_properties(hce-module PROPERTIES
+    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+)
+set_target_properties(hce-network PROPERTIES
+    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+)
+set_target_properties(hce-sharedmemory PROPERTIES
     POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
 )
 
-# optionally enable unity build for faster compilation and greater optimization
-option(HCE_UNITY_BUILD "Enable unity builds for faster compilation" OFF)
-if(HCE_UNITY_BUILD)
-    set(CMAKE_UNITY_BUILD ON)
-    set_target_properties(hce PROPERTIES UNITY_BUILD ON)
-else()
-    set(CMAKE_UNITY_BUILD OFF)
-    set_target_properties(hce PROPERTIES UNITY_BUILD OFF)
-endif()
+add_library(hce::core ALIAS hce-core)
+add_library(hce::module ALIAS hce-module)
+add_library(hce::network ALIAS hce-network)
+add_library(hce::sharedmemory ALIAS hce-sharedmemory)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(STD_LIB "stdc++")
@@ -217,12 +249,27 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(STD_LIB "stdc++")
 endif()
 
-target_link_libraries(hce PRIVATE ${STD_LIB})
-target_include_directories(hce PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_compile_definitions(hce PRIVATE ${HCE_COMPILE_DEFINES})
+target_link_libraries(hce-core PRIVATE ${STD_LIB})
+target_link_libraries(hce-module PRIVATE ${STD_LIB})
+target_link_libraries(hce-network PRIVATE ${STD_LIB})
+target_link_libraries(hce-sharedmemory PRIVATE ${STD_LIB})
+target_include_directories(hce-core PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+target_include_directories(hce-module PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+target_include_directories(hce-network PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+target_include_directories(hce-sharedmemory PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+target_compile_definitions(hce-core PRIVATE ${HCE_COMPILE_DEFINES})
+target_compile_definitions(hce-module PRIVATE ${HCE_COMPILE_DEFINES})
+target_compile_definitions(hce-network PRIVATE ${HCE_COMPILE_DEFINES})
+target_compile_definitions(hce-sharedmemory PRIVATE ${HCE_COMPILE_DEFINES})
 
-SplitOnWhitespace("${HCE_HEADER_FILES}" PRETTY_HCE_HEADER_FILES)
-SplitOnWhitespace("${HCE_SOURCE_FILES}" PRETTY_HCE_SOURCE_FILES)
+SplitOnWhitespace("${HCE_CORE_HEADER_FILES}" PRETTY_HCE_CORE_HEADER_FILES)
+SplitOnWhitespace("${HCE_MODULE_HEADER_FILES}" PRETTY_HCE_MODULE_HEADER_FILES)
+SplitOnWhitespace("${HCE_NETWORK_HEADER_FILES}" PRETTY_HCE_NETWORK_HEADER_FILES)
+SplitOnWhitespace("${HCE_SHAREDMEMORY_HEADER_FILES}" PRETTY_HCE_SHARED_MEMORY_HEADER_FILES)
+SplitOnWhitespace("${HCE_CORE_SOURCE_FILES}" PRETTY_HCE_CORE_SOURCE_FILES)
+SplitOnWhitespace("${HCE_MODULE_SOURCE_FILES}" PRETTY_HCE_MODULE_SOURCE_FILES)
+SplitOnWhitespace("${HCE_NETWORK_SOURCE_FILES}" PRETTY_HCE_NETWORK_SOURCE_FILES)
+SplitOnWhitespace("${HCE_SHAREDMEMORY_SOURCE_FILES}" PRETTY_HCE_SHAREDMEMORY_SOURCE_FILES)
 SplitOnWhitespace("${HCE_COMPILE_DEFINES}" PRETTY_HCE_COMPILE_DEFINES)
 
 message("-- HCE LIBRARY -- ")
@@ -230,15 +277,52 @@ message("CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
 message("CMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
 message("BUILD_SHARED_LIBS=${BUILD_SHARED_LIBS}")
 message("TIME_SENSITIVE_TESTS_ENABLED=${TIME_SENSITIVE_TESTS_ENABLED}")
-message("-- HCE LIBRARY HEADERS -- ")
 
-foreach(item IN LISTS PRETTY_HCE_HEADER_FILES)
+message("-- HCE CORE LIBRARY HEADERS -- ")
+
+foreach(item IN LISTS PRETTY_HCE_CORE_HEADER_FILES)
     message("${item}")
 endforeach()
 
-message("-- HCE LIBRARY SOURCES -- ")
+message("-- HCE CORE LIBRARY SOURCES -- ")
 
-foreach(item IN LISTS PRETTY_HCE_SOURCE_FILES)
+foreach(item IN LISTS PRETTY_HCE_CORE_SOURCE_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE MODULE LIBRARY HEADERS -- ")
+
+foreach(item IN LISTS PRETTY_HCE_MODULE_HEADER_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE MODULE LIBRARY SOURCES -- ")
+
+foreach(item IN LISTS PRETTY_HCE_MODULE_SOURCE_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE NETWORK LIBRARY HEADERS -- ")
+
+foreach(item IN LISTS PRETTY_HCE_NETWORK_HEADER_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE NETWORK LIBRARY SOURCES -- ")
+
+foreach(item IN LISTS PRETTY_HCE_NETWORK_SOURCE_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE SHAREDMEMORY LIBRARY HEADERS -- ")
+
+foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_HEADER_FILES)
+    message("${item}")
+endforeach()
+
+message("-- HCE SHAREDMEMORY LIBRARY SOURCES -- ")
+
+foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_SOURCE_FILES)
     message("${item}")
 endforeach()
 
@@ -248,22 +332,62 @@ foreach(item IN LISTS PRETTY_HCE_COMPILE_DEFINES)
     message("${item}")
 endforeach()
 
-# hce c shim library
-set(HCEC_HEADER_FILES 
-    ${HCE_INCLUDE_DIR}/hcec/hcec.h
+# hce c shim libraries
+set(HCEC_CORE_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec-detail.hpp
+    ${HCE_INCLUDE_DIR}/hcec/hcec-core.h
 )
 
-set(HCEC_SOURCE_FILES 
-    ${HCE_SOURCE_DIR}/hcec/hcec.cpp 
+set(HCEC_CORE_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec-detail.cpp 
+    ${HCE_SOURCE_DIR}/hcec/hcec-core.cpp 
+)
+
+set(HCEC_MODULE_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec-module.h
+)
+
+set(HCEC_MODULE_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec-module.cpp 
+)
+
+set(HCEC_NETWORK_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec-network.h
+)
+
+set(HCEC_NETWORK_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec-network.cpp 
+)
+
+set(HCEC_SHAREDMEMORY_HEADER_FILES 
+    ${HCE_INCLUDE_DIR}/hcec/hcec-sharedmemory.h
+)
+
+set(HCEC_SHAREDMEMORY_SOURCE_FILES 
+    ${HCE_SOURCE_DIR}/hcec/hcec-sharedmemory.cpp 
 )
 
 if(BUILD_SHARED_LIBS)
-    add_library(hcec SHARED ${HCEC_HEADER_FILES} ${HCEC_SOURCE_FILES})
+    add_library(hcec-core SHARED ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
+    add_library(hcec-module SHARED ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
+    add_library(hcec-network SHARED ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
+    add_library(hcec-sharedmemory SHARED ${HCEC_SHAREDMEMORY_HEADER_FILES} ${HCEC_SHAREDMEMORY_SOURCE_FILES})
 else()
-    add_library(hcec STATIC ${HCEC_HEADER_FILES} ${HCEC_SOURCE_FILES})
+    add_library(hcec-core STATIC ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
+    add_library(hcec-module STATIC ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
+    add_library(hcec-network STATIC ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
+    add_library(hcec-sharedmemory STATIC ${HCEC_STATICMEMORY_HEADER_FILES} ${HCEC_STATICMEMORY_SOURCE_FILES})
 endif()
 
-target_link_libraries(hcec PUBLIC hce)
+target_link_libraries(hcec-core PUBLIC hce-core)
+target_link_libraries(hcec-module PUBLIC hcec-core hce-module)
+target_link_libraries(hcec-network PUBLIC hcec-core hce-network)
+target_link_libraries(hcec-sharedmemory PUBLIC hcec-network hce-sharedmemory)
+
+add_library(hcec::core ALIAS hcec-core)
+add_library(hcec::module ALIAS hcec-module)
+add_library(hcec::network ALIAS hcec-network)
+add_library(hcec::sharedmemory ALIAS hcec-sharedmemory)
 
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 

@@ -2,11 +2,23 @@
 //Author: Blayne Dennis 
 #include <thread>
 
+#include <chrono>
+#include <iostream>
+#include <iomanip>
+#include <cstring>
+#include <vector>
+#include <algorithm>
+#include <cmath>
+#include <array>
+#include <span>
+
 #include "hce/atomic.hpp"
 #include "hce/list.hpp"
 #include "hce/core.hpp"
 #include "hce/channel.hpp"
 #include "hce/threadpool.hpp"
+#include "hce/network.hpp"
+#include "hce/sharedmemory.hpp"
 
 #include <gtest/gtest.h>  
 #include "test_helpers.hpp"
@@ -291,19 +303,6 @@ TEST(comparison_system_thread_simple_communication_over_mutex_channel, 16x_core_
 // round-trips. Timing excludes connection setup for IPC/TCP.
 //==============================================================================
 
-#include <chrono>
-#include <iostream>
-#include <iomanip>
-#include <cstring>
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <array>
-#include <span>
-
-#include "hce/network.hpp"
-#include "hce/interprocess.hpp"
-
 namespace test {
 
 /// POD message used by every mechanism in the suite.
@@ -386,20 +385,20 @@ double bench_system_thread_channel() {
 
 hce::co<void> shm_host_side(
     hce::network::acceptor acc,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out)
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>>& out)
 {
     auto tcp = co_await acc.accept();
     if (!tcp) {
         out.push(hce::unexpected(tcp.error()));
         co_return;
     }
-    auto conn = co_await hce::schedule(hce::interprocess::host(std::move(tcp.value()), {}));
+    auto conn = co_await hce::schedule(hce::sharedmemory::host(std::move(tcp.value()), {}));
     out.push(std::move(conn));
 }
 
 hce::co<void> shm_join_side(
     hce::network::address addr,
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out)
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>>& out)
 {
     auto& net = hce::service<hce::network>::get();
     auto tcp = co_await net.connect(addr);
@@ -407,13 +406,13 @@ hce::co<void> shm_join_side(
         out.push(hce::unexpected(tcp.error()));
         co_return;
     }
-    auto conn = co_await hce::schedule(hce::interprocess::join(std::move(tcp.value())));
+    auto conn = co_await hce::schedule(hce::sharedmemory::join(std::move(tcp.value())));
     out.push(std::move(conn));
 }
 
 
 
-hce::co<void> shm_peer(hce::interprocess::connection join_conn) {
+hce::co<void> shm_peer(hce::sharedmemory::connection join_conn) {
     std::array<std::byte, sizeof(PodMessage)> buf{};
     for (std::uint64_t i = 0; i < kRoundTrips; ++i) {
         auto r = co_await join_conn.recv_all(std::span(buf));
@@ -423,8 +422,8 @@ hce::co<void> shm_peer(hce::interprocess::connection join_conn) {
 }
 
 hce::co<void> shm_transfer(
-    hce::interprocess::connection host_conn,
-    hce::interprocess::connection join_conn,
+    hce::sharedmemory::connection host_conn,
+    hce::sharedmemory::connection join_conn,
     test::queue<double>& done)
 {
     auto peer = hce::schedule(shm_peer(std::move(join_conn)));
@@ -465,8 +464,8 @@ double bench_shared_memory() {
     }
     if (port == 0) return -1.0;
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
 
     auto host_awt = hce::schedule(shm_host_side(std::move(acc), host_q));
     auto join_awt = hce::schedule(shm_join_side(
@@ -711,7 +710,7 @@ void print_large_comparison(const std::vector<LargeBenchResult>& results,
 // Shared-memory large transfer
 // ---------------------------------------------------------------------------
 
-hce::co<void> shm_large_peer(hce::interprocess::connection join_conn,
+hce::co<void> shm_large_peer(hce::sharedmemory::connection join_conn,
                              size_t payload,
                              uint64_t rounds) {
     std::vector<std::byte> buf(payload);
@@ -722,8 +721,8 @@ hce::co<void> shm_large_peer(hce::interprocess::connection join_conn,
     }
 }
 
-hce::co<void> shm_large_transfer(hce::interprocess::connection host_conn,
-                                 hce::interprocess::connection join_conn,
+hce::co<void> shm_large_transfer(hce::sharedmemory::connection host_conn,
+                                 hce::sharedmemory::connection join_conn,
                                  size_t payload,
                                  uint64_t rounds,
                                  test::queue<double>& done) {
@@ -764,8 +763,8 @@ double bench_shared_memory_large(size_t payload, uint64_t rounds) {
     }
     if (port == 0) return -1.0;
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
 
     auto host_awt = hce::schedule(shm_host_side(std::move(acc), host_q));
     auto join_awt = hce::schedule(shm_join_side(
@@ -1093,19 +1092,19 @@ void print_bulk_comparison(const std::vector<BulkResult>& results,
 // ---------------------------------------------------------------------------
 
 hce::co<void> shm_bulk_host(hce::network::acceptor acc,
-                           hce::interprocess::config cfg,
-                           test::queue<hce::expected<hce::interprocess::connection, std::error_code>>& out) {
+                           hce::sharedmemory::config cfg,
+                           test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>>& out) {
     auto tcp = co_await acc.accept();
     if (!tcp) {
         out.push(hce::unexpected(tcp.error()));
         co_return;
     }
     auto conn = co_await hce::schedule(
-        hce::interprocess::host(std::move(tcp.value()), cfg));
+        hce::sharedmemory::host(std::move(tcp.value()), cfg));
     out.push(std::move(conn));
 }
 
-hce::co<void> shm_bulk_consumer(hce::interprocess::connection conn,
+hce::co<void> shm_bulk_consumer(hce::sharedmemory::connection conn,
                                 size_t payload,
                                 uint64_t count) {
     std::vector<std::byte> buf(payload);
@@ -1115,8 +1114,8 @@ hce::co<void> shm_bulk_consumer(hce::interprocess::connection conn,
     }
 }
 
-hce::co<void> shm_bulk_transfer(hce::interprocess::connection host_conn,
-                                hce::interprocess::connection join_conn,
+hce::co<void> shm_bulk_transfer(hce::sharedmemory::connection host_conn,
+                                hce::sharedmemory::connection join_conn,
                                 size_t payload,
                                 uint64_t count,
                                 test::queue<double>& done) {
@@ -1156,11 +1155,11 @@ double bench_shm_bulk(size_t payload, uint64_t count) {
     if (port == 0) return -1.0;
 
     // 4 MiB ring so the producer can stay ahead of the consumer.
-    hce::interprocess::config cfg;
+    hce::sharedmemory::config cfg;
     cfg.ring_bytes = 8u << 20;
 
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> host_q;
-    test::queue<hce::expected<hce::interprocess::connection, std::error_code>> join_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
 
     auto host_awt = hce::schedule(shm_bulk_host(std::move(acc), cfg, host_q));
     auto join_awt = hce::schedule(shm_join_side(
