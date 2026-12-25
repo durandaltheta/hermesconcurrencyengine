@@ -105,13 +105,13 @@ TEST(synchronization, barrier_arrive_and_drop_thread) {
     EXPECT_EQ(completions.load(), 1);
 }
 
-TEST(synchronization, barrier_callable_on_arrive_thread) {
-    std::atomic<int> calls{0};
-    hce::barrier<> bar(1);
+TEST(synchronization, barrier_completion_on_arrive_thread) {
+    std::atomic<int> completions{0};
+    hce::barrier<> bar(1, [&]{ ++completions; });
 
-    auto awt = bar.arrive(1, [&]{ ++calls; });
+    auto awt = bar.arrive(1);
     join(std::move(awt));
-    EXPECT_EQ(calls.load(), 1);
+    EXPECT_EQ(completions.load(), 1);
 }
 
 // ============================================================================

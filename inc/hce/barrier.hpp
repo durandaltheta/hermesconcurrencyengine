@@ -14,11 +14,6 @@
 #include "hce/scheduler.hpp"
 
 namespace hce {
-namespace detail {
-struct empty_callable {
-    void operator()() const {}
-};
-}
 
 /**
  @brief Reusable barrier for coordinating a known number of threads / coroutines across phases.
@@ -27,8 +22,6 @@ struct empty_callable {
  - Template parameter LOCK selects the internal synchronization primitive (default hce::spinlock).
  - The completion function is type-erased as std::function<void()> so any callable can be supplied
    without spelling its type. An empty completion is a no-op.
- - arrive / wait / arrive_and_wait / arrive_and_drop take an optional CALLABLE that is invoked
-   under the LOCK immediately before waiters are unblocked (or before this caller proceeds).
  - Methods that may block return hce::awt<T> and can be co_awaited.
  - Waiting is implemented by parking the waiter’s awaitable interface in an internal list.
    When a phase completes the lock is released and the parked interfaces are resumed.
@@ -94,13 +87,10 @@ struct barrier {
      If this arrival completes the current phase the completion function is invoked
      and all waiters for the phase are resumed (after the lock is released).
      @param n Number of arrivals to count (default 1).
-     @param callable Invoked under the lock immediately before waiters are resumed
-                     when this call completes the phase. Defaults to a no-op.
      @return An awaitable that yields an arrival_token for the phase that was arrived at.
              The token can later be passed to wait().
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<arrival_token> arrive(std::ptrdiff_t n = 1, CALLABLE&& callable = CALLABLE{}) {
+    hce::awt<arrival_token> arrive(std::ptrdiff_t n = 1) {
         arrival_token token;
         std::vector<hce::awaitable::interface*> to_wake;
         {
@@ -108,7 +98,6 @@ struct barrier {
             arrived_ += n;
             token.phase = phase_;
             if (arrived_ >= expected_) {
-                callable();
                 if (completion_) completion_();
                 arrived_ = 0;
                 ++phase_;
@@ -127,27 +116,20 @@ struct barrier {
      If the phase has already completed the call returns a ready awaitable.
      Otherwise the caller is parked until the phase completes.
      @param arrival Token previously obtained from arrive().
-     @param callable Invoked under the lock immediately before this caller is unblocked.
-                     Defaults to a no-op.
      @return An awaitable that becomes ready when the corresponding phase has completed.
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<void> wait(arrival_token&& arrival, CALLABLE&& callable = CALLABLE{}) const {
-        return hce::awt<void>(new wait_awt<std::decay_t<CALLABLE>>(
-            const_cast<barrier*>(this), std::move(arrival), std::forward<CALLABLE>(callable)));
+    hce::awt<void> wait(arrival_token&& arrival) const {
+        return hce::awt<void>(new wait_awt(
+            const_cast<barrier*>(this), std::move(arrival)));
     }
 
     /**
      @brief Arrive and then wait for the current phase to complete.
      Equivalent to arrive() followed by wait() on the resulting token, but performed
      so that the arrival and the decision to wait are consistent under the lock.
-     @param callable Invoked under the lock immediately before this caller is unblocked
-                     (or before waiters are resumed if this arrival completes the phase).
-                     Defaults to a no-op.
      @return An awaitable that becomes ready when the phase has completed.
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<void> arrive_and_wait(CALLABLE&& callable = CALLABLE{}) {
+    hce::awt<void> arrive_and_wait() {
         arrival_token token;
         std::vector<hce::awaitable::interface*> to_wake;
         {
@@ -155,7 +137,6 @@ struct barrier {
             arrived_ += 1;
             token.phase = phase_;
             if (arrived_ >= expected_) {
-                callable();
                 if (completion_) completion_();
                 arrived_ = 0;
                 ++phase_;
@@ -166,7 +147,7 @@ struct barrier {
             }
         }
         for (auto* w : to_wake) w->resume(nullptr);
-        return wait(std::move(token), std::forward<CALLABLE>(callable));
+        return wait(std::move(token));
     }
 
     /**
@@ -174,17 +155,13 @@ struct barrier {
      Decrements the expected count for all subsequent phases. If the drop causes
      the current phase to complete, the completion function is invoked and waiters
      are resumed.
-     @param callable Invoked under the lock before any phase completion / unblocking.
-                     Defaults to a no-op.
      @return A ready awaitable.
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<void> arrive_and_drop(CALLABLE&& callable = CALLABLE{}) {
+    hce::awt<void> arrive_and_drop() {
         std::vector<hce::awaitable::interface*> to_wake;
         {
             std::lock_guard<LOCK> lk(lock_);
             if (expected_ > 0) --expected_;
-            callable();
             if (arrived_ >= expected_ && expected_ > 0) {
                 if (completion_) completion_();
                 arrived_ = 0;
@@ -229,36 +206,29 @@ private:
         hce::lockfree lf_;
     };
 
-    template <typename CALLABLE>
     struct wait_awt :
         hce::awaitable::lockable<LOCK, hce::awt_interface<void>>
     {
-        wait_awt(barrier* parent, arrival_token&& token, CALLABLE&& c) :
+        wait_awt(barrier* parent, arrival_token&& token) :
             hce::awaitable::lockable<LOCK, hce::awt_interface<void>>(
                 parent->lock_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
             parent_(parent),
-            token_(std::move(token)),
-            callable_(std::forward<CALLABLE>(c)) {}
+            token_(std::move(token)) {}
 
         bool on_ready() {
             if (parent_->phase_ > token_.phase) {
-                callable_();
                 return true;
             }
             parent_->parked_.push_back(this);
             return false;
         }
 
-        void on_resume(void*) {
-            // Called under the lock by resume() (policy::lock).
-            callable_();
-        }
+        void on_resume(void*) {}
 
         barrier* parent_;
         arrival_token token_;
-        CALLABLE callable_;
     };
 
     mutable LOCK lock_;
