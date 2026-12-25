@@ -26,7 +26,7 @@ namespace hce {
 
  @tparam LOCK Internal lockable.
  */
-template <typename LOCK = hce::spinlock>
+template <std::ptrdiff_t least_max_value = /* impl here */, typename LOCK = hce::spinlock>
 struct counting_semaphore {
     explicit counting_semaphore(std::ptrdiff_t desired);
     ~counting_semaphore();
