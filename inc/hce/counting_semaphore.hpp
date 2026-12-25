@@ -17,6 +17,12 @@
 #include "hce/id.hpp"
 
 namespace hce {
+namespace detail {
+struct empty_callable {
+    void operator()() const {}
+};
+}
+
 
 /**
  @brief Counting semaphore.
@@ -63,7 +69,7 @@ struct counting_semaphore {
      @brief Increment the counter by update and unblock up to that many waiters.
      CALLABLE is invoked under LOCK before any waiters are unblocked.
      */
-    template <typename CALLABLE = decltype([]{})>
+    template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> release(std::ptrdiff_t update = 1, CALLABLE&& callable = CALLABLE{}) {
         return hce::schedule(release_impl(this, update, std::forward<CALLABLE>(callable)));
     }
@@ -72,7 +78,7 @@ struct counting_semaphore {
      @brief Decrement the counter or block until it can.
      CALLABLE is invoked under LOCK immediately before this caller is unblocked.
      */
-    template <typename CALLABLE = decltype([]{})>
+    template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> acquire(CALLABLE&& callable = CALLABLE{}) { 
         return hce::schedule(acquire_impl(this, std::forward<CALLABLE>(callable)));
     }
@@ -94,7 +100,7 @@ struct counting_semaphore {
      Returns true if acquired.
      CALLABLE invoked under LOCK before unblocking this caller on success.
      */
-    template <typename Rep, typename Period, typename CALLABLE = decltype([]{})>
+    template <typename Rep, typename Period, typename CALLABLE = hce::detail::empty_callable>
     hce::awt<bool> try_acquire_for(const std::chrono::duration<Rep, Period>& rel_time,
                                    CALLABLE&& callable = CALLABLE{}) {
         return hce::schedule(try_acquire_for_impl(
@@ -104,7 +110,7 @@ struct counting_semaphore {
     /**
      @brief Try to acquire, blocking until abs_time.
      */
-    template <typename Clock, typename Duration, typename CALLABLE = decltype([]{})>
+    template <typename Clock, typename Duration, typename CALLABLE = hce::detail::empty_callable>
     hce::awt<bool> try_acquire_until(const std::chrono::time_point<Clock, Duration>& abs_time,
                                      CALLABLE&& callable = CALLABLE{}) {
         return hce::schedule(try_acquire_until_impl(
