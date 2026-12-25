@@ -57,7 +57,7 @@ set(HCE_CORE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/condition_variable.hpp
     ${HCE_INCLUDE_DIR}/hce/latch.hpp
     ${HCE_INCLUDE_DIR}/hce/barrier.hpp
-    ${HCE_INCLUDE_DIR}/hce/semaphore.hpp
+    ${HCE_INCLUDE_DIR}/hce/counting_semaphore.hpp
     ${HCE_INCLUDE_DIR}/hce/synchronized_list.hpp
     ${HCE_INCLUDE_DIR}/hce/coroutine.hpp
     ${HCE_INCLUDE_DIR}/hce/awaitable.hpp
@@ -87,10 +87,6 @@ set(HCE_CORE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/channel.cpp
     ${HCE_SOURCE_DIR}/blocking.cpp
     ${HCE_SOURCE_DIR}/mutex.cpp
-    ${HCE_SOURCE_DIR}/condition_variable.cpp
-    ${HCE_SOURCE_DIR}/latch.cpp
-    ${HCE_SOURCE_DIR}/barrier.cpp
-    ${HCE_SOURCE_DIR}/semaphore.cpp
     ${HCE_SOURCE_DIR}/timer.cpp 
     ${HCE_SOURCE_DIR}/thread.cpp
     ${HCE_SOURCE_DIR}/threadpool.cpp

@@ -1,6 +1,6 @@
-#include "hce/synchronization.hpp"
+#include "hce/mutex.hpp"
 
-hce::detail::sync::done::done() :
+hce::detail::mutex::done::done() :
     hce::awaitable::lockable<
         hce::lockfree,
         hce::awt_interface<void>>(
@@ -9,5 +9,5 @@ hce::detail::sync::done::done() :
             hce::awaitable::resume::policy::lock)
 { }
 
-bool hce::detail::sync::done::on_ready() { return true; }
-void hce::detail::sync::done::on_resume(void* m) { }
+bool hce::detail::mutex::done::on_ready() { return true; }
+void hce::detail::mutex::done::on_resume(void* m) { }

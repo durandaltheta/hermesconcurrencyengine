@@ -10,6 +10,13 @@
 #include "hce/blocking.hpp"
 
 namespace hce {
+namespace mutex {
+
+template <typename LOCKABLE>
+hce::awt<void> lock(LOCKABLE& l);
+
+}
+
 namespace detail {
 namespace mutex {
 
@@ -38,9 +45,6 @@ hce::co<void> construct_unique_lock(UNIQUE_LOCKABLE* ul, LOCKABLE* l) {
 } // detail
 
 namespace mutex {
-
-template <typename LOCKABLE>
-hce::awt<void> lock(LOCKABLE& l);
 
 /**
  @brief a simple way to acquire any atomic lockable object 

@@ -1,6 +1,7 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis 
-#include "hce/synchronization.hpp"
+#include "hce/mutex.hpp"
+#include "hce/condition_variable.hpp"
 
 #include <mutex>
 #include <condition_variable>

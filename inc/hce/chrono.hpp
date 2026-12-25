@@ -28,7 +28,7 @@ using months = std::chrono::months;
 using years = std::chrono::years;
 
 /// acquire the current time using the library designated clock 
-static inline hce::time_point now() {
+static inline hce::chrono::time_point now() {
     return std::chrono::steady_clock::now();
 }
 
