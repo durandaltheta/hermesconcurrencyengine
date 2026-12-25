@@ -1,6 +1,8 @@
 //SPDX-License-Identifier: MIT
+#include "hce/coroutine.hpp"
 //Author: Blayne Dennis 
-#include "hce/synchronization.hpp"
+#include "hce/mutex.hpp"
+#include "hce/condition_variable.hpp"
 
 #include <mutex>
 #include <condition_variable>
@@ -26,6 +28,15 @@ auto time_call(F&& f) {
     auto start = std::chrono::steady_clock::now();
     f();
     return std::chrono::steady_clock::now() - start;
+}
+
+// Run a coroutine to completion on a fresh scheduler
+template <typename CoroFactory>
+void run_co(CoroFactory&& factory) {
+    auto lf = hce::scheduler::make();
+    auto& sch = lf->get_scheduler();
+    auto awt = sch.schedule(factory());
+    join(std::move(awt));
 }
 
 } // namespace
@@ -236,206 +247,6 @@ TEST(synchronization, unique_lock_try_lock_until_timeout) {
 }
 
 // ============================================================================
-// condition_variable::wait (no timeout)
-// ============================================================================
-
-TEST(synchronization, cv_wait) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(5ms);
-        cv.notify_one();
-    });
-
-    {
-        auto awt = hce::condition_variable::wait(cv, lk);
-        join(std::move(awt));
-        // still owns the lock after wait returns
-        EXPECT_TRUE(lk.owns_lock());
-    }
-
-    notifier.join();
-}
-
-TEST(synchronization, cv_wait_predicate) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-    std::atomic<bool> ready{false};
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(5ms);
-        ready = true;
-        cv.notify_one();
-    });
-
-    {
-        auto awt = hce::condition_variable::wait(cv, lk, [&] { return ready.load(); });
-        join(std::move(awt));
-        EXPECT_TRUE(ready);
-        EXPECT_TRUE(lk.owns_lock());
-    }
-
-    notifier.join();
-}
-
-// ============================================================================
-// condition_variable::wait_for
-// ============================================================================
-
-TEST(synchronization, cv_wait_for_notified) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(3ms);
-        cv.notify_one();
-    });
-
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_for(cv, lk, 50ms);
-        join(std::move(awt));
-    });
-
-    notifier.join();
-    EXPECT_LT(elapsed, 30ms); // notified early
-    EXPECT_TRUE(lk.owns_lock());
-}
-
-TEST(synchronization, cv_wait_for_timeout) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_for(cv, lk, 8ms);
-        join(std::move(awt));
-    });
-
-    EXPECT_GE(elapsed, 6ms);
-    EXPECT_LT(elapsed, 40ms);
-    EXPECT_TRUE(lk.owns_lock());
-}
-
-TEST(synchronization, cv_wait_for_predicate_notified) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-    std::atomic<bool> ready{false};
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(3ms);
-        ready = true;
-        cv.notify_one();
-    });
-
-    {
-        auto awt = hce::condition_variable::wait_for(cv, lk, 50ms, [&] { return ready.load(); });
-        join(std::move(awt));
-        EXPECT_TRUE(ready);
-    }
-
-    notifier.join();
-}
-
-TEST(synchronization, cv_wait_for_predicate_timeout) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-    std::atomic<bool> ready{false};
-
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_for(cv, lk, 8ms, [&] { return ready.load(); });
-        join(std::move(awt));
-    });
-
-    EXPECT_FALSE(ready);
-    EXPECT_GE(elapsed, 6ms);
-    EXPECT_LT(elapsed, 40ms);
-}
-
-// ============================================================================
-// condition_variable::wait_until
-// ============================================================================
-
-TEST(synchronization, cv_wait_until_notified) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(3ms);
-        cv.notify_one();
-    });
-
-    auto deadline = std::chrono::steady_clock::now() + 50ms;
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_until(cv, lk, deadline);
-        join(std::move(awt));
-    });
-
-    notifier.join();
-    EXPECT_LT(elapsed, 30ms);
-}
-
-TEST(synchronization, cv_wait_until_timeout) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-
-    auto deadline = std::chrono::steady_clock::now() + 8ms;
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_until(cv, lk, deadline);
-        join(std::move(awt));
-    });
-
-    EXPECT_GE(elapsed, 6ms);
-    EXPECT_LT(elapsed, 40ms);
-}
-
-TEST(synchronization, cv_wait_until_predicate_notified) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-    std::atomic<bool> ready{false};
-
-    std::thread notifier([&] {
-        std::this_thread::sleep_for(3ms);
-        ready = true;
-        cv.notify_one();
-    });
-
-    auto deadline = std::chrono::steady_clock::now() + 50ms;
-    {
-        auto awt = hce::condition_variable::wait_until(cv, lk, deadline, [&] { return ready.load(); });
-        join(std::move(awt));
-        EXPECT_TRUE(ready);
-    }
-
-    notifier.join();
-}
-
-TEST(synchronization, cv_wait_until_predicate_timeout) {
-    std::mutex mtx;
-    std::condition_variable cv;
-    std::unique_lock<std::mutex> lk(mtx);
-    std::atomic<bool> ready{false};
-
-    auto deadline = std::chrono::steady_clock::now() + 8ms;
-    auto elapsed = time_call([&] {
-        auto awt = hce::condition_variable::wait_until(cv, lk, deadline, [&] { return ready.load(); });
-        join(std::move(awt));
-    });
-
-    EXPECT_FALSE(ready);
-    EXPECT_GE(elapsed, 6ms);
-    EXPECT_LT(elapsed, 40ms);
-}
-
-// ============================================================================
 // Additional coverage: spinlock as LOCKABLE (if interface matches)
 // ============================================================================
 
@@ -448,4 +259,199 @@ TEST(synchronization, mutex_lock_with_spinlock) {
         EXPECT_FALSE(slk.try_lock());
         slk.unlock();
     }
+}
+
+#include "hce/scheduler.hpp"
+
+// ============================================================================
+// mutex::lock — coroutine variants
+// ============================================================================
+
+TEST(synchronization, mutex_lock_immediate_coroutine) {
+    run_co([]() -> hce::co<void> {
+        std::mutex mtx;
+        co_await hce::mutex::lock(mtx);
+        EXPECT_FALSE(mtx.try_lock());
+        mtx.unlock();
+        co_return;
+    });
+}
+
+TEST(synchronization, mutex_lock_contended_coroutine) {
+    std::mutex mtx;
+    mtx.lock();
+
+    std::atomic<bool> acquired{false};
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(5ms);
+        mtx.unlock();
+    });
+
+    run_co([&]() -> hce::co<void> {
+        co_await hce::mutex::lock(mtx);
+        acquired = true;
+        co_return;
+    });
+
+    releaser.join();
+    EXPECT_TRUE(acquired);
+    EXPECT_FALSE(mtx.try_lock());
+    mtx.unlock();
+}
+
+// ============================================================================
+// unique_lock — coroutine variants
+// ============================================================================
+
+TEST(synchronization, unique_lock_lock_immediate_coroutine) {
+    run_co([]() -> hce::co<void> {
+        std::mutex mtx;
+        std::unique_lock<std::mutex> ul(mtx, std::defer_lock);
+        co_await hce::unique_lock::lock(ul);
+        EXPECT_TRUE(ul.owns_lock());
+        ul.unlock();
+        co_return;
+    });
+}
+
+TEST(synchronization, unique_lock_lock_contended_coroutine) {
+    std::mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::mutex> ul(mtx, std::defer_lock);
+
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(5ms);
+        mtx.unlock();
+    });
+
+    run_co([&]() -> hce::co<void> {
+        co_await hce::unique_lock::lock(ul);
+        EXPECT_TRUE(ul.owns_lock());
+        co_return;
+    });
+
+    releaser.join();
+    ul.unlock();
+}
+
+TEST(synchronization, unique_lock_construct_immediate_coroutine) {
+    run_co([]() -> hce::co<void> {
+        std::mutex mtx;
+        std::unique_lock<std::mutex> ul;
+        co_await hce::unique_lock::construct(ul, mtx);
+        EXPECT_TRUE(ul.owns_lock());
+        EXPECT_EQ(ul.mutex(), &mtx);
+        ul.unlock();
+        co_return;
+    });
+}
+
+TEST(synchronization, unique_lock_construct_contended_coroutine) {
+    std::mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::mutex> ul;
+
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(5ms);
+        mtx.unlock();
+    });
+
+    run_co([&]() -> hce::co<void> {
+        co_await hce::unique_lock::construct(ul, mtx);
+        EXPECT_TRUE(ul.owns_lock());
+        co_return;
+    });
+
+    releaser.join();
+    ul.unlock();
+}
+
+TEST(synchronization, unique_lock_try_lock_for_success_coroutine) {
+    std::timed_mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::timed_mutex> ul(mtx, std::defer_lock);
+
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(3ms);
+        mtx.unlock();
+    });
+
+    bool owns = false;
+    run_co([&]() -> hce::co<void> {
+        owns = co_await hce::unique_lock::try_lock_for(ul, 50ms);
+        co_return;
+    });
+
+    releaser.join();
+    EXPECT_TRUE(owns);
+    ul.unlock();
+}
+
+TEST(synchronization, unique_lock_try_lock_for_timeout_coroutine) {
+    std::timed_mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::timed_mutex> ul(mtx, std::defer_lock);
+
+    bool owns = true;
+    run_co([&]() -> hce::co<void> {
+        owns = co_await hce::unique_lock::try_lock_for(ul, 8ms);
+        co_return;
+    });
+
+    EXPECT_FALSE(owns);
+    mtx.unlock();
+}
+
+TEST(synchronization, unique_lock_try_lock_until_success_coroutine) {
+    std::timed_mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::timed_mutex> ul(mtx, std::defer_lock);
+
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(3ms);
+        mtx.unlock();
+    });
+
+    bool owns = false;
+    run_co([&]() -> hce::co<void> {
+        auto deadline = std::chrono::steady_clock::now() + 50ms;
+        owns = co_await hce::unique_lock::try_lock_until(ul, deadline);
+        co_return;
+    });
+
+    releaser.join();
+    EXPECT_TRUE(owns);
+    ul.unlock();
+}
+
+TEST(synchronization, unique_lock_try_lock_until_timeout_coroutine) {
+    std::timed_mutex mtx;
+    mtx.lock();
+
+    std::unique_lock<std::timed_mutex> ul(mtx, std::defer_lock);
+
+    bool owns = true;
+    run_co([&]() -> hce::co<void> {
+        auto deadline = std::chrono::steady_clock::now() + 8ms;
+        owns = co_await hce::unique_lock::try_lock_until(ul, deadline);
+        co_return;
+    });
+
+    EXPECT_FALSE(owns);
+    mtx.unlock();
+}
+
+TEST(synchronization, mutex_lock_with_spinlock_coroutine) {
+    run_co([]() -> hce::co<void> {
+        hce::spinlock slk;
+        co_await hce::mutex::lock(slk);
+        EXPECT_FALSE(slk.try_lock());
+        slk.unlock();
+        co_return;
+    });
 }
