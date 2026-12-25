@@ -26,7 +26,11 @@ set(HCE_UT_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/threadpool_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/comparison_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/blocking_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/synchronization_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/mutex_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/condition_variable_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/latch_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/barrier_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/counting_semaphore_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/base64_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
