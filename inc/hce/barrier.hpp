@@ -5,6 +5,7 @@
 #include <limits>
 #include <utility>
 #include <functional>
+#include <vector>
 
 #include "hce/atomic.hpp"
 #include "hce/awaitable.hpp"
@@ -38,12 +39,15 @@ struct barrier {
     { }
 
     ~barrier() {
-        std::lock_guard<LOCK> lk(lock_);
-        while (!parked_.empty()) {
-            auto* w = parked_.front();
-            parked_.pop();
-            w->resume(nullptr);
+        std::vector<hce::awaitable::interface*> to_wake;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            while (!parked_.empty()) {
+                to_wake.push_back(parked_.front());
+                parked_.pop();
+            }
         }
+        for (auto* w : to_wake) w->resume(nullptr);
     }
 
     barrier(const barrier&) = delete;
@@ -58,6 +62,7 @@ struct barrier {
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<arrival_token> arrive(std::ptrdiff_t n = 1, CALLABLE&& callable = CALLABLE{}) {
         arrival_token token;
+        std::vector<hce::awaitable::interface*> to_wake;
         {
             std::lock_guard<LOCK> lk(lock_);
             arrived_ += n;
@@ -68,12 +73,12 @@ struct barrier {
                 arrived_ = 0;
                 ++phase_;
                 while (!parked_.empty()) {
-                    auto* w = parked_.front();
+                    to_wake.push_back(parked_.front());
                     parked_.pop();
-                    w->resume(nullptr);
                 }
             }
         }
+        for (auto* w : to_wake) w->resume(nullptr);
         return hce::awt<arrival_token>(new token_ready(std::move(token)));
     }
 
@@ -85,9 +90,8 @@ struct barrier {
 
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> arrive_and_wait(CALLABLE&& callable = CALLABLE{}) {
-        // Direct path: arrive under lock then wait on the resulting token.
-        // Avoids an intermediate awt conversion that would force a full co_await.
         arrival_token token;
+        std::vector<hce::awaitable::interface*> to_wake;
         {
             std::lock_guard<LOCK> lk(lock_);
             arrived_ += 1;
@@ -98,17 +102,18 @@ struct barrier {
                 arrived_ = 0;
                 ++phase_;
                 while (!parked_.empty()) {
-                    auto* w = parked_.front();
+                    to_wake.push_back(parked_.front());
                     parked_.pop();
-                    w->resume(nullptr);
                 }
             }
         }
+        for (auto* w : to_wake) w->resume(nullptr);
         return wait(std::move(token), std::forward<CALLABLE>(callable));
     }
 
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> arrive_and_drop(CALLABLE&& callable = CALLABLE{}) {
+        std::vector<hce::awaitable::interface*> to_wake;
         {
             std::lock_guard<LOCK> lk(lock_);
             if (expected_ > 0) --expected_;
@@ -118,12 +123,12 @@ struct barrier {
                 arrived_ = 0;
                 ++phase_;
                 while (!parked_.empty()) {
-                    auto* w = parked_.front();
+                    to_wake.push_back(parked_.front());
                     parked_.pop();
-                    w->resume(nullptr);
                 }
             }
         }
+        for (auto* w : to_wake) w->resume(nullptr);
         return hce::awt<void>(new void_ready);
     }
 
@@ -180,6 +185,7 @@ private:
         }
 
         void on_resume(void*) {
+            // Called under the lock by resume() (policy::lock).
             callable_();
         }
 
