@@ -24,7 +24,7 @@ HCE synchronization objects avoid this in two ways:
    They try the non-blocking path first. If that fails they offload the blocking work to an `hce::block` worker and return an `hce::awt<T>` that the coroutine can `co_await`. The scheduler thread is free to run other work while the worker blocks.
 
 2. **Native HCE primitives** (`hce::latch`, `hce::barrier`, `hce::counting_semaphore`).  
-   These park the waiting coroutine’s awaitable interface and resume it when the condition is met. They do not use timers or blocking workers for the wait itself. The returned `hce::awt<T>` is either immediately ready or suspends the caller until it is resumed.
+   Untimed waiting parks the waiting coroutine’s awaitable interface and resumes it when the condition is met. No timers or blocking workers are used for the untimed path. Timed operations on the semaphore use the timer service (with registration under the lock to avoid lost wakeups). The returned `hce::awt<T>` is either immediately ready or suspends the caller until it is resumed.
 
 In both cases the public API returns `hce::awt<T>`. From a coroutine you `co_await` it. From a normal thread you can let the awaitable go out of scope (its destructor joins) or convert it to the result type.
 
@@ -232,7 +232,7 @@ hce::co<void> worker() {
 }
 ```
 
-Waiting operations are implemented with shim coroutines that use the timer service for cancellation and timeouts. Immediate success paths do not start a timer.
+Untimed `acquire` parks the awaitable interface (no timer). Timed variants use the timer service; the timer sid is registered under the lock after a re-check of the count so a concurrent `release` cannot be lost. Immediate success paths never start a timer.
 
 ## Choosing a primitive
 

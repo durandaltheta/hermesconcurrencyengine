@@ -7,6 +7,7 @@
 #include <mutex>
 #include <limits>
 #include <utility>
+#include <vector>
 
 #include "hce/atomic.hpp"
 #include "hce/awaitable.hpp"
@@ -34,9 +35,11 @@ struct empty_callable {
  - All of them take an optional CALLABLE invoked under the LOCK before unblocking acquirers
    (or before this caller is unblocked).
  - Methods that may block return hce::awt<T>.
- - Waiting operations are implemented via shim coroutines scheduled with hce::schedule().
-   The shim starts a timer, stores its sid in a private list (for cancellation), registers
-   state, co_awaits the timer awaitable, then inspects state to produce the result.
+ - Untimed waiting is implemented by parking the waiter’s awaitable interface in an internal list.
+   When release() makes a count available the lock is released and the parked interfaces are resumed.
+   No timers are used for the untimed path.
+ - Timed waiting uses the timer service. Registration of the timer sid is performed under the lock
+   with a re-check of the count so that a concurrent release cannot be lost.
 
  @tparam least_max_value The least maximum value of the counter.
  @tparam LOCK Internal lockable.
@@ -47,13 +50,20 @@ struct counting_semaphore {
     explicit counting_semaphore(std::ptrdiff_t desired) : count_(desired) { }
 
     ~counting_semaphore() {
-        std::lock_guard<LOCK> lk(lock_);
-        // Cancel any outstanding timers so their shim coroutines can finish.
-        while (!pending_timers_.empty()) {
-            auto sid = pending_timers_.front();
-            pending_timers_.pop();
-            hce::timer::cancel(sid);
+        std::vector<hce::awaitable::interface*> to_wake;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            while (!parked_.empty()) {
+                to_wake.push_back(parked_.front());
+                parked_.pop();
+            }
+            while (!pending_timers_.empty()) {
+                auto sid = pending_timers_.front();
+                pending_timers_.pop();
+                hce::timer::cancel(sid);
+            }
         }
+        for (auto* w : to_wake) w->resume(nullptr);
     }
 
     counting_semaphore(const counting_semaphore&) = delete;
@@ -68,19 +78,44 @@ struct counting_semaphore {
     /**
      @brief Increment the counter by update and unblock up to that many waiters.
      CALLABLE is invoked under LOCK before any waiters are unblocked.
+     Untimed waiters are resumed directly; timed waiters are woken by cancelling their timers.
      */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> release(std::ptrdiff_t update = 1, CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(release_impl(this, update, std::forward<CALLABLE>(callable)));
+        std::vector<hce::awaitable::interface*> to_wake;
+        std::vector<hce::sid> to_cancel;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            count_ += update;
+            if (count_ > max()) count_ = max();
+            callable();
+
+            std::ptrdiff_t remaining = update;
+            while (remaining > 0 && !parked_.empty()) {
+                to_wake.push_back(parked_.front());
+                parked_.pop();
+                --remaining;
+            }
+            while (remaining > 0 && !pending_timers_.empty()) {
+                to_cancel.push_back(pending_timers_.front());
+                pending_timers_.pop();
+                --remaining;
+            }
+        }
+        for (auto* w : to_wake) w->resume(nullptr);
+        for (auto& sid : to_cancel) hce::timer::cancel(sid);
+        return hce::awt<void>(new void_ready);
     }
 
     /**
      @brief Decrement the counter or block until it can.
      CALLABLE is invoked under LOCK immediately before this caller is unblocked.
+     Implemented by parking the awaitable interface (no timer).
      */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> acquire(CALLABLE&& callable = CALLABLE{}) { 
-        return hce::schedule(acquire_impl(this, std::forward<CALLABLE>(callable)));
+        return hce::awt<void>(new acquire_awt<std::decay_t<CALLABLE>>(
+            this, std::forward<CALLABLE>(callable)));
     }
 
     /**
@@ -118,84 +153,69 @@ struct counting_semaphore {
     }
 
 private:
-    // Shim coroutines -------------------------------------------------------
+    struct void_ready :
+        hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>
+    {
+        void_ready() :
+            hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
+                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
+
+        bool on_ready() { return true; }
+        void on_resume(void*) {}
+
+        hce::lockfree lf_;
+    };
 
     template <typename CALLABLE>
-    static hce::co<void> release_impl(counting_semaphore* self,
-                                      std::ptrdiff_t update,
-                                      CALLABLE callable) {
-        std::lock_guard<LOCK> lk(self->lock_);
-        self->count_ += update;
-        if (self->count_ > max()) self->count_ = max();
-        callable();
+    struct acquire_awt :
+        hce::awaitable::lockable<LOCK, hce::awt_interface<void>>
+    {
+        acquire_awt(counting_semaphore* parent, CALLABLE callable) :
+            hce::awaitable::lockable<LOCK, hce::awt_interface<void>>(
+                parent->lock_,
+                hce::awaitable::await::policy::defer,
+                hce::awaitable::resume::policy::lock),
+            parent_(parent),
+            callable_(std::move(callable)) {}
 
-        // Cancel up to `update` pending timers so their waiters can proceed.
-        for (std::ptrdiff_t i = 0; i < update && !self->pending_timers_.empty(); ++i) {
-            auto sid = self->pending_timers_.front();
-            self->pending_timers_.pop();
-            hce::timer::cancel(sid);
+        bool on_ready() {
+            if (parent_->count_ > 0) {
+                --parent_->count_;
+                callable_();
+                return true;
+            }
+            parent_->parked_.push_back(this);
+            return false;
         }
-        co_return;
-    }
 
-    template <typename CALLABLE>
-    static hce::co<void> acquire_impl(counting_semaphore* self, CALLABLE callable) {
-        // Fast path
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            if (self->count_ > 0) {
-                --self->count_;
-                callable();
-                co_return;
+        void on_resume(void*) {
+            // Resumed by release() (or destructor). Claim if a count is available.
+            if (parent_->count_ > 0) {
+                --parent_->count_;
+                callable_();
             }
         }
 
-        // Slow path: start a long-lived timer that release() will cancel.
-        hce::sid sid;
-        auto timer_awt = hce::timer::start(sid, std::chrono::hours(24 * 365)); // ~1 year
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            self->pending_timers_.push_back(sid);
-            // Note: the timer awaitable itself lives in this coroutine frame;
-            // the sid is stored so release()/destructor can cancel it.
-        }
+        counting_semaphore* parent_;
+        CALLABLE callable_;
+    };
 
-        // co_await the timer (returns false when cancelled by release)
-        bool timed_out = co_await std::move(timer_awt);
-
-        // After wake, attempt to claim a count.
-        std::lock_guard<LOCK> lk(self->lock_);
-        // Remove our sid if still present (timeout case or race).
-        // (Simple linear remove; list is not hot for large N.)
-        self->pending_timers_.remove_if([&](const hce::sid& s) { return s.get() == sid.get(); });
-
-        if (!timed_out && self->count_ > 0) {
-            --self->count_;
-            callable();
-        }
-        // If we timed out on the long timer, this is an error path; still return.
-        co_return;
-    }
-
+    // Timed shims (race-free: re-check under lock when registering the timer)
     template <typename Rep, typename Period, typename CALLABLE>
     static hce::co<bool> try_acquire_for_impl(
             counting_semaphore* self,
             const std::chrono::duration<Rep, Period>& rel_time,
             CALLABLE callable) {
-        // Fast path
+        hce::sid sid;
+        auto timer_awt = hce::timer::start(sid, hce::chrono::to<hce::chrono::duration>(rel_time));
         {
             std::lock_guard<LOCK> lk(self->lock_);
             if (self->count_ > 0) {
                 --self->count_;
                 callable();
+                hce::timer::cancel(sid);
                 co_return true;
             }
-        }
-
-        hce::sid sid;
-        auto timer_awt = hce::timer::start(sid, hce::chrono::to<hce::chrono::duration>(rel_time));
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
             self->pending_timers_.push_back(sid);
         }
 
@@ -217,24 +237,21 @@ private:
             counting_semaphore* self,
             const std::chrono::time_point<Clock, Duration>& abs_time,
             CALLABLE callable) {
-        // Fast path
+        auto now = Clock::now();
+        auto rel = (abs_time > now)
+            ? std::chrono::duration_cast<hce::chrono::duration>(abs_time - now)
+            : hce::chrono::duration::zero();
+
+        hce::sid sid;
+        auto timer_awt = hce::timer::start(sid, rel);
         {
             std::lock_guard<LOCK> lk(self->lock_);
             if (self->count_ > 0) {
                 --self->count_;
                 callable();
+                hce::timer::cancel(sid);
                 co_return true;
             }
-        }
-
-        auto now = Clock::now();
-        auto rel = (abs_time > now) ? std::chrono::duration_cast<hce::chrono::duration>(abs_time - now) : hce::chrono::duration::zero();
-        // Use the for-impl style with the computed relative time.
-        // (Re-use the same logic; in practice the clock conversion is best-effort.)
-        hce::sid sid;
-        auto timer_awt = hce::timer::start(sid, rel);
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
             self->pending_timers_.push_back(sid);
         }
 
@@ -253,9 +270,9 @@ private:
 
     mutable LOCK lock_;
     std::ptrdiff_t count_;
-    // Sids of timers started by waiting shim coroutines.
-    // The corresponding timer awaitables live in the coroutine frames and are
-    // co_awaited there; this list exists so release() / the destructor can cancel them.
+    // Untimed waiters (parked awaitable interfaces).
+    mutable hce::list<hce::awaitable::interface*> parked_;
+    // Timed waiters (timer sids that release()/destructor will cancel).
     mutable hce::list<hce::sid> pending_timers_;
 };
 
