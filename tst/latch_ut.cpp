@@ -201,26 +201,28 @@ TEST(synchronization, latch_multiple_waiters_coroutine) {
     hce::latch<> lat(1);
     std::atomic<int> released{0};
 
-    // One coroutine waiter + one thread waiter
+    // Thread waiter
     std::thread t([&] {
         auto awt = lat.wait();
         join(std::move(awt));
         ++released;
     });
 
+    // Separate thread performs the count_down so both waiters can be released.
+    std::thread releaser([&] {
+        std::this_thread::sleep_for(10ms);
+        auto awt = lat.count_down();
+        join(std::move(awt));
+    });
+
+    // Coroutine waiter (blocks until count_down)
     run_co([&]() -> hce::co<void> {
         co_await lat.wait();
         ++released;
         co_return;
     });
 
-    // The coroutine has finished; the thread may still be waiting.
-    // Count down to release everyone.
-    {
-        auto awt = lat.count_down();
-        join(std::move(awt));
-    }
-
     t.join();
+    releaser.join();
     EXPECT_EQ(released.load(), 2);
 }
