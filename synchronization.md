@@ -2,7 +2,19 @@
 
 HCE provides coroutine-friendly synchronization primitives so you can coordinate threads and `hce::co<T>` coroutines without stalling the scheduler.
 
+## Contents
+
+- [General model](#general-model)
+- [Mutex](#mutex)
+- [Condition variable](#condition-variable)
+- [Latch](#latch)
+- [Barrier](#barrier)
+- [Counting semaphore](#counting-semaphore)
+- [Choosing a primitive](#choosing-a-primitive)
+
 ## General model
+
+[↑ Contents](#contents)
 
 C++20 coroutines suspend at `co_await`. If a coroutine directly calls a blocking standard-library primitive (`std::mutex::lock`, `std::condition_variable::wait`, etc.) it occupies a scheduler thread until the operation finishes. That defeats the purpose of the coroutine scheduler.
 
@@ -19,6 +31,8 @@ In both cases the public API returns `hce::awt<T>`. From a coroutine you `co_awa
 Prefer channels for pure coroutine-to-coroutine data flow. Use the primitives below when you need classic synchronization semantics or must interoperate with existing threaded code.
 
 ## Mutex
+
+[↑ Contents](#contents)
 
 ```cpp
 #include "hce/mutex.hpp"
@@ -77,6 +91,8 @@ hce::co<void> example() {
 
 ## Condition variable
 
+[↑ Contents](#contents)
+
 ```cpp
 #include "hce/condition_variable.hpp"
 
@@ -104,6 +120,8 @@ hce::co<void> waiter() {
 Use these wrappers when you must interoperate with code that already expects a mutex or condition variable.
 
 ## Latch
+
+[↑ Contents](#contents)
 
 ```cpp
 #include "hce/latch.hpp"
@@ -141,6 +159,8 @@ hce::co<void> waiter() {
 
 ## Barrier
 
+[↑ Contents](#contents)
+
 ```cpp
 #include "hce/barrier.hpp"
 
@@ -175,6 +195,8 @@ hce::co<void> participant() {
 `arrive` returns a token that can later be passed to `wait`. `arrive_and_drop` arrives and permanently reduces the expected count for future phases.
 
 ## Counting semaphore
+
+[↑ Contents](#contents)
 
 ```cpp
 #include "hce/counting_semaphore.hpp"
@@ -213,6 +235,8 @@ hce::co<void> worker() {
 Waiting operations are implemented with shim coroutines that use the timer service for cancellation and timeouts. Immediate success paths do not start a timer.
 
 ## Choosing a primitive
+
+[↑ Contents](#contents)
 
 | Need | Use |
 |------|-----|

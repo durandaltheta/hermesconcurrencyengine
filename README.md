@@ -585,28 +585,26 @@ hce::co<result> attempt_non_blocking(const unsigned int maximum_retry) {
 
 ## Synchronization
 
-HCE provides coroutine-friendly synchronization so threads and `hce::co<T>` coroutines can coordinate without stalling the scheduler. Standard primitives are wrapped so blocking work is offloaded; native primitives (`latch`, `barrier`, `counting_semaphore`) park and resume awaitables directly.
+HCE provides coroutine-friendly synchronization so threads and `hce::co<T>` coroutines can coordinate without stalling the scheduler.
 
-A minimal example using a latch:
+Standard primitives are wrapped first: `hce::mutex` / `hce::unique_lock` and `hce::condition_variable` offload blocking work to `hce::block` workers (with a fast path when a lock can be taken immediately). Native primitives (`hce::latch`, `hce::barrier`, `hce::counting_semaphore`) park and resume awaitables directly.
+
+A minimal mutex example:
 
 ```cpp
-#include "hce/latch.hpp"
+#include "hce/mutex.hpp"
 
-hce::latch<> lat(2);
+std::mutex mtx;
 
-hce::co<void> worker() {
-    // ... do work ...
-    co_await lat.count_down();
-    co_return;
-}
-
-hce::co<void> waiter() {
-    co_await lat.wait();   // resumes after both workers have counted down
+hce::co<void> example() {
+    co_await hce::mutex::lock(mtx);
+    // critical section
+    mtx.unlock();
     co_return;
 }
 ```
 
-See [synchronization.md](synchronization.md) for the full guide covering `mutex`, `unique_lock`, `condition_variable`, `latch`, `barrier`, and `counting_semaphore`, plus how these interact with C++20 coroutines.
+See [synchronization.md](synchronization.md) for the full guide (mutex, condition variable, latch, barrier, counting semaphore) and how these interact with C++20 coroutines.
 
 ## Timers
 Coroutines can use the following API in `hce/timer.hpp` to start/check/cancel timers:
