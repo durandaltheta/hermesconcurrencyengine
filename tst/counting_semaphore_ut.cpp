@@ -164,23 +164,6 @@ TEST(synchronization, counting_semaphore_try_acquire_until_timeout_thread) {
     EXPECT_GE(elapsed, 8ms);
 }
 
-TEST(synchronization, counting_semaphore_callable_invoked_thread) {
-    hce::counting_semaphore<> sem(1);
-    std::atomic<int> calls{0};
-
-    {
-        auto awt = sem.acquire([&]{ ++calls; });
-        join(std::move(awt));
-    }
-    EXPECT_EQ(calls.load(), 1);
-
-    {
-        auto awt = sem.release(1, [&]{ ++calls; });
-        join(std::move(awt));
-    }
-    EXPECT_EQ(calls.load(), 2);
-}
-
 TEST(synchronization, counting_semaphore_binary_thread) {
     hce::binary_semaphore<> bin(1);
 
@@ -327,20 +310,6 @@ TEST(synchronization, counting_semaphore_try_acquire_until_timeout_coroutine) {
     });
 
     EXPECT_FALSE(got);
-}
-
-TEST(synchronization, counting_semaphore_callable_invoked_coroutine) {
-    run_co([]() -> hce::co<void> {
-        hce::counting_semaphore<> sem(1);
-        int calls = 0;
-
-        co_await sem.acquire([&]{ ++calls; });
-        EXPECT_EQ(calls, 1);
-
-        co_await sem.release(1, [&]{ ++calls; });
-        EXPECT_EQ(calls, 2);
-        co_return;
-    });
 }
 
 TEST(synchronization, counting_semaphore_binary_coroutine) {

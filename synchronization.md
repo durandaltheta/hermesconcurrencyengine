@@ -210,14 +210,12 @@ using hce::binary_semaphore = hce::counting_semaphore<1, LOCK>;
 
 A counting semaphore. `release` increments the count and unblocks up to that many waiters. `acquire` decrements or waits. Timed variants return `bool`.
 
-An optional `CALLABLE` may be supplied to `release` / `acquire` / the timed acquires. It is invoked under the lock immediately before waiters (or this caller) are unblocked. The default is a no-op.
-
 ```cpp
-hce::awt<void> release(std::ptrdiff_t update = 1, CALLABLE&& callable = {});
-hce::awt<void> acquire(CALLABLE&& callable = {});
+hce::awt<void> release(std::ptrdiff_t update = 1);
+hce::awt<void> acquire();
 bool try_acquire() noexcept;
-hce::awt<bool> try_acquire_for(const std::chrono::duration<Rep, Period>& rel_time, CALLABLE&& callable = {});
-hce::awt<bool> try_acquire_until(const std::chrono::time_point<Clock, Duration>& abs_time, CALLABLE&& callable = {});
+hce::awt<bool> try_acquire_for(const std::chrono::duration<Rep, Period>& rel_time);
+hce::awt<bool> try_acquire_until(const std::chrono::time_point<Clock, Duration>& abs_time);
 static constexpr std::ptrdiff_t max() noexcept;
 ```
 

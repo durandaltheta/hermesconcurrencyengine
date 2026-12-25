@@ -18,12 +18,6 @@
 #include "hce/id.hpp"
 
 namespace hce {
-namespace detail {
-struct empty_callable {
-    void operator()() const {}
-};
-}
-
 
 /**
  @brief Counting semaphore.
@@ -32,8 +26,6 @@ struct empty_callable {
  - Template parameter is the internal LOCK (default hce::spinlock).
  - The maximum count is implementation-defined / configurable via max().
  - release() is the notify-like method; acquire / try_acquire_* are the wait-like methods.
- - All of them take an optional CALLABLE invoked under the LOCK before unblocking acquirers
-   (or before this caller is unblocked).
  - Methods that may block return hce::awt<T>.
  - Untimed waiting is implemented by parking the waiter’s awaitable interface in an internal list.
    When release() makes a count available the lock is released and the parked interfaces are resumed.
@@ -77,18 +69,15 @@ struct counting_semaphore {
 
     /**
      @brief Increment the counter by update and unblock up to that many waiters.
-     CALLABLE is invoked under LOCK before any waiters are unblocked.
      Untimed waiters are resumed directly; timed waiters are woken by cancelling their timers.
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<void> release(std::ptrdiff_t update = 1, CALLABLE&& callable = CALLABLE{}) {
+    hce::awt<void> release(std::ptrdiff_t update = 1) {
         std::vector<hce::awaitable::interface*> to_wake;
         std::vector<hce::sid> to_cancel;
         {
             std::lock_guard<LOCK> lk(lock_);
             count_ += update;
             if (count_ > max()) count_ = max();
-            callable();
 
             std::ptrdiff_t remaining = update;
             while (remaining > 0 && !parked_.empty()) {
@@ -109,13 +98,10 @@ struct counting_semaphore {
 
     /**
      @brief Decrement the counter or block until it can.
-     CALLABLE is invoked under LOCK immediately before this caller is unblocked.
      Implemented by parking the awaitable interface (no timer).
      */
-    template <typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<void> acquire(CALLABLE&& callable = CALLABLE{}) { 
-        return hce::awt<void>(new acquire_awt<std::decay_t<CALLABLE>>(
-            this, std::forward<CALLABLE>(callable)));
+    hce::awt<void> acquire() { 
+        return hce::awt<void>(new acquire_awt(this));
     }
 
     /**
@@ -133,23 +119,18 @@ struct counting_semaphore {
     /**
      @brief Try to acquire, blocking for up to rel_time.
      Returns true if acquired.
-     CALLABLE invoked under LOCK before unblocking this caller on success.
      */
-    template <typename Rep, typename Period, typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<bool> try_acquire_for(const std::chrono::duration<Rep, Period>& rel_time,
-                                   CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(try_acquire_for_impl(
-            this, rel_time, std::forward<CALLABLE>(callable)));
+    template <typename Rep, typename Period>
+    hce::awt<bool> try_acquire_for(const std::chrono::duration<Rep, Period>& rel_time) {
+        return hce::schedule(try_acquire_for_impl(this, rel_time));
     }
 
     /**
      @brief Try to acquire, blocking until abs_time.
      */
-    template <typename Clock, typename Duration, typename CALLABLE = hce::detail::empty_callable>
-    hce::awt<bool> try_acquire_until(const std::chrono::time_point<Clock, Duration>& abs_time,
-                                     CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(try_acquire_until_impl(
-            this, abs_time, std::forward<CALLABLE>(callable)));
+    template <typename Clock, typename Duration>
+    hce::awt<bool> try_acquire_until(const std::chrono::time_point<Clock, Duration>& abs_time) {
+        return hce::schedule(try_acquire_until_impl(this, abs_time));
     }
 
 private:
@@ -166,22 +147,19 @@ private:
         hce::lockfree lf_;
     };
 
-    template <typename CALLABLE>
     struct acquire_awt :
         hce::awaitable::lockable<LOCK, hce::awt_interface<void>>
     {
-        acquire_awt(counting_semaphore* parent, CALLABLE callable) :
+        explicit acquire_awt(counting_semaphore* parent) :
             hce::awaitable::lockable<LOCK, hce::awt_interface<void>>(
                 parent->lock_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
-            parent_(parent),
-            callable_(std::move(callable)) {}
+            parent_(parent) {}
 
         bool on_ready() {
             if (parent_->count_ > 0) {
                 --parent_->count_;
-                callable_();
                 return true;
             }
             parent_->parked_.push_back(this);
@@ -192,27 +170,23 @@ private:
             // Resumed by release() (or destructor). Claim if a count is available.
             if (parent_->count_ > 0) {
                 --parent_->count_;
-                callable_();
             }
         }
 
         counting_semaphore* parent_;
-        CALLABLE callable_;
     };
 
     // Timed shims (race-free: re-check under lock when registering the timer)
-    template <typename Rep, typename Period, typename CALLABLE>
+    template <typename Rep, typename Period>
     static hce::co<bool> try_acquire_for_impl(
             counting_semaphore* self,
-            const std::chrono::duration<Rep, Period>& rel_time,
-            CALLABLE callable) {
+            const std::chrono::duration<Rep, Period>& rel_time) {
         hce::sid sid;
         auto timer_awt = hce::timer::start(sid, hce::chrono::to<hce::chrono::duration>(rel_time));
         {
             std::lock_guard<LOCK> lk(self->lock_);
             if (self->count_ > 0) {
                 --self->count_;
-                callable();
                 hce::timer::cancel(sid);
                 co_return true;
             }
@@ -226,17 +200,15 @@ private:
 
         if (!timed_out && self->count_ > 0) {
             --self->count_;
-            callable();
             co_return true;
         }
         co_return false;
     }
 
-    template <typename Clock, typename Duration, typename CALLABLE>
+    template <typename Clock, typename Duration>
     static hce::co<bool> try_acquire_until_impl(
             counting_semaphore* self,
-            const std::chrono::time_point<Clock, Duration>& abs_time,
-            CALLABLE callable) {
+            const std::chrono::time_point<Clock, Duration>& abs_time) {
         auto now = Clock::now();
         auto rel = (abs_time > now)
             ? std::chrono::duration_cast<hce::chrono::duration>(abs_time - now)
@@ -248,7 +220,6 @@ private:
             std::lock_guard<LOCK> lk(self->lock_);
             if (self->count_ > 0) {
                 --self->count_;
-                callable();
                 hce::timer::cancel(sid);
                 co_return true;
             }
@@ -262,7 +233,6 @@ private:
 
         if (!timed_out && self->count_ > 0) {
             --self->count_;
-            callable();
             co_return true;
         }
         co_return false;
