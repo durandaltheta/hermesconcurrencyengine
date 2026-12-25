@@ -1,6 +1,6 @@
 #pragma once
 //SPDX-License-Identifier: MIT
-//Author: Blayne Dennis 
+//Author: Blayne Dennis
 #include <mutex>
 #include <limits>
 #include <utility>
@@ -11,8 +11,6 @@
 #include "hce/list.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/scheduler.hpp"
-#include "hce/timer.hpp"
-#include "hce/id.hpp"
 
 namespace hce {
 namespace detail {
@@ -21,22 +19,6 @@ struct empty_callable {
 };
 }
 
-/**
- @brief Reusable barrier for coordinating a known number of threads / coroutines across phases.
-
- Matches std::barrier API as closely as possible, but:
- - First template parameter is the internal LOCK (default hce::spinlock).
- - CompletionFunction is the second template parameter (same role as in std::barrier).
- - arrive / wait / arrive_and_wait / arrive_and_drop take an optional CALLABLE invoked under LOCK
-   before unblocking waiters (or before completing the phase).
- - Blocking methods return hce::awt<T>.
- - Waiting operations are implemented via shim coroutines scheduled with hce::schedule().
-   The shim starts a timer, stores its sid in a private list (for cancellation), registers
-   state, co_awaits the timer awaitable, then inspects state to produce the result.
-
- @tparam LOCK Internal lockable.
- @tparam CompletionFunction Callable invoked once per phase when the expected count is reached.
- */
 template <typename LOCK = hce::spinlock>
 struct barrier {
     struct arrival_token {
@@ -57,10 +39,10 @@ struct barrier {
 
     ~barrier() {
         std::lock_guard<LOCK> lk(lock_);
-        while (!pending_timers_.empty()) {
-            auto sid = pending_timers_.front();
-            pending_timers_.pop();
-            hce::timer::cancel(sid);
+        while (!parked_.empty()) {
+            auto* w = parked_.front();
+            parked_.pop();
+            w->resume(nullptr);
         }
     }
 
@@ -69,131 +51,149 @@ struct barrier {
     barrier(barrier&&) = delete;
     barrier& operator=(barrier&&) = delete;
 
-    static constexpr std::ptrdiff_t max() noexcept { 
+    static constexpr std::ptrdiff_t max() noexcept {
         return std::numeric_limits<std::ptrdiff_t>::max();
     }
 
-    /**
-     @brief Arrive at the barrier (decrement expected count by n) without waiting.
-     Returns an arrival_token that can later be passed to wait().
-     CALLABLE is invoked under LOCK before any phase completion / unblocking.
-     */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<arrival_token> arrive(std::ptrdiff_t n = 1, CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(arrive_impl(this, n, std::forward<CALLABLE>(callable)));
+        arrival_token token;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            arrived_ += n;
+            token.phase = phase_;
+            if (arrived_ >= expected_) {
+                callable();
+                if (completion_) completion_();
+                arrived_ = 0;
+                ++phase_;
+                while (!parked_.empty()) {
+                    auto* w = parked_.front();
+                    parked_.pop();
+                    w->resume(nullptr);
+                }
+            }
+        }
+        return hce::awt<arrival_token>(new token_ready(std::move(token)));
     }
 
-    /**
-     @brief Wait for the phase corresponding to the given arrival_token to complete.
-     CALLABLE is invoked under LOCK immediately before this caller is unblocked.
-     */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> wait(arrival_token&& arrival, CALLABLE&& callable = CALLABLE{}) const {
-        return hce::schedule(wait_impl(const_cast<barrier*>(this), std::move(arrival), std::forward<CALLABLE>(callable)));
+        return hce::awt<void>(new wait_awt<std::decay_t<CALLABLE>>(
+            const_cast<barrier*>(this), std::move(arrival), std::forward<CALLABLE>(callable)));
     }
 
-    /**
-     @brief Arrive and wait for the current phase to complete.
-     */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> arrive_and_wait(CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(arrive_and_wait_impl(this, std::forward<CALLABLE>(callable)));
+        // Direct path: arrive under lock then wait on the resulting token.
+        // Avoids an intermediate awt conversion that would force a full co_await.
+        arrival_token token;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            arrived_ += 1;
+            token.phase = phase_;
+            if (arrived_ >= expected_) {
+                callable();
+                if (completion_) completion_();
+                arrived_ = 0;
+                ++phase_;
+                while (!parked_.empty()) {
+                    auto* w = parked_.front();
+                    parked_.pop();
+                    w->resume(nullptr);
+                }
+            }
+        }
+        return wait(std::move(token), std::forward<CALLABLE>(callable));
     }
 
-    /**
-     @brief Arrive and permanently drop this participant from future phases.
-     CALLABLE invoked under LOCK before unblocking / phase completion.
-     */
     template <typename CALLABLE = hce::detail::empty_callable>
     hce::awt<void> arrive_and_drop(CALLABLE&& callable = CALLABLE{}) {
-        return hce::schedule(arrive_and_drop_impl(this, std::forward<CALLABLE>(callable)));
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            if (expected_ > 0) --expected_;
+            callable();
+            if (arrived_ >= expected_ && expected_ > 0) {
+                if (completion_) completion_();
+                arrived_ = 0;
+                ++phase_;
+                while (!parked_.empty()) {
+                    auto* w = parked_.front();
+                    parked_.pop();
+                    w->resume(nullptr);
+                }
+            }
+        }
+        return hce::awt<void>(new void_ready);
     }
 
 private:
+    struct token_ready :
+        hce::awaitable::lockable<hce::lockfree, hce::awt_interface<arrival_token>>
+    {
+        token_ready(arrival_token&& t) :
+            hce::awaitable::lockable<hce::lockfree, hce::awt_interface<arrival_token>>(
+                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock),
+            token_(std::move(t)) {}
+
+        bool on_ready() { return true; }
+        void on_resume(void*) {}
+        arrival_token get_result() { return std::move(token_); }
+
+        hce::lockfree lf_;
+        arrival_token token_;
+    };
+
+    struct void_ready :
+        hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>
+    {
+        void_ready() :
+            hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
+                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
+
+        bool on_ready() { return true; }
+        void on_resume(void*) {}
+
+        hce::lockfree lf_;
+    };
+
     template <typename CALLABLE>
-    static hce::co<arrival_token> arrive_impl(barrier* self, std::ptrdiff_t n, CALLABLE callable) {
-        arrival_token token;
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            self->arrived_ += n;
-            token.phase = self->phase_;
-            if (self->arrived_ >= self->expected_) {
-                callable();
-                if (self->completion_) self->completion_();
-                self->arrived_ = 0;
-                ++self->phase_;
-                // Cancel all pending waiters for this phase
-                while (!self->pending_timers_.empty()) {
-                    auto sid = self->pending_timers_.front();
-                    self->pending_timers_.pop();
-                    hce::timer::cancel(sid);
-                }
+    struct wait_awt :
+        hce::awaitable::lockable<LOCK, hce::awt_interface<void>>
+    {
+        wait_awt(barrier* parent, arrival_token&& token, CALLABLE&& c) :
+            hce::awaitable::lockable<LOCK, hce::awt_interface<void>>(
+                parent->lock_,
+                hce::awaitable::await::policy::defer,
+                hce::awaitable::resume::policy::lock),
+            parent_(parent),
+            token_(std::move(token)),
+            callable_(std::forward<CALLABLE>(c)) {}
+
+        bool on_ready() {
+            if (parent_->phase_ > token_.phase) {
+                callable_();
+                return true;
             }
-        }
-        co_return token;
-    }
-
-    template <typename CALLABLE>
-    static hce::co<void> wait_impl(barrier* self, arrival_token token, CALLABLE callable) {
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            if (self->phase_ > token.phase) {
-                callable();
-                co_return;
-            }
+            parent_->parked_.push_back(this);
+            return false;
         }
 
-        hce::sid sid;
-        auto timer_awt = hce::timer::start(sid, std::chrono::hours(24 * 365));
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            self->pending_timers_.push_back(sid);
+        void on_resume(void*) {
+            callable_();
         }
 
-        bool timed_out = co_await std::move(timer_awt);
-
-        std::lock_guard<LOCK> lk(self->lock_);
-        self->pending_timers_.remove_if([&](const hce::sid& s) { return s.get() == sid.get(); });
-
-        if (!timed_out) {
-            callable();
-        }
-        co_return;
-    }
-
-    template <typename CALLABLE>
-    static hce::co<void> arrive_and_wait_impl(barrier* self, CALLABLE callable) {
-        arrival_token token = co_await self->arrive(1);
-        co_await self->wait(std::move(token), std::move(callable));
-        co_return;
-    }
-
-    template <typename CALLABLE>
-    static hce::co<void> arrive_and_drop_impl(barrier* self, CALLABLE callable) {
-        {
-            std::lock_guard<LOCK> lk(self->lock_);
-            if (self->expected_ > 0) --self->expected_;
-            callable();
-            if (self->arrived_ >= self->expected_ && self->expected_ > 0) {
-                if (self->completion_) self->completion_();
-                self->arrived_ = 0;
-                ++self->phase_;
-                while (!self->pending_timers_.empty()) {
-                    auto sid = self->pending_timers_.front();
-                    self->pending_timers_.pop();
-                    hce::timer::cancel(sid);
-                }
-            }
-        }
-        co_return;
-    }
+        barrier* parent_;
+        arrival_token token_;
+        CALLABLE callable_;
+    };
 
     mutable LOCK lock_;
     std::function<void()> completion_;
     std::ptrdiff_t expected_;
     std::ptrdiff_t arrived_;
     std::size_t phase_;
-    mutable hce::list<hce::sid> pending_timers_;
+    mutable hce::list<hce::awaitable::interface*> parked_;
 };
 
 } // hce
