@@ -106,11 +106,27 @@ struct latch {
 
     /**
      @brief Equivalent to count_down(n) followed by wait().
+     The count-down is performed directly (no intermediate awaitable is created)
+     so the returned awaitable is the only one the caller must co_await.
      @param n Amount to subtract before waiting (default 1).
      @return An awaitable that becomes ready when the counter reaches zero.
      */
     hce::awt<void> arrive_and_wait(std::ptrdiff_t n = 1) {
-        count_down(n);
+        std::vector<hce::awaitable::interface*> to_wake;
+        {
+            std::lock_guard<LOCK> lk(lock_);
+            if (counter_ > 0) {
+                counter_ -= n;
+                if (counter_ < 0) counter_ = 0;
+                if (counter_ == 0) {
+                    while (!parked_.empty()) {
+                        to_wake.push_back(parked_.front());
+                        parked_.pop();
+                    }
+                }
+            }
+        }
+        for (auto* w : to_wake) w->resume(nullptr);
         return wait();
     }
 
