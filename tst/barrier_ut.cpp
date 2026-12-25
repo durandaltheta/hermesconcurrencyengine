@@ -196,3 +196,51 @@ TEST(synchronization, barrier_arrive_and_drop_coroutine) {
 TEST(synchronization, barrier_max) {
     EXPECT_GT(hce::barrier<>::max(), 0);
 }
+
+// ============================================================================
+// Edge cases for arrive_and_drop completing the phase (including expected -> 0)
+// ============================================================================
+
+TEST(synchronization, barrier_arrive_and_drop_last_participant_completes_thread) {
+    std::atomic<int> completions{0};
+    hce::barrier<> bar(1, [&]{ ++completions; });
+
+    auto awt = bar.arrive_and_drop();
+    join(std::move(awt));
+
+    EXPECT_EQ(completions.load(), 1);
+}
+
+TEST(synchronization, barrier_arrive_and_drop_last_with_pending_wait_thread) {
+    std::atomic<int> completions{0};
+    hce::barrier<> bar(2, [&]{ ++completions; });
+
+    std::atomic<bool> waiter_released{false};
+    std::thread waiter([&] {
+        auto awt = bar.arrive_and_wait();
+        join(std::move(awt));
+        waiter_released = true;
+    });
+
+    // Give the waiter time to park
+    std::this_thread::sleep_for(5ms);
+
+    auto drop = bar.arrive_and_drop();
+    join(std::move(drop));
+
+    waiter.join();
+    EXPECT_TRUE(waiter_released.load());
+    EXPECT_EQ(completions.load(), 1);
+}
+
+TEST(synchronization, barrier_arrive_and_drop_last_participant_completes_coroutine) {
+    std::atomic<int> completions{0};
+    hce::barrier<> bar(1, [&]{ ++completions; });
+
+    run_co([&]() -> hce::co<void> {
+        co_await bar.arrive_and_drop();
+        co_return;
+    });
+
+    EXPECT_EQ(completions.load(), 1);
+}

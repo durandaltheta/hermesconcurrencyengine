@@ -162,7 +162,7 @@ struct barrier {
         {
             std::lock_guard<LOCK> lk(lock_);
             if (expected_ > 0) --expected_;
-            if (arrived_ >= expected_ && expected_ > 0) {
+            if (arrived_ >= expected_) {
                 if (completion_) completion_();
                 arrived_ = 0;
                 ++phase_;
