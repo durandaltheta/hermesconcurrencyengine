@@ -119,7 +119,7 @@ private:
             token.phase = self->phase_;
             if (self->arrived_ >= self->expected_) {
                 callable();
-                self->completion_();
+                if (self->completion_) self->completion_();
                 self->arrived_ = 0;
                 ++self->phase_;
                 // Cancel all pending waiters for this phase
@@ -175,7 +175,7 @@ private:
             if (self->expected_ > 0) --self->expected_;
             callable();
             if (self->arrived_ >= self->expected_ && self->expected_ > 0) {
-                self->completion_();
+                if (self->completion_) self->completion_();
                 self->arrived_ = 0;
                 ++self->phase_;
                 while (!self->pending_timers_.empty()) {
