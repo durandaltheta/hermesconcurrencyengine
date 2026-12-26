@@ -1,6 +1,10 @@
 #include "hce/threadpool.hpp"
 #include <limits>
 #include <algorithm>
+#include <mutex>
+#include <condition_variable>
+#include <atomic>
+#include <vector>
 #include "hce/logging.hpp"
 
 #include <gtest/gtest.h> 
@@ -325,82 +329,183 @@ TEST(threadpool, balancer_prefers_lighter) {
     }
 }
 
-TEST(threadpool, performance_simple_vs_lightest) {
+// Parks worker threads inside scheduled coroutines so scheduled_count()
+// stays non-zero for the duration of a measurement.
+struct worker_park {
+    std::mutex m;
+    std::condition_variable cv;
+    std::atomic<bool> release{false};
+    std::atomic<int> entered{0};
+
+    hce::co<void> op() {
+        {
+            std::unique_lock<std::mutex> lk(m);
+            entered.fetch_add(1, std::memory_order_relaxed);
+            cv.wait(lk, [&]{ return release.load(std::memory_order_acquire); });
+        }
+        co_return;
+    }
+
+    void unpark() {
+        release.store(true, std::memory_order_release);
+        cv.notify_all();
+    }
+};
+
+// Best-of timing helper used by the three load scenarios.
+struct balancer_timer {
+    static constexpr int WARMUP = 20000;
+    static constexpr int ITERS  = 100000;
+    static constexpr int TRIALS = 3;
+
+    static long long time_simple(size_t& idx) {
+        auto t0 = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < ITERS; ++i)
+            (void)hce::threadpool::simple_balance(idx);
+        auto t1 = std::chrono::high_resolution_clock::now();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    }
+
+    static long long time_lightest(size_t& idx) {
+        auto t0 = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < ITERS; ++i)
+            (void)hce::threadpool::lightest(idx);
+        auto t1 = std::chrono::high_resolution_clock::now();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    }
+
+    static void report(const char* label, size_t n,
+                       long long best_simple, long long best_lightest) {
+        double simple_per   = static_cast<double>(best_simple)   / ITERS;
+        double lightest_per = static_cast<double>(best_lightest) / ITERS;
+        double ratio = lightest_per / simple_per;
+        std::cout << "[performance " << label << "] pool=" << n
+                  << " iters=" << ITERS
+                  << " trials=" << TRIALS << " (best-of)\n"
+                  << "  simple_balance: " << best_simple / 1e6 << " ms, "
+                  << simple_per << " ns/call\n"
+                  << "  lightest:       " << best_lightest / 1e6 << " ms, "
+                  << lightest_per << " ns/call\n"
+                  << "  lightest/simple: " << ratio << "x\n";
+        // simple_balance should never be dramatically slower
+        EXPECT_LT(simple_per, lightest_per * 3.0)
+            << label << ": simple_balance unexpectedly much slower";
+    }
+
+    static void run(const char* label) {
+        const auto& pool = hce::service<hce::threadpool>::get().schedulers();
+        const size_t n = pool.size();
+        if (n < 2) {
+            GTEST_SKIP() << "Need >=2 workers";
+        }
+
+        // Pause the background audit timer so it cannot perturb the numbers
+        hce::service<hce::threadpool>::get().pause_audit();
+
+        // Warm both paths
+        size_t w = 0;
+        for (int i = 0; i < WARMUP; ++i) {
+            (void)hce::threadpool::simple_balance(w);
+            (void)hce::threadpool::lightest(w);
+        }
+
+        long long best_s = std::numeric_limits<long long>::max();
+        long long best_l = std::numeric_limits<long long>::max();
+
+        for (int trial = 0; trial < TRIALS; ++trial) {
+            size_t is = 0, il = 0;
+            // both orders to cancel first-loop bias
+            long long s1 = time_simple(is);
+            long long l1 = time_lightest(il);
+            is = 0; il = 0;
+            long long l2 = time_lightest(il);
+            long long s2 = time_simple(is);
+            best_s = std::min(best_s, std::min(s1, s2));
+            best_l = std::min(best_l, std::min(l1, l2));
+        }
+
+        report(label, n, best_s, best_l);
+
+        hce::service<hce::threadpool>::get().unpause_audit();
+    }
+};
+
+TEST(threadpool, performance_empty) {
+    // All schedulers idle: both algorithms early-exit after one scheduled_count().
+    // simple_balance should be equal or slightly faster.
+    balancer_timer::run("empty");
+}
+
+TEST(threadpool, performance_one_per_worker) {
     const auto& pool = hce::service<hce::threadpool>::get().schedulers();
     const size_t n = pool.size();
-    if (n < 2) {
-        GTEST_SKIP() << "Need >=2 workers for meaningful comparison";
+    if (n < 2) GTEST_SKIP() << "Need >=2 workers";
+
+    // Pause the audit *before* we block any worker threads. The audit
+    // coroutine runs on the global scheduler; if that thread is parked
+    // first, pause_audit's join deadlocks.
+    hce::service<hce::threadpool>::get().pause_audit();
+
+    worker_park park;
+    std::vector<hce::awt<void>> held;
+
+    // Schedule two blocking coroutines per worker: one occupies the thread,
+    // the second stays queued so scheduled_count() is reliably > 0.
+    for (auto& sch : pool) {
+        held.push_back(sch->schedule(park.op()));
+        held.push_back(sch->schedule(park.op()));
     }
 
-    constexpr int WARMUP = 50000;   // long enough to heat i-cache, d-cache, predictors
-    constexpr int ITERS  = 200000;
-    constexpr int TRIALS = 5;       // take the best of several trials
+    // Wait until the workers have entered the wait (or a short timeout)
+    for (int i = 0; i < 50 && park.entered.load() < static_cast<int>(n); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
-    auto time_simple = [&](size_t& idx) {
-        auto t0 = std::chrono::high_resolution_clock::now();
-        for (int i = 0; i < ITERS; ++i) {
-            (void)hce::threadpool::simple_balance(idx);
-        }
-        auto t1 = std::chrono::high_resolution_clock::now();
-        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    };
+    // Log observed loads so the numbers are interpretable
+    std::cout << "[one_per_worker] parked=" << park.entered.load()
+              << " counts:";
+    for (auto& sch : pool)
+        std::cout << " " << sch->scheduled_count();
+    std::cout << "\n";
 
-    auto time_lightest = [&](size_t& idx) {
-        auto t0 = std::chrono::high_resolution_clock::now();
-        for (int i = 0; i < ITERS; ++i) {
-            (void)hce::threadpool::lightest(idx);
-        }
-        auto t1 = std::chrono::high_resolution_clock::now();
-        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    };
+    // Audit is already paused; the timer helper will pause again (no-op)
+    // and unpause at the end.
+    balancer_timer::run("one_per_worker");
 
-    // Per-function warmup so each path is hot before any timed trial
-    size_t widx = 0;
+    park.unpark();
+    for (auto& a : held) a.get();
+}
 
-    for(int i = 0; i < WARMUP; ++i) {
-        (void)hce::threadpool::simple_balance(widx);
-        widx = 0;
-        (void)hce::threadpool::lightest(widx);
-        widx = 0;
-    }
+TEST(threadpool, performance_uneven) {
+    const auto& pool = hce::service<hce::threadpool>::get().schedulers();
+    const size_t n = pool.size();
+    if (n < 2) GTEST_SKIP() << "Need >=2 workers";
 
-    long long best_simple = std::numeric_limits<long long>::max();
-    long long best_lightest = std::numeric_limits<long long>::max();
+    // See performance_one_per_worker for why we pause first.
+    hce::service<hce::threadpool>::get().pause_audit();
 
-    for (int trial = 0; trial < TRIALS; ++trial) {
-        size_t idx_s = 0;
-        size_t idx_l = 0;
+    worker_park park;
+    std::vector<hce::awt<void>> held;
 
-        // Order A: simple then lightest
-        long long s1 = time_simple(idx_s);
-        long long l1 = time_lightest(idx_l);
+    // Heavy load on worker 0, light load on the rest.
+    // lightest must scan; simple_balance still only looks at two.
+    const int heavy_n = 32;
+    for (int i = 0; i < heavy_n; ++i)
+        held.push_back(pool[0]->schedule(park.op()));
+    for (size_t i = 1; i < n; ++i)
+        held.push_back(pool[i]->schedule(park.op()));
 
-        // Order B: lightest then simple (eliminates first-loop bias)
-        idx_s = 0;
-        idx_l = 0;
-        long long l2 = time_lightest(idx_l);
-        long long s2 = time_simple(idx_s);
+    for (int i = 0; i < 50 && park.entered.load() < 1; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
-        best_simple   = std::min(best_simple,   std::min(s1, s2));
-        best_lightest = std::min(best_lightest, std::min(l1, l2));
-    }
+    std::cout << "[uneven] parked=" << park.entered.load() << " counts:";
+    for (auto& sch : pool)
+        std::cout << " " << sch->scheduled_count();
+    std::cout << "\n";
 
-    double simple_per   = static_cast<double>(best_simple)   / ITERS;
-    double lightest_per = static_cast<double>(best_lightest) / ITERS;
-    double ratio = lightest_per / simple_per;
+    balancer_timer::run("uneven");
 
-    std::cout << "[performance] pool size=" << n
-              << " iters=" << ITERS
-              << " warmup=" << WARMUP
-              << " trials=" << TRIALS << " (best-of)\n"
-              << "  simple_balance: " << best_simple / 1e6 << " ms total, "
-              << simple_per << " ns/call\n"
-              << "  lightest:       " << best_lightest / 1e6 << " ms total, "
-              << lightest_per << " ns/call\n"
-              << "  lightest/simple ratio: " << ratio << "x\n";
-
-    // Soft check: simple_balance should not be dramatically slower
-    EXPECT_LT(simple_per, lightest_per * 5.0) << "simple_balance unexpectedly much slower";
+    park.unpark();
+    for (auto& a : held) a.get();
 }
 
 TEST(threadpool, performance_default_algorithm_path) {
