@@ -334,7 +334,7 @@ TEST(threadpool, performance_simple_vs_lightest) {
 
     constexpr int WARMUP = 50000;   // long enough to heat i-cache, d-cache, predictors
     constexpr int ITERS  = 200000;
-    constexpr int TRIALS = 3;       // take the best of several trials
+    constexpr int TRIALS = 5;       // take the best of several trials
 
     auto time_simple = [&](size_t& idx) {
         auto t0 = std::chrono::high_resolution_clock::now();
@@ -356,12 +356,12 @@ TEST(threadpool, performance_simple_vs_lightest) {
 
     // Per-function warmup so each path is hot before any timed trial
     size_t widx = 0;
-    for (int i = 0; i < WARMUP; ++i) {
+
+    for(int i = 0; i < WARMUP; ++i) {
         (void)hce::threadpool::simple_balance(widx);
-    }
-    widx = 0;
-    for (int i = 0; i < WARMUP; ++i) {
+        widx = 0;
         (void)hce::threadpool::lightest(widx);
+        widx = 0;
     }
 
     long long best_simple = std::numeric_limits<long long>::max();
