@@ -168,9 +168,9 @@ set(PAIRS
         HCEREUSABLEBLOCKWORKERCACHESIZE "1"
 
 # Define the count of available threads running schedulers in the threadpool. If 
-# unspecified or set to 0, the framework will decide the final threadcount. The 
-# default is 1, only spawning the global scheduler thread.
-        HCETHREADPOOLSCHEDULERCOUNT "1"
+# unspecified or set to 0, the framework will decide the final threadcount. If 
+# it is 1, only spawning the global scheduler thread.
+        HCETHREADPOOLSCHEDULERCOUNT "0"
 
 # Define the default count of coroutines scheduled by 
 # hce::threadpool::schedule() before an hce::threadpool audit is called.

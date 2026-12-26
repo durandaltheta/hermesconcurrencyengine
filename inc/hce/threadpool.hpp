@@ -81,6 +81,15 @@ struct threadpool : public hce::service<threadpool>, public hce::printable {
      */
     static hce::config::threadpool::algorithm_t default_algorithm();
 
+    /// return true if periodic auditing is paused
+    bool audit_paused();
+
+    /// pause periodic auditing
+    void pause_audit();
+
+    /// unpause periodic auditing
+    void unpause_audit();
+
     /**
      Select a scheduler using the algorithm returned by 
      `hce::config::threadpool::algorithm().algorithm`.
@@ -149,8 +158,9 @@ private:
 
     // algorithm 
     mutable std::mutex mtx_;
+    bool audit_paused_ = true;
     size_t algorithm_call_count_ = 0;
-    hce::config::threadpool::algorithm_t algorithm_;
+    hce::config::threadpool::algorithm_t algorithm_; // read-only
     hce::sid audit_timeout_sid_;
     hce::awt<void> audit_timeout_co_awt_;
 

@@ -158,6 +158,25 @@ hce::scheduler& hce::threadpool::algorithm() const {
 
     return algorithm_.algorithm(); 
 }
+
+hce::scheduler& hce::threadpool::simple_balance(size_t& start_index) {
+    const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
+    const size_t starting_index = start_index;
+    const size_t worker_count = schedulers.size();
+
+    // rotate the thread_local start index for the next call to this function.
+    // It operates as the *next* index
+    if(start_index < worker_count - 1) [[likely]] {
+        ++start_index;
+    } else {
+        start_index = 0;
+    }
+
+    auto& lhs = *schedulers[starting_index];
+    auto& rhs = *schedulers[start_index];
+
+    return lhs.scheduled_count() < rhs.scheduled_count() ? lhs : rhs;
+}
     
 hce::scheduler& hce::threadpool::lightest(size_t& start_index) {
     const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
@@ -217,23 +236,79 @@ hce::scheduler& hce::threadpool::lightest(size_t& start_index) {
     return *lightest_scheduler;
 }
 
-hce::scheduler& hce::threadpool::simple_balance(size_t& start_index) {
-    const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
-    const size_t starting_index = start_index;
-    const size_t worker_count = schedulers.size();
+bool hce::threadpool::audit_paused() { 
+    std::unique_lock<std::mutex> lk(mtx_);
+    return audit_paused_;
+}
 
-    // rotate the thread_local start index for the next call to this function.
-    // It operates as the *next* index
-    if(start_index < worker_count - 1) [[likely]] {
-        ++start_index;
-    } else {
-        start_index = 0;
+void hce::threadpool::pause_audit() {
+    if(algorithm_.audit.millisecond_interval > 0) {
+        hce::awt<void> awt;
+
+        {
+            std::unique_lock<std::mutex> lk(mtx_);
+
+            if(!audit_paused_) {
+                audit_paused_ = true;
+
+                // fine if this fails due to not running
+                hce::timer::cancel(audit_timeout_sid_);
+
+                // destructor outside lock will join the coroutine
+                awt = std::move(audit_timeout_co_awt_);
+            }
+        }
     }
+}
 
-    auto& lhs = *schedulers[starting_index];
-    auto& rhs = *schedulers[start_index];
+void hce::threadpool::unpause_audit() {
+    if(algorithm_.audit.millisecond_interval > 0) {
+        bool proceed = false;
 
-    return lhs.scheduled_count() < rhs.scheduled_count() ? lhs : rhs;
+        {
+            std::unique_lock<std::mutex> lk(mtx_);
+
+            if(audit_paused_) {
+                proceed = true;
+                audit_paused_ = false;
+            }
+        }
+
+        if(proceed) {
+            struct local {
+                static hce::awt<bool> start_audit_timer(
+                        threadpool& parent) 
+                {
+                    return hce::timer::start(
+                        parent.audit_timeout_sid_, 
+                        hce::chrono::milliseconds(
+                            parent.algorithm_.audit.millisecond_interval));
+                }
+
+                static hce::co<void> audit_timer_co(
+                        threadpool& parent, 
+                        hce::awt<bool> awt)
+                {
+                    while(co_await std::move(awt)) {
+                        std::lock_guard<std::mutex> lk(parent.mtx_);
+                        parent.algorithm_.audit.func();
+                        awt = local::start_audit_timer(parent);
+                    }
+                }
+            };
+            
+            {
+                std::lock_guard<std::mutex> lk(mtx_);
+
+                // start the periodic audit timeout
+                audit_timeout_co_awt_ = 
+                    hce::schedule(
+                        local::audit_timer_co(
+                            *this, 
+                            local::start_audit_timer(*this)));
+            }
+        }
+    }
 }
 
 hce::threadpool::threadpool() : 
@@ -275,56 +350,23 @@ hce::threadpool::threadpool() :
         return schedulers;
     }())
 { 
+    HCE_HIGH_CONSTRUCTOR();
+
     // set the threadpool's algorithm
     algorithm_ = hce::config::threadpool::algorithm();
 
     // initialize the algorithm
     algorithm_.init();
 
-    struct local {
-        static hce::awt<bool> start_audit_timer(threadpool& parent) {
-            std::lock_guard<std::mutex> lk(parent.mtx_);
-            return hce::timer::start(
-                parent.audit_timeout_sid_, 
-                hce::chrono::milliseconds(
-                    parent.algorithm_.audit.millisecond_interval));
-        }
-
-        static hce::co<void> audit_timer_co(
-                threadpool& parent, 
-                hce::awt<bool> awt)
-        {
-            while(co_await std::move(awt)) {
-                {
-                    std::lock_guard<std::mutex> lk(parent.mtx_);
-                    parent.algorithm_.audit.func();
-                }
-
-                awt = local::start_audit_timer(parent);
-            }
-        }
-    };
-
-    if(algorithm_.audit.millisecond_interval > 0) {
-        // start the periodic audit timeout
-        audit_timeout_co_awt_ = 
-            hce::schedule(
-                local::audit_timer_co(
-                    *this, 
-                    local::start_audit_timer(*this)));
-    }
-
-    HCE_HIGH_CONSTRUCTOR();
+    // unpause the algorithm's audit
+    unpause_audit();
 }
 
 hce::threadpool::~threadpool(){ 
     HCE_HIGH_DESTRUCTOR(); 
 
-    {
-        // allow audit timer to shutdown so awaitable will join()
-        std::lock_guard<std::mutex> lk(mtx_);
-        hce::timer::cancel(audit_timeout_sid_);
-    }
+    // pause the algorithm's audit
+    pause_audit();
 
     // destroy the algorithm
     algorithm_.destroy();
