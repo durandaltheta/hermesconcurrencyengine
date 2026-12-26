@@ -10,6 +10,7 @@
 #include "hce/atomic.hpp"
 #include "hce/chrono.hpp"
 #include "hce/timer.hpp"
+#include "hce/threadpool.hpp"
 #include "hce/logging.hpp"
 
 #include <gtest/gtest.h> 
@@ -505,13 +506,15 @@ protected:
         test::timer::running_total = 0;
         test::timer::missedrunning_total = 0;
 
+        hce::service<hce::threadpool>::get().pause_audit();
+
         // reset ticks for calculation
         hce::service<hce::timer>::get().reset_ticks();
     }
 
     // This function is called after each test.
     void TearDown() override {
-        // Cleanup code here
+        hce::service<hce::threadpool>::get().unpause_audit();
     }
 };
 

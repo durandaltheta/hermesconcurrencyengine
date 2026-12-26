@@ -1,10 +1,105 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis 
 #include <sstream>
+#include <mutex>
 
+#include "hce/atomic.hpp"
+#include "hce/defines.hpp"
+#include "hce/timer.hpp"
 #include "hce/threadpool.hpp"
 #include "hce/logging.hpp"
 #include "hce/lifecycle.hpp"
+
+namespace { // anonymous
+
+struct balance;
+
+balance* g_balance = nullptr;
+
+struct balance {
+    /*
+     A thread_local index is used to determine which scheduler to check first 
+     during scheduler() selection. This value rotates through available indexes 
+     to limit lock contention on workers earlier in the vector of schedulers, 
+     distributing contention amongst all worker threads.
+
+     A thread_local rotatable start index is used as a "best effort" mechanism 
+     to eliminate the need for a global lock or global atomic value (which would 
+     become a new bottleneck for lock contention). It is assumed that any lock 
+     contention caused by the same worker accidentally being accessed from
+     different threads will normalize over time while simultaneously preventing 
+     a bottleneck in scenarios with *many* worker threads executing in parallel.
+     */
+    static size_t& tl_rotatable_start_index() {
+        thread_local size_t index = 0;
+        return index;
+    }
+
+    static void init() {
+        static balance b;
+        g_balance = &b;
+        g_balance->algorithm_disagreement_dead_band_threshold =
+            hce::config::threadpool::default_algorithm_disagreement_dead_band_threshold();
+        g_balance->algorithm_disagreement_threshold =
+            hce::config::threadpool::default_algorithm_disagreement_threshold();
+        g_balance->algorithm_disagreement_max =
+            hce::config::threadpool::default_algorithm_disagreement_max();
+    }
+
+    static void destroy() {
+    }
+
+    static hce::scheduler& algorithm() {
+        auto& bal = *g_balance;
+
+        if(bal.use_simple.load(std::memory_order_relaxed)) {
+            return hce::threadpool::simple_balance(bal.tl_rotatable_start_index());
+        } else {
+            return hce::threadpool::lightest(bal.tl_rotatable_start_index());
+        }
+    }
+
+    static void audit() {
+        auto& bal = *g_balance;
+
+        // copy the current thread's start index without mutating it
+        size_t idx = bal.tl_rotatable_start_index();
+        size_t idx2 = idx;
+
+        // find what the algorithms return
+        auto sch1 = &hce::threadpool::simple_balance(idx);
+        auto sch2 = &hce::threadpool::lightest(idx2);
+
+        if(sch1 == sch2) {
+            if(bal.algorithm_disagreement > 0) {
+                --bal.algorithm_disagreement;
+            }
+        } else { 
+            if(bal.algorithm_disagreement < bal.algorithm_disagreement_max) {
+                ++bal.algorithm_disagreement;
+            }
+        }
+
+        if(bal.algorithm_disagreement < bal.algorithm_disagreement_dead_band_threshold) {
+            bal.use_simple.store(true, std::memory_order_relaxed);
+        } else if(bal.algorithm_disagreement >= bal.algorithm_disagreement_threshold) {
+            bal.use_simple.store(false, std::memory_order_relaxed);
+        }
+    }
+
+    using selected_algorithm_t = hce::scheduler& (*)(size_t&);
+
+    size_t algorithm_disagreement_dead_band_threshold = 0;
+    size_t algorithm_disagreement_threshold = 0;
+    size_t algorithm_disagreement_max = 0;
+    size_t algorithm_disagreement = 0;
+    
+    // Relaxed atomic: defined concurrent access, zero extra cost on x86
+    // relative to a plain load/store. Accuracy of ~99.99% is sufficient.
+    std::atomic<bool> use_simple{false};
+};
+
+} // anonymous
 
 std::string hce::threadpool::info_name() { 
     return "hce::threadpool"; 
@@ -31,33 +126,73 @@ std::string hce::threadpool::content() const {
 const std::vector<std::shared_ptr<hce::scheduler>>& hce::threadpool::schedulers() const {
     return schedulers_;
 }
-
-hce::scheduler& hce::threadpool::algorithm() const { return algorithm_(); }
     
-hce::scheduler& hce::threadpool::lightest() {
-    /*
-     A thread_local index is used to determine which scheduler to check first 
-     during scheduler() selection. This value rotates through available indexes 
-     to limit lock contention on workers earlier in the vector of schedulers, 
-     distributing contention amongst all worker threads.
+hce::config::threadpool::algorithm_t hce::threadpool::default_algorithm() {
+    hce::config::threadpool::algorithm_t alg;
+    alg.init = &balance::init;
+    alg.destroy = &balance::destroy;
+    alg.algorithm = &balance::algorithm;
+    alg.audit.func = &balance::audit;
+    alg.audit.schedule_interval = HCETHREADPOOLDEFAULTALGORITHMAUDITSCHEDULEINTERVAL;
+    alg.audit.millisecond_interval = HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL;
+    return alg;
+}
 
-     A thread_local rotatable start index is used as a "best effort" mechanism 
-     to eliminate the need for a global lock or global atomic value (which would 
-     become a new bottleneck for lock contention). It is assumed that any lock 
-     contention caused by the same worker accidentally being accessed from
-     different threads will normalize over time while simultaneously preventing 
-     a bottleneck in scenarios with *many* worker threads executing in parallel.
-     */
-    thread_local size_t tl_rotatable_start_index = 0;
+hce::scheduler& hce::threadpool::algorithm() const { 
+    thread_local size_t algorithm_call_count = 0;
+
+    if(algorithm_.audit.schedule_interval > 0) {
+        ++algorithm_call_count;
+
+        if(algorithm_call_count >= algorithm_.audit.schedule_interval) {
+            algorithm_call_count = 0;
+
+            {
+                std::lock_guard<std::mutex> lk(mtx_);
+                if(!audit_paused_) {
+                    algorithm_.audit.func();
+                }
+            }
+        }
+    }
+
+    return algorithm_.algorithm(); 
+}
+
+hce::scheduler& hce::threadpool::simple_balance(size_t& start_index) {
     const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
-    const size_t starting_index = tl_rotatable_start_index;
+    const size_t starting_index = start_index;
+    const size_t worker_count = schedulers.size();
+
+    // rotate the thread_local start index for the next call to this function.
+    // It operates as the *next* index
+    if(start_index < worker_count - 1) [[likely]] {
+        ++start_index;
+    } else {
+        start_index = 0;
+    }
+
+    auto& lhs = *schedulers[starting_index];
+    auto lhs_sch_cnt = lhs.scheduled_count();
+
+    if(lhs_sch_cnt > 0) {
+        auto& rhs = *schedulers[start_index];
+        return lhs_sch_cnt < rhs.scheduled_count() ? lhs : rhs;
+    } else {
+        return lhs;
+    }
+}
+    
+hce::scheduler& hce::threadpool::lightest(size_t& start_index) {
+    const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
+    const size_t starting_index = start_index;
     const size_t worker_count = schedulers.size();
 
     // rotate the thread_local start index for the next call to this function
-    if(tl_rotatable_start_index < worker_count - 1) [[likely]] {
-        ++tl_rotatable_start_index;
+    if(start_index < worker_count - 1) [[likely]] {
+        ++start_index;
     } else {
-        tl_rotatable_start_index = 0;
+        start_index = 0;
     }
 
     size_t index = starting_index;
@@ -106,6 +241,100 @@ hce::scheduler& hce::threadpool::lightest() {
     return *lightest_scheduler;
 }
 
+bool hce::threadpool::audit_paused() { 
+    std::unique_lock<std::mutex> lk(mtx_);
+    return audit_paused_;
+}
+
+void hce::threadpool::pause_audit() {
+    if(algorithm_.audit.millisecond_interval > 0) {
+        hce::awt<void> awt;
+
+        {
+            std::unique_lock<std::mutex> lk(mtx_);
+
+            if(!audit_paused_) {
+                audit_paused_ = true;
+
+                // Wake the coroutine if it is currently waiting on a timer.
+                // The coroutine itself checks audit_paused_ before restarting,
+                // so a timer that fires (or is cancelled) after this point
+                // will cause the loop to exit instead of scheduling another.
+                hce::timer::cancel(audit_timeout_sid_);
+
+                // Move the coroutine awaitable out so we can join it
+                // *after* releasing the lock (the coroutine needs the lock
+                // to observe the flag and exit).
+                awt = std::move(audit_timeout_co_awt_);
+            }
+        }
+
+        // Join outside the lock. ~awt calls wait(), which blocks until
+        // the coroutine has fully exited. Because the flag is set and
+        // any in-flight timer has been cancelled, the coroutine cannot
+        // start a new timer and will terminate.
+        // (awt destructor performs the join)
+    }
+}
+
+void hce::threadpool::unpause_audit() {
+    if(algorithm_.audit.millisecond_interval > 0) {
+        bool proceed = false;
+
+        {
+            std::unique_lock<std::mutex> lk(mtx_);
+
+            if(audit_paused_) {
+                proceed = true;
+                audit_paused_ = false;
+            }
+        }
+
+        if(proceed) {
+            struct local {
+                static hce::awt<bool> start_audit_timer(
+                        threadpool& parent) 
+                {
+                    return hce::timer::start(
+                        parent.audit_timeout_sid_, 
+                        hce::chrono::milliseconds(
+                            parent.algorithm_.audit.millisecond_interval));
+                }
+
+                static hce::co<void> audit_timer_co(
+                        threadpool& parent, 
+                        hce::awt<bool> awt)
+                {
+                    while(co_await std::move(awt)) {
+                        std::lock_guard<std::mutex> lk(parent.mtx_);
+
+                        // Stop flag is observed under the same lock that
+                        // pause_audit uses. If we are paused, do not
+                        // restart the timer; just exit.
+                        if(parent.audit_paused_) {
+                            break;
+                        }
+
+                        parent.algorithm_.audit.func();
+                        awt = local::start_audit_timer(parent);
+                    }
+                }
+            };
+            
+            {
+                std::lock_guard<std::mutex> lk(mtx_);
+
+                // start the periodic audit timeout
+                audit_timeout_co_awt_ = 
+                    hce::schedule(
+                        local::audit_timer_co(
+                            *this, 
+                            local::start_audit_timer(*this)));
+            }
+        }
+    }
+}
+
 hce::threadpool::threadpool() : 
     // initialize const vector
     schedulers_([]() -> std::vector<std::shared_ptr<hce::scheduler>> { 
@@ -145,9 +374,24 @@ hce::threadpool::threadpool() :
         return schedulers;
     }())
 { 
+    HCE_HIGH_CONSTRUCTOR();
+
     // set the threadpool's algorithm
     algorithm_ = hce::config::threadpool::algorithm();
-    HCE_HIGH_CONSTRUCTOR();
+
+    // initialize the algorithm
+    algorithm_.init();
+
+    // unpause the algorithm's audit
+    unpause_audit();
 }
 
-hce::threadpool::~threadpool(){ HCE_HIGH_DESTRUCTOR(); }
+hce::threadpool::~threadpool(){ 
+    HCE_HIGH_DESTRUCTOR(); 
+
+    // pause the algorithm's audit
+    pause_audit();
+
+    // destroy the algorithm
+    algorithm_.destroy();
+}

@@ -20,6 +20,7 @@
 #include "hce/utility.hpp"
 #include "hce/chrono.hpp"
 #include "hce/thread.hpp"
+#include "hce/defines.hpp"
 #include "hce/memory.hpp"
 #include "hce/scheduler/config.hpp"
 #include "hce/threadpool/config.hpp"
@@ -46,8 +47,20 @@ hce::config::scheduler::config hce::config::threadpool::config() {
     return hce::service<hce::lifecycle>::get().get_config().tp.worker_config;
 }
 
-hce::config::threadpool::algorithm_function_ptr hce::config::threadpool::algorithm() {
+hce::config::threadpool::algorithm_t hce::config::threadpool::algorithm() {
     return hce::service<hce::lifecycle>::get().get_config().tp.algorithm;
+}
+
+size_t hce::config::threadpool::default_algorithm_disagreement_dead_band_threshold() {
+    return HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD;
+}
+
+size_t hce::config::threadpool::default_algorithm_disagreement_threshold() {
+    return HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD;
+}
+
+size_t hce::config::threadpool::default_algorithm_disagreement_max() {
+    return HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX;
 }
 
 size_t hce::config::blocking::reusable_block_worker_cache_size() {

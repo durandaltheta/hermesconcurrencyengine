@@ -4,6 +4,7 @@
 
 // c++
 #include <vector>
+#include <mutex>
 #include <memory>
 
 // local
@@ -12,6 +13,7 @@
 #include "hce/service.hpp"
 #include "hce/printable.hpp"
 #include "hce/scheduler.hpp"
+#include "hce/id.hpp"
 #include "hce/threadpool/config.hpp"
 
 namespace hce {
@@ -54,28 +56,84 @@ struct threadpool : public hce::service<threadpool>, public hce::printable {
     const std::vector<std::shared_ptr<hce::scheduler>>& schedulers() const;
 
     /**
+     @brief default algorithm configuration to select a threadpool scheduler
+
+     This is the algorithm returned by the default implementation of 
+     `hce::config::threadpool::algorithm()`.
+
+     Its `algorithm` member selects between `simple_balance()` and `lightest()` 
+     algorithm call to return an `hce::scheduler`. 
+
+     It selects `simple_balance()` if the two algorithms agree during calls to 
+     the `audit` member function registers agreement between the two algorithms. 
+
+     The maximum count of disagreements audit() finds between the two algorithms 
+     before switching to `lightest()` is defined by the compile time define:
+     `HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD`
+
+     Once disagreements between `simple_balance()` and `lightest()` fall back 
+     below the threshold the algorithm selects `simple_balance()` again.
+
+     The count of disagreements is capped by the define:
+     `HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX`
+
+     @return a `scheduler`
+     */
+    static hce::config::threadpool::algorithm_t default_algorithm();
+
+    /// return true if periodic auditing is paused
+    bool audit_paused();
+
+    /// pause periodic auditing
+    void pause_audit();
+
+    /// unpause periodic auditing
+    void unpause_audit();
+
+    /**
      Select a scheduler using the algorithm returned by 
-     `hce::config::threadpool_algorithm()`.
+     `hce::config::threadpool::algorithm().algorithm`.
 
      This operation is used by `hce::threadpool::schedule()`.
+
+     It will also call the configured 
+     `hce::config::threadpool::algorithm().audit` function when necessary.
 
      @return a reference to a scheduler
      */
     hce::scheduler& algorithm() const;
+    
+    /**
+     @brief minimum effort mechanism to select a lower loaded scheduler
+
+     This is used as a very cheap load balancer. It rotates through threadpool 
+     schedulers one index per call. Each call it checks the scheduler at the 
+     current index, and the next, and selects the lighter one. Over time 
+     this should distribute load fairly evenly.
+
+     The cost of this algorithm is constant.
+
+     @param start_index the starting index to round robin from
+     @return a `scheduler`
+     */
+    static hce::scheduler& simple_balance(size_t& start_index);
 
     /**
      @brief best effort mechanism to select the scheduler with the lightest workload 
 
      No atomic synchronization is used during this operation, aside from that 
      implicitly utilized by scheduler API. As such, this operation is low cost
-     but only 'best effort'.
+     but only 'best effort'. 
 
-     This is the algorithm returned by the default implementation of 
-     `hce::config::threadpool_algorithm()`
+     If any worker it checks has no scheduled coroutines, it selects that one.
 
+     The cost of this algorithm increases with the number of threadpool workers 
+     when the schedule coroutine counts > 0.
+
+     @param start_index the starting index to round robin from
      @return a `scheduler`
      */
-    static hce::scheduler& lightest(); 
+    static hce::scheduler& lightest(size_t& start_index); 
 
     /**
      @brief call schedule() on a threadpool scheduler
@@ -97,7 +155,14 @@ private:
     threadpool& operator=(threadpool&&) = delete;
 
     const std::vector<std::shared_ptr<hce::scheduler>> schedulers_;
-    hce::scheduler& (*algorithm_)();
+
+    // algorithm 
+    mutable std::mutex mtx_;
+    bool audit_paused_ = true;
+    size_t algorithm_call_count_ = 0;
+    hce::config::threadpool::algorithm_t algorithm_; // read-only
+    hce::sid audit_timeout_sid_;
+    hce::awt<void> audit_timeout_co_awt_;
 
     friend struct hce::owner<threadpool>;
 };
