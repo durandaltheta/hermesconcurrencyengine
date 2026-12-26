@@ -64,13 +64,36 @@ struct threadpool : public hce::service<threadpool>, public hce::printable {
     hce::scheduler& algorithm() const;
 
     /**
+     @brief minimum effort mechanism to select a lower loaded scheduler
+
+     This is used as a very cheap load balancer. It rotates through threadpool 
+     schedulers one index per call. Each call it checks the scheduler at the 
+     current index, and the next, and selects the lighter one. Over time 
+     this should distribute load fairly evenly.
+
+     The cost of this algorithm is constant.
+
+     This is the algorithm returned by the default implementation of 
+     `hce::config::threadpool_algorithm()`.
+
+     @return a `scheduler`
+     */
+    static hce::scheduler& balance();
+
+    /**
      @brief best effort mechanism to select the scheduler with the lightest workload 
 
      No atomic synchronization is used during this operation, aside from that 
      implicitly utilized by scheduler API. As such, this operation is low cost
-     but only 'best effort'.
+     but only 'best effort'. 
 
-     This is the algorithm returned by the default implementation of 
+     If any worker it checks has no scheduled coroutines, it selects that one.
+
+     The cost of this algorithm increases with the number of threadpool workers 
+     when the schedule coroutine counts > 0.
+
+     This algorithm *can* be configured by the `hce::lifecycle` in the
+     `hce::lifecycle::config::threadpool` to be the default implementation of 
      `hce::config::threadpool_algorithm()`
 
      @return a `scheduler`

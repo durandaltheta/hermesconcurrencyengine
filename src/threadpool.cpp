@@ -6,6 +6,25 @@
 #include "hce/logging.hpp"
 #include "hce/lifecycle.hpp"
 
+namespace { // anonymous
+
+/*
+ A thread_local index is used to determine which scheduler to check first 
+ during scheduler() selection. This value rotates through available indexes 
+ to limit lock contention on workers earlier in the vector of schedulers, 
+ distributing contention amongst all worker threads.
+
+ A thread_local rotatable start index is used as a "best effort" mechanism 
+ to eliminate the need for a global lock or global atomic value (which would 
+ become a new bottleneck for lock contention). It is assumed that any lock 
+ contention caused by the same worker accidentally being accessed from
+ different threads will normalize over time while simultaneously preventing 
+ a bottleneck in scenarios with *many* worker threads executing in parallel.
+ */
+thread_local size_t tl_rotatable_start_index = 0;
+
+} // anonymous
+
 std::string hce::threadpool::info_name() { 
     return "hce::threadpool"; 
 }
@@ -35,20 +54,6 @@ const std::vector<std::shared_ptr<hce::scheduler>>& hce::threadpool::schedulers(
 hce::scheduler& hce::threadpool::algorithm() const { return algorithm_(); }
     
 hce::scheduler& hce::threadpool::lightest() {
-    /*
-     A thread_local index is used to determine which scheduler to check first 
-     during scheduler() selection. This value rotates through available indexes 
-     to limit lock contention on workers earlier in the vector of schedulers, 
-     distributing contention amongst all worker threads.
-
-     A thread_local rotatable start index is used as a "best effort" mechanism 
-     to eliminate the need for a global lock or global atomic value (which would 
-     become a new bottleneck for lock contention). It is assumed that any lock 
-     contention caused by the same worker accidentally being accessed from
-     different threads will normalize over time while simultaneously preventing 
-     a bottleneck in scenarios with *many* worker threads executing in parallel.
-     */
-    thread_local size_t tl_rotatable_start_index = 0;
     const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
     const size_t starting_index = tl_rotatable_start_index;
     const size_t worker_count = schedulers.size();
@@ -104,6 +109,25 @@ hce::scheduler& hce::threadpool::lightest() {
     }
 
     return *lightest_scheduler;
+}
+
+hce::scheduler& hce::threadpool::balance() {
+    const auto& schedulers = hce::service<hce::threadpool>::get().schedulers();
+    const size_t starting_index = tl_rotatable_start_index;
+    const size_t worker_count = schedulers.size();
+
+    // rotate the thread_local start index for the next call to this function.
+    // It operates as the *next* index
+    if(tl_rotatable_start_index < worker_count - 1) [[likely]] {
+        ++tl_rotatable_start_index;
+    } else {
+        tl_rotatable_start_index = 0;
+    }
+
+    auto& lhs = *schedulers[starting_index];
+    auto& rhs = *schedulers[tl_rotatable_start_index];
+
+    return lhs.scheduled_count() < rhs.scheduled_count() ? lhs : rhs;
 }
 
 hce::threadpool::threadpool() : 

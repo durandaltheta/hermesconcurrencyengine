@@ -155,7 +155,7 @@ hce::lifecycle::config::threadpool::threadpool() :
         c.reusable_coroutine_handle_limit = HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT;
         return c;
     }()),
-    algorithm(&(hce::threadpool::lightest))
+    algorithm(&(hce::threadpool::balance))
 { }
 
 hce::lifecycle::config::blocking::blocking() :
