@@ -4,6 +4,7 @@
 
 // c++
 #include <vector>
+#include <mutex>
 #include <memory>
 
 // local
@@ -147,7 +148,7 @@ private:
     const std::vector<std::shared_ptr<hce::scheduler>> schedulers_;
 
     // algorithm 
-    hce::spinlock lk_;
+    mutable std::mutex mtx_;
     size_t algorithm_call_count_ = 0;
     hce::config::threadpool::algorithm_t algorithm_;
     hce::sid audit_timeout_sid_;

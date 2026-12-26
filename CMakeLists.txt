@@ -180,14 +180,21 @@ set(PAIRS
 # audit is called.
         HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL "50"
 
+# Define the threshold at which the default threadpool balancer algorithm will 
+# not make any changes until 
+# HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD is reached. If the 
+# disagreement count is below this value then simple_balance() will be 
+# selected.
+        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD "5"
+
 # Define the threshold at which the default threadpool balancer algorithm 
 # switches from simple_balance() to lightest() in order to account for skewed 
 # scheduling loads.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "5"
+        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "10"
 
 # Define the maximum disagreement value that an be stored when selecting 
 # between threadpool scheduling algorithms inthe default balancer.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "10"
+        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "15"
 
 # Define the timer thread priority
         HCETIMERTHREADPRIORITY "0"

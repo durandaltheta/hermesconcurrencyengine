@@ -83,6 +83,9 @@ struct algorithm_t {
 /// return the default algorithm_t configuration
 algorithm_t algorithm();
 
+/// return the default algorithm disagreement neutral (dead band) threshold
+size_t default_algorithm_disagreement_dead_band_threshold();
+
 /// return the default algorithm disagreement threshold
 size_t default_algorithm_disagreement_threshold();
 

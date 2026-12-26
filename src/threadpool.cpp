@@ -38,6 +38,8 @@ struct balance {
     static void init() {
         static balance b;
         g_balance = &b;
+        g_balance->algorithm_disagreement_dead_band_threshold =
+            hce::config::threadpool::default_algorithm_disagreement_dead_band_threshold();
         g_balance->algorithm_disagreement_threshold =
             hce::config::threadpool::default_algorithm_disagreement_threshold();
         g_balance->algorithm_disagreement_max =
@@ -55,15 +57,15 @@ struct balance {
     static void audit() {
         auto& bal = *g_balance;
 
-        // copy the current thread's start index
+        // copy the current thread's start index without mutating it
         size_t idx = bal.tl_rotatable_start_index();
         size_t idx2 = idx;
 
         // find what the algorithms return
-        hce::threadpool::simple_balance(idx);
-        hce::threadpool::lightest(idx2);
+        auto sch1 = &hce::threadpool::simple_balance(idx);
+        auto sch2 = &hce::threadpool::lightest(idx2);
 
-        if(idx == idx2) {
+        if(sch1 == sch2) {
             if(bal.algorithm_disagreement > 0) {
                 --bal.algorithm_disagreement;
             }
@@ -73,15 +75,16 @@ struct balance {
             }
         }
 
-        if(bal.algorithm_disagreement < bal.algorithm_disagreement_threshold) {
+        if(bal.algorithm_disagreement < bal.algorithm_disagreement_dead_band_threshold) {
             bal.selected_algorithm = &hce::threadpool::simple_balance;
-        } else {
+        } else if(bal.algorithm_disagreement >= bal.algorithm_disagreement_threshold) {
             bal.selected_algorithm = &hce::threadpool::lightest;
         }
     }
 
     using selected_algorithm_t = hce::scheduler& (*)(size_t&);
 
+    size_t algorithm_disagreement_dead_band_threshold = 0;
     size_t algorithm_disagreement_threshold = 0;
     size_t algorithm_disagreement_max = 0;
     size_t algorithm_disagreement = 0;
@@ -135,7 +138,11 @@ hce::scheduler& hce::threadpool::algorithm() const {
 
         if(algorithm_call_count >= algorithm_.audit.schedule_interval) {
             algorithm_call_count = 0;
-            algorithm_.audit.func();
+
+            {
+                std::lock_guard<std::mutex> lk(mtx_);
+                algorithm_.audit.func();
+            }
         }
     }
 
@@ -266,7 +273,7 @@ hce::threadpool::threadpool() :
 
     struct local {
         static hce::awt<bool> start_audit_timer(threadpool& parent) {
-            std::lock_guard<hce::spinlock> lk(parent.lk_);
+            std::lock_guard<std::mutex> lk(parent.mtx_);
             return hce::timer::start(
                 parent.audit_timeout_sid_, 
                 hce::chrono::milliseconds(
@@ -301,7 +308,7 @@ hce::threadpool::~threadpool(){
 
     {
         // allow audit timer to shutdown so awaitable will join()
-        std::lock_guard<hce::spinlock> lk(lk_);
+        std::lock_guard<std::mutex> lk(mtx_);
         hce::timer::cancel(audit_timeout_sid_);
     }
 

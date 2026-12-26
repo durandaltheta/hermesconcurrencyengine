@@ -51,6 +51,10 @@ hce::config::threadpool::algorithm_t hce::config::threadpool::algorithm() {
     return hce::service<hce::lifecycle>::get().get_config().tp.algorithm;
 }
 
+size_t hce::config::threadpool::default_algorithm_disagreement_dead_band_threshold() {
+    return HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD;
+}
+
 size_t hce::config::threadpool::default_algorithm_disagreement_threshold() {
     return HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD;
 }
