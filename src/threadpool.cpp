@@ -151,7 +151,9 @@ hce::scheduler& hce::threadpool::algorithm() const {
 
             {
                 std::lock_guard<std::mutex> lk(mtx_);
-                algorithm_.audit.func();
+                if(!audit_paused_) {
+                    algorithm_.audit.func();
+                }
             }
         }
     }

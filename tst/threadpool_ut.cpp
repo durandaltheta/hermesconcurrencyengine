@@ -399,6 +399,19 @@ struct balancer_timer {
             GTEST_SKIP() << "Need >=2 workers";
         }
 
+        /*
+         These tests are unusual in that they tend to reveal that the lightest() 
+         scheduling algorithm is *slower* in exactly the case it is selected for 
+         use. However, lightest()'s purpose is more aggressive load balancing in 
+         scenarios where the worker load is becoming unbalanced. In that 
+         situation the throughput of the system is often more of a bottleneck 
+         than the scheduler selection algorithm. 
+
+         The ability to switch scheduling algorithm on the fly by the load 
+         balancer allows consistently good performance in the average case, and 
+         better performance in edge cases.
+         */
+
         // Pause the background audit timer so it cannot perturb the numbers
         hce::service<hce::threadpool>::get().pause_audit();
 
