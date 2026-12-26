@@ -256,13 +256,24 @@ void hce::threadpool::pause_audit() {
             if(!audit_paused_) {
                 audit_paused_ = true;
 
-                // fine if this fails due to not running
+                // Wake the coroutine if it is currently waiting on a timer.
+                // The coroutine itself checks audit_paused_ before restarting,
+                // so a timer that fires (or is cancelled) after this point
+                // will cause the loop to exit instead of scheduling another.
                 hce::timer::cancel(audit_timeout_sid_);
 
-                // destructor outside lock will join the coroutine
+                // Move the coroutine awaitable out so we can join it
+                // *after* releasing the lock (the coroutine needs the lock
+                // to observe the flag and exit).
                 awt = std::move(audit_timeout_co_awt_);
             }
         }
+
+        // Join outside the lock. ~awt calls wait(), which blocks until
+        // the coroutine has fully exited. Because the flag is set and
+        // any in-flight timer has been cancelled, the coroutine cannot
+        // start a new timer and will terminate.
+        // (awt destructor performs the join)
     }
 }
 
@@ -296,6 +307,14 @@ void hce::threadpool::unpause_audit() {
                 {
                     while(co_await std::move(awt)) {
                         std::lock_guard<std::mutex> lk(parent.mtx_);
+
+                        // Stop flag is observed under the same lock that
+                        // pause_audit uses. If we are paused, do not
+                        // restart the timer; just exit.
+                        if(parent.audit_paused_) {
+                            break;
+                        }
+
                         parent.algorithm_.audit.func();
                         awt = local::start_audit_timer(parent);
                     }
