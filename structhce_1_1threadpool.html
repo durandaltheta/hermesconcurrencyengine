@@ -119,6 +119,15 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a20222dc6d1cf4dbe05855f3d52741bb8" id="r_a20222dc6d1cf4dbe05855f3d52741bb8"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a20222dc6d1cf4dbe05855f3d52741bb8">content</a> () const</td></tr>
 <tr class="memdesc:a20222dc6d1cf4dbe05855f3d52741bb8"><td class="mdescLeft">&#160;</td><td class="mdescRight">string with optional content of this object  <br /></td></tr>
 <tr class="memitem:a50338a5fa0db6b82e77588ef01b14fe7" id="r_a50338a5fa0db6b82e77588ef01b14fe7"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; std::shared_ptr&lt; hce::scheduler &gt; &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a50338a5fa0db6b82e77588ef01b14fe7">schedulers</a> () const</td></tr>
+<tr class="memitem:a4392e37f0f0ab72eae18f0633f6ef228" id="r_a4392e37f0f0ab72eae18f0633f6ef228"><td class="memItemLeft" align="right" valign="top"><a id="a4392e37f0f0ab72eae18f0633f6ef228" name="a4392e37f0f0ab72eae18f0633f6ef228"></a>
+bool&#160;</td><td class="memItemRight" valign="bottom"><b>audit_paused</b> ()</td></tr>
+<tr class="memdesc:a4392e37f0f0ab72eae18f0633f6ef228"><td class="mdescLeft">&#160;</td><td class="mdescRight">return true if periodic auditing is paused <br /></td></tr>
+<tr class="memitem:acbf0e896729246ac31c600132dd62bae" id="r_acbf0e896729246ac31c600132dd62bae"><td class="memItemLeft" align="right" valign="top"><a id="acbf0e896729246ac31c600132dd62bae" name="acbf0e896729246ac31c600132dd62bae"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>pause_audit</b> ()</td></tr>
+<tr class="memdesc:acbf0e896729246ac31c600132dd62bae"><td class="mdescLeft">&#160;</td><td class="mdescRight">pause periodic auditing <br /></td></tr>
+<tr class="memitem:a07005b7a49d7c8dc600d46f202963a87" id="r_a07005b7a49d7c8dc600d46f202963a87"><td class="memItemLeft" align="right" valign="top"><a id="a07005b7a49d7c8dc600d46f202963a87" name="a07005b7a49d7c8dc600d46f202963a87"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>unpause_audit</b> ()</td></tr>
+<tr class="memdesc:a07005b7a49d7c8dc600d46f202963a87"><td class="mdescLeft">&#160;</td><td class="mdescRight">unpause periodic auditing <br /></td></tr>
 <tr class="memitem:a2c2e6fb7aa660c5a3c7d7092afbb55a1" id="r_a2c2e6fb7aa660c5a3c7d7092afbb55a1"><td class="memItemLeft" align="right" valign="top">hce::scheduler &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2c2e6fb7aa660c5a3c7d7092afbb55a1">algorithm</a> () const</td></tr>
 <tr class="inherit_header pub_methods_structhce_1_1printable"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_methods_structhce_1_1printable')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Member Functions inherited from <a class="el" href="structhce_1_1printable.html">hce::printable</a></td></tr>
 <tr class="memitem:a7d92a8b41b7a38dbaedcbdb5aec81aba inherit pub_methods_structhce_1_1printable" id="r_a7d92a8b41b7a38dbaedcbdb5aec81aba"><td class="memItemLeft" align="right" valign="top">
@@ -132,8 +141,12 @@ std::string&#160;</td><td class="memItemRight" valign="bottom"><b>to_string</b> 
 Static Public Member Functions</h2></td></tr>
 <tr class="memitem:a0acdabc7d0d2deabc8f7c38a902e7d6d" id="r_a0acdabc7d0d2deabc8f7c38a902e7d6d"><td class="memItemLeft" align="right" valign="top"><a id="a0acdabc7d0d2deabc8f7c38a902e7d6d" name="a0acdabc7d0d2deabc8f7c38a902e7d6d"></a>
 static std::string&#160;</td><td class="memItemRight" valign="bottom"><b>info_name</b> ()</td></tr>
-<tr class="memitem:ab10b1d3a888d30474851cf165e532b5a" id="r_ab10b1d3a888d30474851cf165e532b5a"><td class="memItemLeft" align="right" valign="top">static hce::scheduler &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab10b1d3a888d30474851cf165e532b5a">lightest</a> ()</td></tr>
-<tr class="memdesc:ab10b1d3a888d30474851cf165e532b5a"><td class="mdescLeft">&#160;</td><td class="mdescRight">best effort mechanism to select the scheduler with the lightest workload  <br /></td></tr>
+<tr class="memitem:a84e63870e7ad8c81a69aa9c3ae3a2ef0" id="r_a84e63870e7ad8c81a69aa9c3ae3a2ef0"><td class="memItemLeft" align="right" valign="top">static hce::config::threadpool::algorithm_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84e63870e7ad8c81a69aa9c3ae3a2ef0">default_algorithm</a> ()</td></tr>
+<tr class="memdesc:a84e63870e7ad8c81a69aa9c3ae3a2ef0"><td class="mdescLeft">&#160;</td><td class="mdescRight">default algorithm configuration to select a threadpool scheduler  <br /></td></tr>
+<tr class="memitem:a9cf40b9d22ba0dad96645664e8f4c181" id="r_a9cf40b9d22ba0dad96645664e8f4c181"><td class="memItemLeft" align="right" valign="top">static hce::scheduler &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9cf40b9d22ba0dad96645664e8f4c181">simple_balance</a> (size_t &amp;start_index)</td></tr>
+<tr class="memdesc:a9cf40b9d22ba0dad96645664e8f4c181"><td class="mdescLeft">&#160;</td><td class="mdescRight">minimum effort mechanism to select a lower loaded scheduler  <br /></td></tr>
+<tr class="memitem:ab7df9ddf62b0713182f54b1989e3ce7a" id="r_ab7df9ddf62b0713182f54b1989e3ce7a"><td class="memItemLeft" align="right" valign="top">static hce::scheduler &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab7df9ddf62b0713182f54b1989e3ce7a">lightest</a> (size_t &amp;start_index)</td></tr>
+<tr class="memdesc:ab7df9ddf62b0713182f54b1989e3ce7a"><td class="mdescLeft">&#160;</td><td class="mdescRight">best effort mechanism to select the scheduler with the lightest workload  <br /></td></tr>
 <tr class="memitem:a77e7dcf114dddcf0a7057c057690eb80" id="r_a77e7dcf114dddcf0a7057c057690eb80"><td class="memTemplParams" colspan="2">template&lt;typename... As&gt; </td></tr>
 <tr class="memitem:a77e7dcf114dddcf0a7057c057690eb80 template"><td class="memItemLeft" align="right" valign="top">static auto&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a77e7dcf114dddcf0a7057c057690eb80">schedule</a> (As &amp;&amp;... as)</td></tr>
 <tr class="memdesc:a77e7dcf114dddcf0a7057c057690eb80"><td class="mdescLeft">&#160;</td><td class="mdescRight">call <a class="el" href="#a77e7dcf114dddcf0a7057c057690eb80" title="call schedule() on a threadpool scheduler">schedule()</a> on a threadpool scheduler  <br /></td></tr>
@@ -169,8 +182,9 @@ struct&#160;</td><td class="memItemRight" valign="bottom"><b>hce::owner&lt; thre
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Select a scheduler using the algorithm returned by <span class="tt">hce::config::threadpool_algorithm()</span>.</p>
+<p>Select a scheduler using the algorithm returned by <span class="tt">hce::config::threadpool::algorithm().<a class="el" href="#a2c2e6fb7aa660c5a3c7d7092afbb55a1">algorithm</a></span>.</p>
 <p>This operation is used by <span class="tt"><a class="el" href="#a77e7dcf114dddcf0a7057c057690eb80" title="call schedule() on a threadpool scheduler">hce::threadpool::schedule()</a></span>.</p>
+<p>It will also call the configured <span class="tt">hce::config::threadpool::algorithm().audit</span> function when necessary.</p>
 <dl class="section return"><dt>Returns</dt><dd>a reference to a scheduler </dd></dl>
 
 </div>
@@ -205,8 +219,8 @@ struct&#160;</td><td class="memItemRight" valign="bottom"><b>hce::owner&lt; thre
 
 </div>
 </div>
-<a id="ab10b1d3a888d30474851cf165e532b5a" name="ab10b1d3a888d30474851cf165e532b5a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab10b1d3a888d30474851cf165e532b5a">&#9670;&#160;</a></span>lightest()</h2>
+<a id="a84e63870e7ad8c81a69aa9c3ae3a2ef0" name="a84e63870e7ad8c81a69aa9c3ae3a2ef0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84e63870e7ad8c81a69aa9c3ae3a2ef0">&#9670;&#160;</a></span>default_algorithm()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -215,7 +229,7 @@ struct&#160;</td><td class="memItemRight" valign="bottom"><b>hce::owner&lt; thre
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">hce::scheduler &amp; hce::threadpool::lightest </td>
+          <td class="memname">hce::config::threadpool::algorithm_t hce::threadpool::default_algorithm </td>
           <td>(</td>
           <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
           <td></td>
@@ -228,9 +242,50 @@ struct&#160;</td><td class="memItemRight" valign="bottom"><b>hce::owner&lt; thre
 </table>
 </div><div class="memdoc">
 
+<p>default algorithm configuration to select a threadpool scheduler </p>
+<p>This is the algorithm returned by the default implementation of <span class="tt">hce::config::threadpool::algorithm()</span>.</p>
+<p>Its <span class="tt"><a class="el" href="#a2c2e6fb7aa660c5a3c7d7092afbb55a1">algorithm</a></span> member selects between <span class="tt"><a class="el" href="#a9cf40b9d22ba0dad96645664e8f4c181" title="minimum effort mechanism to select a lower loaded scheduler">simple_balance()</a></span> and <span class="tt"><a class="el" href="#ab7df9ddf62b0713182f54b1989e3ce7a" title="best effort mechanism to select the scheduler with the lightest workload">lightest()</a></span> algorithm call to return an <span class="tt">hce::scheduler</span>.</p>
+<p>It selects <span class="tt"><a class="el" href="#a9cf40b9d22ba0dad96645664e8f4c181" title="minimum effort mechanism to select a lower loaded scheduler">simple_balance()</a></span> if the two algorithms agree during calls to the <span class="tt">audit</span> member function registers agreement between the two algorithms.</p>
+<p>The maximum count of disagreements audit() finds between the two algorithms before switching to <span class="tt"><a class="el" href="#ab7df9ddf62b0713182f54b1989e3ce7a" title="best effort mechanism to select the scheduler with the lightest workload">lightest()</a></span> is defined by the compile time define: <span class="tt">HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD</span></p>
+<p>Once disagreements between <span class="tt"><a class="el" href="#a9cf40b9d22ba0dad96645664e8f4c181" title="minimum effort mechanism to select a lower loaded scheduler">simple_balance()</a></span> and <span class="tt"><a class="el" href="#ab7df9ddf62b0713182f54b1989e3ce7a" title="best effort mechanism to select the scheduler with the lightest workload">lightest()</a></span> fall back below the threshold the algorithm selects <span class="tt"><a class="el" href="#a9cf40b9d22ba0dad96645664e8f4c181" title="minimum effort mechanism to select a lower loaded scheduler">simple_balance()</a></span> again.</p>
+<p>The count of disagreements is capped by the define: <span class="tt">HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX</span></p>
+<dl class="section return"><dt>Returns</dt><dd>a <span class="tt">scheduler</span> </dd></dl>
+
+</div>
+</div>
+<a id="ab7df9ddf62b0713182f54b1989e3ce7a" name="ab7df9ddf62b0713182f54b1989e3ce7a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab7df9ddf62b0713182f54b1989e3ce7a">&#9670;&#160;</a></span>lightest()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">hce::scheduler &amp; hce::threadpool::lightest </td>
+          <td>(</td>
+          <td class="paramtype">size_t &amp;</td>          <td class="paramname"><span class="paramname"><em>start_index</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
 <p>best effort mechanism to select the scheduler with the lightest workload </p>
 <p>No atomic synchronization is used during this operation, aside from that implicitly utilized by scheduler API. As such, this operation is low cost but only 'best effort'.</p>
-<p>This is the algorithm returned by the default implementation of <span class="tt">hce::config::threadpool_algorithm()</span></p>
+<p>If any worker it checks has no scheduled coroutines, it selects that one.</p>
+<p>The cost of this algorithm increases with the number of threadpool workers when the schedule coroutine counts &gt; 0.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">start_index</td><td>the starting index to round robin from </td></tr>
+  </table>
+  </dd>
+</dl>
 <dl class="section return"><dt>Returns</dt><dd>a <span class="tt">scheduler</span> </dd></dl>
 
 </div>
@@ -315,6 +370,42 @@ template&lt;typename... As&gt; </div>
       </table>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>a const reference to the managed vector of threadpool schedulers </dd></dl>
+
+</div>
+</div>
+<a id="a9cf40b9d22ba0dad96645664e8f4c181" name="a9cf40b9d22ba0dad96645664e8f4c181"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9cf40b9d22ba0dad96645664e8f4c181">&#9670;&#160;</a></span>simple_balance()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">hce::scheduler &amp; hce::threadpool::simple_balance </td>
+          <td>(</td>
+          <td class="paramtype">size_t &amp;</td>          <td class="paramname"><span class="paramname"><em>start_index</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>minimum effort mechanism to select a lower loaded scheduler </p>
+<p>This is used as a very cheap load balancer. It rotates through threadpool schedulers one index per call. Each call it checks the scheduler at the current index, and the next, and selects the lighter one. Over time this should distribute load fairly evenly.</p>
+<p>The cost of this algorithm is constant.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">start_index</td><td>the starting index to round robin from </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>a <span class="tt">scheduler</span> </dd></dl>
 
 </div>
 </div>

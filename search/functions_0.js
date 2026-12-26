@@ -10,11 +10,12 @@ var searchData=
   ['arrive_5fand_5fdrop_7',['arrive_and_drop',['../structhce_1_1barrier.html#ab51dc0138f7788c80f102c87488fafb3',1,'hce::barrier']]],
   ['arrive_5fand_5fwait_8',['arrive_and_wait',['../structhce_1_1barrier.html#a1c932ca8cd3bbca3c99dde86b74d83df',1,'hce::barrier::arrive_and_wait()'],['../structhce_1_1latch.html#a62af10efd7d15e24d7973a138300bf76',1,'hce::latch::arrive_and_wait()']]],
   ['assign_9',['assign',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e',1,'hce::impl::network::epoll_backend::assign()'],['../structhce_1_1interface_1_1network_1_1backend.html#a9377e92f2dcebac85f89642868526f38',1,'hce::interface::network::backend::assign()']]],
-  ['available_10',['available',['../structhce_1_1pool__allocator.html#a553a029731024c88c782440976e46d3d',1,'hce::pool_allocator::available()'],['../structhce_1_1slab__allocator.html#ac5d9d1ea01dd07d07260dc7f4187e85a',1,'hce::slab_allocator::available()']]],
-  ['await_11',['await',['../structhce_1_1scope.html#ae1d4e11484443b729527bb3ab8a35bf5',1,'hce::scope']]],
-  ['await_5fpolicy_12',['await_policy',['../structhce_1_1awaitable_1_1interface.html#a9083cb05e2d2c6c61934a6d90a1309b2',1,'hce::awaitable::interface']]],
-  ['await_5fready_13',['await_ready',['../structhce_1_1awaitable.html#a8feaf61a4a12da207a83c990d16563a6',1,'hce::awaitable']]],
-  ['await_5fresume_14',['await_resume',['../structhce_1_1awt.html#aaa8c08a0eaea8fcd64f0e34dac26a449',1,'hce::awt']]],
-  ['await_5fsuspend_15',['await_suspend',['../structhce_1_1awaitable_1_1interface.html#a09f28c879b30d26e9e249db5e4d46c58',1,'hce::awaitable::interface::await_suspend()'],['../structhce_1_1awaitable.html#a800cadbb27a2e3279c705ce37b529d7f',1,'hce::awaitable::await_suspend()']]],
-  ['awaitable_16',['awaitable',['../structhce_1_1scope.html#acdcb3b81c1b58e7300ddd259da2f4fe1',1,'hce::scope']]]
+  ['audit_5fpaused_10',['audit_paused',['../structhce_1_1threadpool.html#a4392e37f0f0ab72eae18f0633f6ef228',1,'hce::threadpool']]],
+  ['available_11',['available',['../structhce_1_1pool__allocator.html#a553a029731024c88c782440976e46d3d',1,'hce::pool_allocator::available()'],['../structhce_1_1slab__allocator.html#ac5d9d1ea01dd07d07260dc7f4187e85a',1,'hce::slab_allocator::available()']]],
+  ['await_12',['await',['../structhce_1_1scope.html#ae1d4e11484443b729527bb3ab8a35bf5',1,'hce::scope']]],
+  ['await_5fpolicy_13',['await_policy',['../structhce_1_1awaitable_1_1interface.html#a9083cb05e2d2c6c61934a6d90a1309b2',1,'hce::awaitable::interface']]],
+  ['await_5fready_14',['await_ready',['../structhce_1_1awaitable.html#a8feaf61a4a12da207a83c990d16563a6',1,'hce::awaitable']]],
+  ['await_5fresume_15',['await_resume',['../structhce_1_1awt.html#aaa8c08a0eaea8fcd64f0e34dac26a449',1,'hce::awt']]],
+  ['await_5fsuspend_16',['await_suspend',['../structhce_1_1awaitable_1_1interface.html#a09f28c879b30d26e9e249db5e4d46c58',1,'hce::awaitable::interface::await_suspend()'],['../structhce_1_1awaitable.html#a800cadbb27a2e3279c705ce37b529d7f',1,'hce::awaitable::await_suspend()']]],
+  ['awaitable_17',['awaitable',['../structhce_1_1scope.html#acdcb3b81c1b58e7300ddd259da2f4fe1',1,'hce::scope']]]
 ];
