@@ -97,9 +97,9 @@ struct erased_impl : hce::lifecycle::erased {
     std::unique_ptr<hce::thread::local> local_;
     std::unique_ptr<hce::owner<hce::scheduler::lifecycle::manager>> scheduler_lifecycle_manager_;
     std::unique_ptr<hce::owner<hce::scheduler::global>> scheduler_global_;
+    std::unique_ptr<hce::owner<hce::timer>> timer_;
     std::unique_ptr<hce::owner<hce::threadpool>> threadpool_;
     std::unique_ptr<hce::owner<hce::blocking>> blocking_;
-    std::unique_ptr<hce::owner<hce::timer>> timer_;
     std::unique_ptr<hce::owner<hce::network>> network_;
 };
 
@@ -138,9 +138,9 @@ hce::lifecycle::lifecycle(const config& c, std::unique_ptr<hce::thread::local>&&
     auto& ei = *((erased_impl*)(erased_.get()));
     ei.scheduler_lifecycle_manager_.reset(new hce::owner<hce::scheduler::lifecycle::manager>);
     ei.scheduler_global_.reset(new hce::owner<hce::scheduler::global>);
+    ei.timer_.reset(new hce::owner<hce::timer>);
     ei.threadpool_.reset(new hce::owner<hce::threadpool>);
     ei.blocking_.reset(new hce::owner<hce::blocking>);
-    ei.timer_.reset(new hce::owner<hce::timer>);
     ei.network_.reset(new hce::owner<hce::network>);
 
     HCE_INFO_CONSTRUCTOR(); 
