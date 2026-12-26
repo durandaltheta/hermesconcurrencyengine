@@ -173,9 +173,14 @@ hce::scheduler& hce::threadpool::simple_balance(size_t& start_index) {
     }
 
     auto& lhs = *schedulers[starting_index];
-    auto& rhs = *schedulers[start_index];
+    auto lhs_sch_cnt = lhs.scheduled_count();
 
-    return lhs.scheduled_count() < rhs.scheduled_count() ? lhs : rhs;
+    if(lhs_sch_cnt > 0) {
+        auto& rhs = *schedulers[start_index];
+        return lhs_sch_cnt < rhs.scheduled_count() ? lhs : rhs;
+    } else {
+        return lhs;
+    }
 }
     
 hce::scheduler& hce::threadpool::lightest(size_t& start_index) {
