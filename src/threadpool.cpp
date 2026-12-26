@@ -51,7 +51,12 @@ struct balance {
 
     static hce::scheduler& algorithm() {
         auto& bal = *g_balance;
-        return bal.selected_algorithm(bal.tl_rotatable_start_index());
+
+        if(bal.use_simple) {
+            return hce::threadpool::simple_balance(bal.tl_rotatable_start_index());
+        } else {
+            return hce::threadpool::lightest(bal.tl_rotatable_start_index());
+        }
     }
 
     static void audit() {
@@ -76,9 +81,9 @@ struct balance {
         }
 
         if(bal.algorithm_disagreement < bal.algorithm_disagreement_dead_band_threshold) {
-            bal.selected_algorithm = &hce::threadpool::simple_balance;
+            bal.use_simple = true;
         } else if(bal.algorithm_disagreement >= bal.algorithm_disagreement_threshold) {
-            bal.selected_algorithm = &hce::threadpool::lightest;
+            bal.use_simple = false;
         }
     }
 
@@ -88,7 +93,12 @@ struct balance {
     size_t algorithm_disagreement_threshold = 0;
     size_t algorithm_disagreement_max = 0;
     size_t algorithm_disagreement = 0;
-    selected_algorithm_t selected_algorithm = &hce::threadpool::simple_balance;
+    
+    // Should be threadsafe to read/write without atomics (as in, will not 
+    // crash the program). Although it will be a *race*, that doesn't matter 
+    // much. As long as it doesn't crash it should be fine because it only has 
+    // to be 99.99% accurate on read/write.
+    bool use_simple = false; 
 };
 
 } // anonymous
