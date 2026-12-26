@@ -1,4 +1,6 @@
 #include "hce/threadpool.hpp"
+#include <limits>
+#include <algorithm>
 #include "hce/logging.hpp"
 
 #include <gtest/gtest.h> 
@@ -330,40 +332,70 @@ TEST(threadpool, performance_simple_vs_lightest) {
         GTEST_SKIP() << "Need >=2 workers for meaningful comparison";
     }
 
-    constexpr int ITERS = 200000;
-    size_t idx1 = 0;
-    size_t idx2 = 0;
+    constexpr int WARMUP = 50000;   // long enough to heat i-cache, d-cache, predictors
+    constexpr int ITERS  = 200000;
+    constexpr int TRIALS = 3;       // take the best of several trials
 
-    // Warmup
-    for (int i = 0; i < 1000; ++i) {
-        (void)hce::threadpool::simple_balance(idx1);
-        (void)hce::threadpool::lightest(idx2);
+    auto time_simple = [&](size_t& idx) {
+        auto t0 = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < ITERS; ++i) {
+            (void)hce::threadpool::simple_balance(idx);
+        }
+        auto t1 = std::chrono::high_resolution_clock::now();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    };
+
+    auto time_lightest = [&](size_t& idx) {
+        auto t0 = std::chrono::high_resolution_clock::now();
+        for (int i = 0; i < ITERS; ++i) {
+            (void)hce::threadpool::lightest(idx);
+        }
+        auto t1 = std::chrono::high_resolution_clock::now();
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
+    };
+
+    // Per-function warmup so each path is hot before any timed trial
+    size_t widx = 0;
+    for (int i = 0; i < WARMUP; ++i) {
+        (void)hce::threadpool::simple_balance(widx);
+    }
+    widx = 0;
+    for (int i = 0; i < WARMUP; ++i) {
+        (void)hce::threadpool::lightest(widx);
     }
 
-    auto t0 = std::chrono::high_resolution_clock::now();
-    for (int i = 0; i < ITERS; ++i) {
-        (void)hce::threadpool::simple_balance(idx1);
+    long long best_simple = std::numeric_limits<long long>::max();
+    long long best_lightest = std::numeric_limits<long long>::max();
+
+    for (int trial = 0; trial < TRIALS; ++trial) {
+        size_t idx_s = 0;
+        size_t idx_l = 0;
+
+        // Order A: simple then lightest
+        long long s1 = time_simple(idx_s);
+        long long l1 = time_lightest(idx_l);
+
+        // Order B: lightest then simple (eliminates first-loop bias)
+        idx_s = 0;
+        idx_l = 0;
+        long long l2 = time_lightest(idx_l);
+        long long s2 = time_simple(idx_s);
+
+        best_simple   = std::min(best_simple,   std::min(s1, s2));
+        best_lightest = std::min(best_lightest, std::min(l1, l2));
     }
-    auto t1 = std::chrono::high_resolution_clock::now();
 
-    auto t2 = std::chrono::high_resolution_clock::now();
-    for (int i = 0; i < ITERS; ++i) {
-        (void)hce::threadpool::lightest(idx2);
-    }
-    auto t3 = std::chrono::high_resolution_clock::now();
-
-    auto simple_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t1 - t0).count();
-    auto lightest_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(t3 - t2).count();
-
-    double simple_per = static_cast<double>(simple_ns) / ITERS;
-    double lightest_per = static_cast<double>(lightest_ns) / ITERS;
+    double simple_per   = static_cast<double>(best_simple)   / ITERS;
+    double lightest_per = static_cast<double>(best_lightest) / ITERS;
     double ratio = lightest_per / simple_per;
 
     std::cout << "[performance] pool size=" << n
-              << " iters=" << ITERS << "\n"
-              << "  simple_balance: " << simple_ns / 1e6 << " ms total, "
+              << " iters=" << ITERS
+              << " warmup=" << WARMUP
+              << " trials=" << TRIALS << " (best-of)\n"
+              << "  simple_balance: " << best_simple / 1e6 << " ms total, "
               << simple_per << " ns/call\n"
-              << "  lightest:       " << lightest_ns / 1e6 << " ms total, "
+              << "  lightest:       " << best_lightest / 1e6 << " ms total, "
               << lightest_per << " ns/call\n"
               << "  lightest/simple ratio: " << ratio << "x\n";
 
