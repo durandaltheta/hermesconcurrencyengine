@@ -192,7 +192,7 @@ set(PAIRS
 # scheduling loads.
         HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "10"
 
-# Define the maximum disagreement value that an be stored when selecting 
+# Define the maximum disagreement value that can be stored when selecting 
 # between threadpool scheduling algorithms inthe default balancer.
         HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "15"
 
