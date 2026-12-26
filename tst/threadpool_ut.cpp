@@ -291,7 +291,6 @@ TEST(threadpool, balancer_prefers_lighter) {
     // Force a temporary imbalance by scheduling many blocking coroutines on one worker
     // (they will complete quickly; this is best-effort)
     auto heavy = pool[0];
-    const size_t before = heavy->scheduled_count();
 
     std::vector<hce::awt<void>> awts;
     for (int i = 0; i < 50; ++i) {
