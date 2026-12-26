@@ -115,7 +115,7 @@ struct timer : public hce::service<timer>, public hce::printable {
     /**
      @brief start a timer  
 
-     A simplification for calling hce::timer::service::get().start().
+     A simplification for calling hce::service<hce::timer>::get().start().
 
      The returned awaitable will result in `true` if the timer timeout was 
      reached, else `false` will be returned if it was cancelled early due to 

@@ -97,11 +97,11 @@ struct lifecycle : public service<lifecycle>, public hce::printable {
             hce::config::scheduler::config worker_config; 
 
             /**
-             @brief threadpool worker selector algorithm
+             @brief threadpool worker selector algorithm information
 
              This is defaulted to a valid implementation if none is provided.
              */
-            hce::config::threadpool::algorithm_function_ptr algorithm; 
+            hce::config::threadpool::algorithm_t algorithm; 
         };
 
         struct blocking {

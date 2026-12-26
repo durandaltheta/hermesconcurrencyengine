@@ -40,6 +40,7 @@ set(HCE_CORE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/type.hpp
     ${HCE_INCLUDE_DIR}/hce/logging.hpp
     ${HCE_INCLUDE_DIR}/hce/fatal.hpp
+    ${HCE_INCLUDE_DIR}/hce/defines.hpp
     ${HCE_INCLUDE_DIR}/hce/memory.hpp
     ${HCE_INCLUDE_DIR}/hce/alloc.hpp
     ${HCE_INCLUDE_DIR}/hce/service.hpp
@@ -170,6 +171,23 @@ set(PAIRS
 # unspecified or set to 0, the framework will decide the final threadcount. The 
 # default is 1, only spawning the global scheduler thread.
         HCETHREADPOOLSCHEDULERCOUNT "1"
+
+# Define the default count of coroutines scheduled by 
+# hce::threadpool::schedule() before an hce::threadpool audit is called.
+        HCETHREADPOOLDEFAULTALGORITHMAUDITSCHEDULEINTERVAL "128"
+
+# Define the default milliseconds that must elapse before an hce::threadpool 
+# audit is called.
+        HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL "50"
+
+# Define the threshold at which the default threadpool balancer algorithm 
+# switches from simple_balance() to lightest() in order to account for skewed 
+# scheduling loads.
+        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "5"
+
+# Define the maximum disagreement value that an be stored when selecting 
+# between threadpool scheduling algorithms inthe default balancer.
+        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "10"
 
 # Define the timer thread priority
         HCETIMERTHREADPRIORITY "0"

@@ -4,6 +4,7 @@
 #include "hce/logging.hpp"
 #include "hce/owner.hpp"
 #include "hce/lifecycle.hpp"
+#include "hce/defines.hpp"
 #include "hce/memory.hpp"
 #include "hce/chrono.hpp"
 #include "hce/scheduler.hpp"
@@ -11,97 +12,6 @@
 #include "hce/blocking.hpp"
 #include "hce/timer.hpp"
 #include "hce/network.hpp"
-
-#ifndef HCELOGLEVEL
-/*
- Library compile time macro determining default printing log level. Default to 
- loguru::Verbosity_WARNING.
- */
-#define HCELOGLEVEL -1
-#endif 
-
-// force a loglevel of loguru::Verbosity_OFF or higher
-#if HCELOGLEVEL < -10 
-#define HCELOGLEVEL loguru::Verbosity_OFF
-#endif 
-
-// force a loglevel of 9 or lower
-#if HCELOGLEVEL > 9
-#define HCELOGLEVEL 9
-#endif 
-
-// the default block limit in a pool_allocator
-#ifndef HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
-#define HCEPOOLALLOCATORDEFAULTBLOCKLIMIT 64
-#endif
-
-#ifndef HCEDEFAULTSCHEDULERTHREADPRIORITY
-#define HCEDEFAULTSCHEDULERTHREADPRIORITY 0
-#endif
-
-#ifndef HCEDEFAULTSCHEDULERTHREADPOLICY
-#define HCEDEFAULTSCHEDULERTHREADPOLICY 0
-#endif
-
-// the default coroutine resource limit in a scheduler
-#ifndef HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
-#define HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT HCEPOOLALLOCATORDEFAULTBLOCKLIMIT
-#endif 
-
-// the limit of reusable coroutine resources for in the global scheduler
-#ifndef HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT
-#define HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
-#endif 
-
-// the limit of reusable block workers shared among the entire process
-#ifndef HCEPROCESSREUSABLEBLOCKWORKERPROCESSLIMIT
-#define HCEPROCESSREUSABLEBLOCKWORKERPROCESSLIMIT 1
-#endif
-
-// the limit of reusable block workers for the global scheduler cache
-#ifndef HCEREUSABLEBLOCKWORKERGLOBALSCHEDULERLIMIT
-#define HCEREUSABLEBLOCKWORKERGLOBALSCHEDULERLIMIT 1
-#endif 
-
-// the default limit of reusable block workers for scheduler caches
-#ifndef HCEREUSABLEBLOCKWORKERDEFAULTSCHEDULERLIMIT
-#define HCEREUSABLEBLOCKWORKERDEFAULTSCHEDULERLIMIT 0
-#endif 
-
-/*
- The count of threadpool schedulers. A value greater than 1 will cause the 
- threadpool to launch count-1 schedulers (the global scheduler is always the 
- first scheduler in the threadpool). A value of 0 allows the library to decide
- the total scheduler count. 
- */
-#ifndef HCETHREADPOOLSCHEDULERCOUNT
-#define HCETHREADPOOLSCHEDULERCOUNT 0
-#endif
-
-// the limit of reusable coroutine resources for in threadpool schedulers
-#ifndef HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT
-#define HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT
-#endif 
-
-#ifndef HCETIMERTHREADPRIORITY
-#define HCETIMERTHREADPRIORITY 0
-#endif
-
-#ifndef HCETIMERTHREADPOLICY
-#define HCETIMERTHREADPOLICY 0
-#endif
-
-#ifndef HCETIMERBUSYWAITMICROSECONDTHRESHOLD
-#define HCETIMERBUSYWAITMICROSECONDTHRESHOLD 5000
-#endif
-
-#ifndef HCETIMEREARLYWAKEUPMICROSECONDTHRESHOLD
-#define HCETIMEREARLYWAKEUPMICROSECONDTHRESHOLD 10000
-#endif
-
-#ifndef HCETIMEREARLYWAKEUPMICROSECONDLONGTHRESHOLD
-#define HCETIMEREARLYWAKEUPMICROSECONDLONGTHRESHOLD 250000
-#endif
 
 // called once at process start
 struct hce_log_initializer {
@@ -155,7 +65,7 @@ hce::lifecycle::config::threadpool::threadpool() :
         c.reusable_coroutine_handle_limit = HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT;
         return c;
     }()),
-    algorithm(&(hce::threadpool::balance))
+    algorithm(hce::threadpool::default_algorithm())
 { }
 
 hce::lifecycle::config::blocking::blocking() :

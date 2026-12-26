@@ -35,13 +35,59 @@ size_t count();
  */
 hce::config::scheduler::config config();
 
-// Define a function pointer type that matches your function pointer
-using algorithm_function_ptr = hce::scheduler& (*)();
+struct algorithm_t {
+    using init_function_ptr = void (*)();
+    using destroy_function_ptr = void (*)();
 
-/**
- @return an algorithm to be called by `hce::threadpool::algorithm()`
- */
-algorithm_function_ptr algorithm();
+    // Define a function pointer type that matches your function pointer
+    using algorithm_function_ptr = hce::scheduler& (*)();
+
+    /// initialization function called by hce::threadpool::threadpool()
+    init_function_ptr init = nullptr;
+
+    /// destruction function called by hce::threadpool::~threadpool()
+    destroy_function_ptr destroy = nullptr;
+
+    /// the algorithm which selects the scheduler returned by 
+    /// `hce::threadpool::algorithm()`
+    algorithm_function_ptr algorithm = nullptr;
+
+    struct audit_t {
+        // define a audit callback that is called 
+        using function_ptr = void (*)();
+
+
+        /// the audit function to be called by `hce::threadpool::algorithm()`
+        function_ptr func = nullptr;
+
+        /**
+         The count of `hce::threadpool::algorithm()` calls per-thread between 
+         when audit() will be called.
+
+         If 0, audit() will never be called on `hce::threadpool::algorithm()`.
+         */
+        size_t schedule_interval = 0;
+
+        /**
+         The interval of milliseconds between when audit() will be called 
+
+         If 0, audit() will never be called on a duration interval.
+         */
+        size_t millisecond_interval = 0;
+
+    };
+
+    audit_t audit;
+};
+
+/// return the default algorithm_t configuration
+algorithm_t algorithm();
+
+/// return the default algorithm disagreement threshold
+size_t default_algorithm_disagreement_threshold();
+
+/// return the default algorithm disagreement maximum
+size_t default_algorithm_disagreement_max();
 
 } // threadpool
 } // config
