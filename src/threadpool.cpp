@@ -285,7 +285,11 @@ hce::threadpool::threadpool() :
                 hce::awt<bool> awt)
         {
             while(co_await std::move(awt)) {
-                parent.algorithm_.audit.func();
+                {
+                    std::lock_guard<std::mutex> lk(parent.mtx_);
+                    parent.algorithm_.audit.func();
+                }
+
                 awt = local::start_audit_timer(parent);
             }
         }
