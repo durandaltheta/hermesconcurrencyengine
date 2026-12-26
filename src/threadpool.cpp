@@ -52,7 +52,7 @@ struct balance {
     static hce::scheduler& algorithm() {
         auto& bal = *g_balance;
 
-        if(bal.use_simple) {
+        if(bal.use_simple.load(std::memory_order_relaxed)) {
             return hce::threadpool::simple_balance(bal.tl_rotatable_start_index());
         } else {
             return hce::threadpool::lightest(bal.tl_rotatable_start_index());
@@ -81,9 +81,9 @@ struct balance {
         }
 
         if(bal.algorithm_disagreement < bal.algorithm_disagreement_dead_band_threshold) {
-            bal.use_simple = true;
+            bal.use_simple.store(true, std::memory_order_relaxed);
         } else if(bal.algorithm_disagreement >= bal.algorithm_disagreement_threshold) {
-            bal.use_simple = false;
+            bal.use_simple.store(false, std::memory_order_relaxed);
         }
     }
 
@@ -94,11 +94,9 @@ struct balance {
     size_t algorithm_disagreement_max = 0;
     size_t algorithm_disagreement = 0;
     
-    // Should be threadsafe to read/write without atomics (as in, will not 
-    // crash the program). Although it will be a *race*, that doesn't matter 
-    // much. As long as it doesn't crash it should be fine because it only has 
-    // to be 99.99% accurate on read/write.
-    bool use_simple = false; 
+    // Relaxed atomic: defined concurrent access, zero extra cost on x86
+    // relative to a plain load/store. Accuracy of ~99.99% is sufficient.
+    std::atomic<bool> use_simple{false};
 };
 
 } // anonymous
