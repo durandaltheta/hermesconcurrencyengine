@@ -200,7 +200,7 @@ struct awaitable : public printable {
          return `false` because the awaitable has taken responsibility for 
          the coroutine handle.
          */
-        virtual void on_suspend();
+        void on_suspend();
 
         /**
          @brief called when resume()ing the suspended operation.  
