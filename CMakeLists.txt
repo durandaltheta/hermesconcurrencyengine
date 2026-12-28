@@ -252,9 +252,6 @@ if(EMSCRIPTEN)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
         -sUSE_PTHREADS=1 \
         -sALLOW_MEMORY_GROWTH=1 \
-        -sINITIAL_MEMORY=67108864 \
-        -sMAXIMUM_MEMORY=1073741824 \
-        -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency \
         -sPTHREAD_POOL_SIZE_STRICT=0 \
         -sPROXY_TO_PTHREAD=1 \
         -sEXIT_RUNTIME=1 \

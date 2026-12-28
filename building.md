@@ -67,9 +67,9 @@ cd emsdk
 ```
 
 ### Running WASM Built Unit Tests 
-Run the `hce_ut-core.js` test in `node`. Memory allowances can be finicky so set bonus headroom:
+Run the `hce_ut-core.js` test in `node`:
 ```
-node --max-old-space-size=8192 build/tst/hce_ut-core.js
+node build/tst/hce_ut-core.js
 ```
 
 ## Default Configuration Defines

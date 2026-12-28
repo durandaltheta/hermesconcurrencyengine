@@ -186,8 +186,6 @@ jobs:
   wasm:
     name: WASM (Emscripten) / hce_ut-core
     runs-on: ubuntu-latest
-    env:
-      NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - name: Checkout
         uses: actions/checkout@v4
