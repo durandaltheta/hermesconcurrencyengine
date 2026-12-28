@@ -9,6 +9,13 @@ endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -Wfatal-errors")
 
+if(EMSCRIPTEN)
+    # Enable pthreads so the library can cross thread boundaries (default scheduler count)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sUSE_PTHREADS=1 -sALLOW_MEMORY_GROWTH=1 -pthread")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -sUSE_PTHREADS=1 -sALLOW_MEMORY_GROWTH=1 -sPTHREAD_POOL_SIZE=8 -sEXIT_RUNTIME=1")
+    message(STATUS "Emscripten WASM build with pthreads enabled")
+endif()
+
 set(HCE_INCLUDE_DIR ${CMAKE_CURRENT_LIST_DIR}/inc)
 set(HCE_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/src)
 set(LOGURU_DIR ${CMAKE_CURRENT_LIST_DIR}/loguru)
@@ -98,6 +105,7 @@ set(HCE_CORE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/network.cpp
     ${HCE_SOURCE_DIR}/network/interface.cpp
     ${HCE_SOURCE_DIR}/network/socket.cpp
+    ${HCE_SOURCE_DIR}/wasm_pthread_stubs.cpp
 )
 
 set(HCE_MODULE_HEADER_FILES

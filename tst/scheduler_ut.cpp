@@ -1,4 +1,5 @@
 //SPDX-License-Identifier: Apache-2.0
+#include <algorithm>
 //Author: Blayne Dennis 
 #include <deque>
 #include <string>

@@ -96,7 +96,7 @@ struct list : public printable {
 
     private:
         node* n_ = nullptr;
-        friend class list;
+        friend struct list;
         explicit iterator(node* n) : n_(n) {}
     };
 
