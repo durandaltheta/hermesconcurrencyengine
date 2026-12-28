@@ -239,22 +239,6 @@ while(i LESS len)
     math(EXPR i "${i} + 1")
 endwhile()
 
-# Override defaults for WASM (Emscripten)
-if(EMSCRIPTEN)
-    # Enable pthreads. PROXY_TO_PTHREAD moves main() onto a worker so that
-    # pthread_create can be proxied to the main browser thread (which is free
-    # to yield and finish spawning Workers). PTHREAD_POOL_SIZE_STRICT=0 allows
-    # on-demand growth beyond any pre-created pool. 
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sALLOW_MEMORY_GROWTH=1 -pthread")
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
-        -sUSE_PTHREADS=1 \
-        -sALLOW_MEMORY_GROWTH=1 \
-        -sPTHREAD_POOL_SIZE_STRICT=0 \
-        -sPROXY_TO_PTHREAD=1 \
-        -sEXIT_RUNTIME=1")
-    message(STATUS "Emscripten WASM build with pthreads enabled")
-endif()
-
 if(BUILD_SHARED_LIBS)
     add_library(hce-core SHARED ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
     add_library(hce-module SHARED ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
@@ -439,3 +423,18 @@ add_library(hcec::sharedmemory ALIAS hcec-sharedmemory)
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 
 add_subdirectory(util EXCLUDE_FROM_ALL)
+
+# Override defaults for WASM (Emscripten)
+if(EMSCRIPTEN)
+    target_compile_options(hce-core PUBLIC -pthread)
+    target_link_options(hce-core INTERFACE
+        "SHELL:-sUSE_PTHREADS=1"
+        "SHELL:-sALLOW_MEMORY_GROWTH=1"
+        "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
+        "SHELL:-sPROXY_TO_PTHREAD=1"
+    )
+    target_link_options(hce_ut-core INTERFACE 
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    message(STATUS "Emscripten WASM build with pthreads enabled")
+endif()

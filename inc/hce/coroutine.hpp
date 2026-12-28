@@ -327,6 +327,7 @@ namespace coroutine {
 
 /// thread_local block/unblock functionality
 struct this_thread : public printable {
+    virtual ~this_thread() = default;
     static std::string info_name();
     std::string name() const;
 
