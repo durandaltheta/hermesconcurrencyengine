@@ -255,6 +255,28 @@ void wasm_backend::io_thread_main() {
             if (errno == EINTR) {
                 continue;
             }
+            // Fatal poll() error: complete every still-pending operation with
+            // the error so callers do not hang, then exit the IO thread.
+            const int poll_err = errno;
+            HCE_ERROR_LOG("wasm_backend: poll failed: %s", std::strerror(poll_err));
+            std::vector<std::shared_ptr<op>> pending;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                pending.reserve(ops_by_id_.size());
+                for (auto& kv : ops_by_id_) {
+                    if (kv.second && !kv.second->cancelled) {
+                        pending.push_back(kv.second);
+                    }
+                }
+                ops_by_id_.clear();
+                ops_by_fd_.clear();
+            }
+            const std::error_code ec = make_ec(poll_err ? poll_err : EIO);
+            for (auto& op_ptr : pending) {
+                if (op_ptr->complete) {
+                    op_ptr->complete(op_ptr->fd, ec, 0, op_ptr->user);
+                }
+            }
             break;
         }
 
