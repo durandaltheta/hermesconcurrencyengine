@@ -433,7 +433,7 @@ if(EMSCRIPTEN)
         "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
         "SHELL:-sPROXY_TO_PTHREAD=1"
     )
-    target_link_options(hce_ut-core INTERFACE 
+    target_link_options(hce_ut-core PRIVATE
         "SHELL:-sEXIT_RUNTIME=1"
     )
     message(STATUS "Emscripten WASM build with pthreads enabled")
