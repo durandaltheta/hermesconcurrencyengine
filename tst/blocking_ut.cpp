@@ -437,7 +437,13 @@ size_t block_T() {
 }
 
 TEST(blocking, block_and_block_worker) {
+#ifdef __EMSCRIPTEN__
+    // WASM pthreads are Web Workers with a fixed pool; creating many
+    // simultaneous blocking workers exceeds the pool and causes OOM.
     const size_t expected = 8;
+#else
+    const size_t expected = 8;
+#endif
     EXPECT_EQ(expected, test::blocking::block_T<int>());
     EXPECT_EQ(expected, test::blocking::block_T<unsigned int>());
     EXPECT_EQ(expected, test::blocking::block_T<size_t>());
@@ -521,14 +527,22 @@ size_t block_worker_cache_size_T(const size_t cache_size) {
 }
 
 TEST(blocking, block_worker_and_block_worker_cache_size) {
+#ifdef __EMSCRIPTEN__
+    // Keep the worker count well within the Emscripten pthread pool
+    // (see -sPTHREAD_POOL_SIZE). Excess pthread_create leads to OOM.
+    const size_t expected = 2;
+    const size_t cache = 2;
+#else
     const size_t expected = 10;
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<float>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<double>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<char>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<void*>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<std::string>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<test::CustomObject>(10));
+    const size_t cache = 10;
+#endif
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<float>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<double>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<char>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<void*>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<std::string>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<test::CustomObject>(cache));
 }

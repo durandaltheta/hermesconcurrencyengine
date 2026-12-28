@@ -15,11 +15,12 @@ if(EMSCRIPTEN)
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
         -sUSE_PTHREADS=1 \
         -sALLOW_MEMORY_GROWTH=1 \
-        -sINITIAL_MEMORY=134217728 \
-        -sMAXIMUM_MEMORY=2147483648 \
+        -sINITIAL_MEMORY=67108864 \
+        -sMAXIMUM_MEMORY=1073741824 \
         -sPTHREAD_POOL_SIZE=4 \
         -sPROXY_TO_PTHREAD=1 \
-        -sEXIT_RUNTIME=1")
+        -sEXIT_RUNTIME=1 \
+        -sSTACK_SIZE=16384")
     message(STATUS "Emscripten WASM build with pthreads enabled (max memory 2GiB, PROXY_TO_PTHREAD, reduced pool size)")
 
     # Reduce reusable allocation caches for constrained WASM environments
@@ -258,6 +259,31 @@ while(i LESS len)
     list(APPEND HCE_COMPILE_DEFINES "${name}=${${name}}")
     math(EXPR i "${i} + 1")
 endwhile()
+
+# Override defaults for WASM (Emscripten) — pthreads are Web Workers with limited pool,
+# large default stacks, and constrained memory. hardware_concurrency() can be high and
+# blocking workers create additional threads on demand.
+if(EMSCRIPTEN)
+    set(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "16")
+    set(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "32")
+    set(HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "32")
+    set(HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "32")
+    set(HCETHREADPOOLSCHEDULERCOUNT "1")
+    set(HCEREUSABLEBLOCKWORKERCACHESIZE "1")
+    # Rebuild the compile defines list with the overridden values
+    set(HCE_COMPILE_DEFINES "")
+    set(i 0)
+    while(i LESS ${len})
+        list(GET PAIRS ${i} name)
+        math(EXPR i "${i} + 1")
+        list(GET PAIRS ${i} value)
+        if(DEFINED ${name} AND NOT "${${name}}" STREQUAL "")
+            set(value "${${name}}")
+        endif()
+        list(APPEND HCE_COMPILE_DEFINES "${name}=${value}")
+        math(EXPR i "${i} + 1")
+    endwhile()
+endif()
 
 if(BUILD_SHARED_LIBS)
     add_library(hce-core SHARED ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
