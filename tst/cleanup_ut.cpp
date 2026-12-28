@@ -3,6 +3,9 @@
 #include <vector>
 #include <cstdlib>
 #include <gtest/gtest.h>
+#include <chrono>
+#include <iostream>
+#include <atomic>
 #include "hce/cleanup.hpp"
 
 namespace {
@@ -41,6 +44,9 @@ void op_record(hce::cleanup::data& d) {
     vec->push_back(call_count);
     ++call_count;
 }
+
+static volatile int g_counter = 0;
+static void op_noop(hce::cleanup::data&) { g_counter += 1; }
 
 } // namespace
 
@@ -180,4 +186,161 @@ TEST(cleanup, many_installs_and_uninstalls) {
     c.clean();
     EXPECT_EQ(5, call_count);
     EXPECT_EQ(0u, c.allocated.size());
+}
+
+// =============================================================================
+// Aggressive performance tests
+// Each scenario is timed 50 times and the average is reported.
+// =============================================================================
+
+static constexpr size_t ITERS = 200000;   // per timing run
+static constexpr int REPEATS = 50;
+
+template<typename F>
+static double time_us(F&& fn) {
+    auto start = std::chrono::high_resolution_clock::now();
+    fn();
+    auto end = std::chrono::high_resolution_clock::now();
+    return std::chrono::duration<double, std::micro>(end - start).count();
+}
+
+TEST(cleanup_perf, single_install_clean) {
+    double total = 0;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < ITERS; ++i) {
+                c.install(op_noop, &dummy);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] single_install_clean: " << avg << " us avg over " << REPEATS
+              << " runs of " << ITERS << " cycles (" << (avg / ITERS) << " us/op)\n";
+    EXPECT_GT(g_counter, 0);
+}
+
+TEST(cleanup_perf, single_install_uninstall) {
+    double total = 0;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < ITERS; ++i) {
+                auto k = c.install(op_noop, &dummy);
+                c.uninstall(k);
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] single_install_uninstall: " << avg << " us avg over " << REPEATS
+              << " runs of " << ITERS << " cycles (" << (avg / ITERS) << " us/op)\n";
+}
+
+TEST(cleanup_perf, two_install_clean) {
+    double total = 0;
+    size_t cycles = ITERS / 2;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < cycles; ++i) {
+                c.install(op_noop, &dummy);
+                c.install(op_noop, &dummy);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] two_install_clean: " << avg << " us avg over " << REPEATS
+              << " runs of " << cycles << " cycles (" << (avg / cycles) << " us/op)\n";
+}
+
+TEST(cleanup_perf, ten_install_clean) {
+    double total = 0;
+    constexpr size_t N = 10;
+    size_t cycles = ITERS / 10;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < cycles; ++i) {
+                for (size_t j = 0; j < N; ++j)
+                    c.install(op_noop, &dummy);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] ten_install_clean: " << avg << " us avg over " << REPEATS
+              << " runs of " << cycles << " cycles (" << (avg / cycles) << " us/op)\n";
+}
+
+TEST(cleanup_perf, mixed_install_uninstall_clean) {
+    double total = 0;
+    size_t cycles = ITERS / 4;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        std::vector<hce::cleanup::key> keys;
+        keys.reserve(8);
+        total += time_us([&] {
+            for (size_t i = 0; i < cycles; ++i) {
+                keys.clear();
+                for (int j = 0; j < 4; ++j)
+                    keys.push_back(c.install(op_noop, &dummy));
+                c.uninstall(keys[1]);
+                c.uninstall(keys[3]);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] mixed_install_uninstall_clean: " << avg << " us avg over " << REPEATS
+              << " runs of " << cycles << " cycles (" << (avg / cycles) << " us/op)\n";
+}
+
+TEST(cleanup_perf, reuse_embedded_heavy) {
+    double total = 0;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < ITERS; ++i) {
+                auto k = c.install(op_noop, &dummy);
+                c.uninstall(k);
+                c.install(op_noop, &dummy);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] reuse_embedded_heavy: " << avg << " us avg over " << REPEATS
+              << " runs of " << ITERS << " cycles (" << (avg / ITERS) << " us/op)\n";
+}
+
+TEST(cleanup_perf, deep_list_uninstall) {
+    double total = 0;
+    constexpr size_t DEPTH = 32;
+    constexpr size_t CYCLES = 2000;
+    for (int r = 0; r < REPEATS; ++r) {
+        test_cleanup c;
+        int dummy = 0;
+        total += time_us([&] {
+            for (size_t i = 0; i < CYCLES; ++i) {
+                std::vector<hce::cleanup::key> keys;
+                keys.reserve(DEPTH);
+                for (size_t j = 0; j < DEPTH; ++j)
+                    keys.push_back(c.install(op_noop, &dummy));
+                c.uninstall(keys.back());
+                c.uninstall(keys[DEPTH/2]);
+                c.clean();
+            }
+        });
+    }
+    double avg = total / REPEATS;
+    std::cout << "[perf] deep_list_uninstall: " << avg << " us avg over " << REPEATS
+              << " runs of " << CYCLES << " cycles (" << (avg / CYCLES) << " us/op)\n";
 }
