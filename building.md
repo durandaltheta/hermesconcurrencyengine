@@ -29,12 +29,37 @@ Key targets:
 
 Example:
 ```bash
-cmake --build build --target hce-core --parallel
-cmake --build build --target hce_ut --parallel
+cmake --build build --parallel --target hce-core 
+cmake --build build --parallel --target hce_ut # if unit tests are desired
 ./build/tst/hce_ut --gtest_color=yes
 ```
 
 Include directories needed by user code: `inc/` and `loguru/`.
+
+## Building for Emscripten WASM 
+Only `hce-core` (and `hce_ut-core` unit tests) are supported for browser `WASM`:
+```
+source /your/path/to/installed/emsdk/emsdk_env.sh
+emcmake cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DTIME_SENSITIVE_TESTS_ENABLED=OFF
+cmake --build build --parallel --target hce-core 
+cmake --build build --parallel --target hce_ut-core # if unit tests are desired
+```
+
+### Installing emscripten 
+Always follow the official documentation, but the following is reasonable for local install.
+
+Install dependencies:
+```
+sudo apt update && sudo apt install -y git python3
+```
+
+Clone and install emsdk:
+```
+git clone https://github.com/emscripten-core/emsdk.git
+cd emsdk
+./emsdk install latest
+./emsdk activate latest
+```
 
 ## Default Configuration Defines
 All of the following can be overridden at configure time with `cmake -DNAME=value -B build`. They become compile-time macros for the library targets. Defaults shown are those supplied by the top-level `CMakeLists.txt`.
