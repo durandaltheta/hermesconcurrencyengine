@@ -437,13 +437,7 @@ size_t block_T() {
 }
 
 TEST(blocking, block_and_block_worker) {
-#ifdef __EMSCRIPTEN__
-    // WASM pthreads are Web Workers with a fixed pool; creating many
-    // simultaneous blocking workers exceeds the pool and causes OOM.
     const size_t expected = 8;
-#else
-    const size_t expected = 8;
-#endif
     EXPECT_EQ(expected, test::blocking::block_T<int>());
     EXPECT_EQ(expected, test::blocking::block_T<unsigned int>());
     EXPECT_EQ(expected, test::blocking::block_T<size_t>());
