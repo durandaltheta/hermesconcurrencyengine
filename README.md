@@ -184,7 +184,7 @@ This project utilizes the MIT license.
 
 This library is written and tested in Linux.
 
-Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform with `./validate` is highly recommended to verify behavior. 
+Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform (build and run `hce_ut` / `hcec_ut`) is highly recommended to verify behavior. 
 
 This library is currently untested on windows. That said, it's not closed off to potential support.
 
@@ -212,9 +212,9 @@ cmake --build build --parallel hce-sharedmemory
 
 ### What the CI covers
 - **Matrix builds**: GCC + Clang × Debug + Release
-- **Unit tests**: Builds and runs `hce_ut` (GoogleTest)
+- **Unit tests**: Builds and runs `hce_ut` and `hcec_ut` (GoogleTest)
 - **AddressSanitizer**: Separate job with ASan on Debug builds
-- **Validate script**: Runs the project's own `./validate <compiler> basic`
+- **Examples**: Builds and smoke-tests the example programs
 - **Documentation**: Generates Doxygen and deploys to `gh-pages` on pushes to `main`
 - **Caching**: ccache for faster rebuilds
 - **Concurrency**: Cancels in-progress runs for the same ref
@@ -852,29 +852,27 @@ Read the [PREEMPT_RT soft realtime integration primer](realtime.md) for informat
 [↑ Contents](#contents)
 
 ### Prerequisites
-- `python3`
+- `python3` (CI / helpers only)
 - `cmake`
 - `gcc` or `clang` compiler toolchain
 
 ### Build and Run
-Build and execute tests with `validate` script from this repository's root directory (example with `gcc`):
-```
-./validate gcc basic
+Configure and build the unit-test targets:
+
+```bash
+cmake -B build
+cmake --build build --target hce_ut --parallel
+cmake --build build --target hcec_ut --parallel
 ```
 
-The `cmake` unit test target is `hce_ut`, and this can be built and executed separately from the `validate` frontend with 
-```
-cmake -Bbuild
-cmake --build build --parallel --target hce_ut 
-./build/tst/hce_ut
+Run them:
+
+```bash
+./build/tst/hce_ut --gtest_color=yes
+./build/tst/hcec_ut --gtest_color=yes
 ```
 
-For `C` API `hcec_ut` tests:
-```
-cmake -Bbuild
-cmake --build build --parallel --target hcec_ut 
-./build/tst/hcec_ut
-```
+The GitHub Actions CI workflow already runs these targets across a GCC/Clang × Debug/Release matrix plus an AddressSanitizer job. Local runs of `hce_ut` and `hcec_ut` are the normal day-to-day workflow.
 
 ## Memory Options 
 

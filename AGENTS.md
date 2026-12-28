@@ -30,7 +30,9 @@ cmake --build build --parallel hce-sharedmemory
 # Tests (after configure)
 cmake --build build --target hce_ut --parallel
 ./build/tst/hce_ut --gtest_color=yes
-# or: ./script/validate   (full validation)
+# hcec_ut (C API tests)
+cmake --build build --target hcec_ut --parallel
+./build/tst/hcec_ut --gtest_color=yes
 ```
 Key CMake defines (see `building.md`): `HCETHREADPOOLSCHEDULERCOUNT`, `HCELOGLEVEL`, `HCELOGLIMIT`, pool/scheduler resource limits.
 
