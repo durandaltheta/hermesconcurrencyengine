@@ -209,7 +209,7 @@ jobs:
         run: cmake --build build-wasm --target hce_ut-core --parallel $(nproc)
 
       - name: Run hce_ut-core under Node
-        run: node build-wasm/tst/hce_ut-core.js --gtest_color=yes
+        run: node --max-old-space-size=8192 build-wasm/tst/hce_ut-core.js --gtest_color=yes
 
       - name: Upload WASM artifacts on failure
         if: failure()
