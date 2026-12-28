@@ -16,10 +16,16 @@ if(EMSCRIPTEN)
         -sUSE_PTHREADS=1 \
         -sALLOW_MEMORY_GROWTH=1 \
         -sINITIAL_MEMORY=134217728 \
-        -sMAXIMUM_MEMORY=536870912 \
-        -sPTHREAD_POOL_SIZE=8 \
+        -sMAXIMUM_MEMORY=1073741824 \
+        -sPTHREAD_POOL_SIZE=4 \
         -sEXIT_RUNTIME=1")
-    message(STATUS "Emscripten WASM build with pthreads enabled")
+    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 1GiB, reduced pool size)")
+
+    # Reduce reusable allocation caches for constrained WASM environments
+    set(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "16" CACHE STRING "" FORCE)
+    set(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "64" CACHE STRING "" FORCE)
+    set(HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "64" CACHE STRING "" FORCE)
+    set(HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "64" CACHE STRING "" FORCE)
 endif()
 
 set(HCE_INCLUDE_DIR ${CMAKE_CURRENT_LIST_DIR}/inc)
