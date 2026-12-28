@@ -111,13 +111,34 @@ set(HCE_MODULE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/module.cpp
 )
 
+if(EMSCRIPTEN)
+set(HCE_NETWORK_HEADER_FILES
+    ${HCE_INCLUDE_DIR}/hce/network/wasm_backend.hpp
+)
+else()
 set(HCE_NETWORK_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
 )
+endif()
 
+if(EMSCRIPTEN)
+set(HCE_NETWORK_SOURCE_FILES
+    ${HCE_SOURCE_DIR}/network/wasm_backend.cpp
+)
+else()
 set(HCE_NETWORK_SOURCE_FILES
     ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
 )
+endif()
+
+if(EMSCRIPTEN)
+    list(APPEND HCE_NETWORK_HEADER_FILES
+        ${HCE_INCLUDE_DIR}/hce/network/wasm_backend.hpp
+    )
+    list(APPEND HCE_NETWORK_SOURCE_FILES
+        ${HCE_SOURCE_DIR}/network/wasm_backend.cpp
+    )
+endif()
 
 set(HCE_SHAREDMEMORY_HEADER_FILES 
     ${HCE_INCLUDE_DIR}/hce/sharedmemory.hpp
@@ -428,12 +449,15 @@ add_subdirectory(util EXCLUDE_FROM_ALL)
 if(EMSCRIPTEN)
     target_compile_options(hce-core PUBLIC -pthread)
     target_link_options(hce-core INTERFACE
-        "SHELL:-sUSE_PTHREADS=1"
+        -pthread
         "SHELL:-sALLOW_MEMORY_GROWTH=1"
         "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
         "SHELL:-sPROXY_TO_PTHREAD=1"
     )
     target_link_options(hce_ut-core PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    target_link_options(hce_ut-network PRIVATE
         "SHELL:-sEXIT_RUNTIME=1"
     )
     message(STATUS "Emscripten WASM build with pthreads enabled")

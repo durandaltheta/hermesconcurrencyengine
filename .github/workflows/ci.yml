@@ -184,7 +184,7 @@ jobs:
           publish_branch: gh-pages
 
   wasm:
-    name: WASM (Emscripten) / hce_ut-core
+    name: WASM (Emscripten) / hce_ut-core + hce_ut-network
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -200,16 +200,21 @@ jobs:
 
       - name: Configure WASM
         run: |
-          emcmake cmake -B build-wasm -G Ninja \
+          emcmake cmake -Bbuild-wasm -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DTIME_SENSITIVE_TESTS_ENABLED=OFF
+            -DBUILD_SHARED_LIBS=OFF
 
       - name: Build hce_ut-core
         run: cmake --build build-wasm --target hce_ut-core --parallel $(nproc)
 
       - name: Run hce_ut-core under Node
         run: node build-wasm/tst/hce_ut-core.js --gtest_color=yes
+
+      - name: Build hce_ut-network
+        run: cmake --build build-wasm --target hce_ut-network --parallel $(nproc)
+
+      - name: Run hce_ut-network under Node
+        run: node build-wasm/tst/hce_ut-network.js --gtest_color=yes
 
       - name: Upload WASM artifacts on failure
         if: failure()
@@ -221,3 +226,4 @@ jobs:
             build-wasm/**/*.wasm
             build-wasm/**/*.log
           if-no-files-found: ignore
+

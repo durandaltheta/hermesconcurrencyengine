@@ -62,10 +62,9 @@ target_link_libraries(hce_ut-core PRIVATE
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-core PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
-# Extended unit test sources (network, shared memory, modules, etc.)
+# Extended unit test sources (shared memory, modules, etc. — network is separate)
 set(HCE_UT_EXTENDED_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/comparison_ext_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
 )
@@ -75,6 +74,24 @@ add_library(hce_ut-lib STATIC ${HCE_UT_EXTENDED_SOURCES})
 target_include_directories(hce_ut-lib PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
 target_link_libraries(hce_ut-lib PUBLIC hce_ut-core-lib hce::module hce::network hce::sharedmemory)
 target_compile_definitions(hce_ut-lib PRIVATE ${HCE_UT_COMPILE_DEFINES})
+
+# Network-only unit test library
+set(HCE_UT_NETWORK_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
+)
+
+add_library(hce_ut-network-lib STATIC ${HCE_UT_NETWORK_SOURCES})
+target_include_directories(hce_ut-network-lib PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
+target_link_libraries(hce_ut-network-lib PUBLIC hce_ut-core-lib hce::network)
+target_compile_definitions(hce_ut-network-lib PRIVATE ${HCE_UT_COMPILE_DEFINES})
+
+# Network unit test executable (WASM-capable with appropriate backend)
+add_executable(hce_ut-network ${CMAKE_CURRENT_LIST_DIR}/main-network.cpp)
+target_link_libraries(hce_ut-network PRIVATE
+    -Wl,--whole-archive
+    hce_ut-network-lib
+    -Wl,--no-whole-archive)
+target_compile_definitions(hce_ut-network PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 
 # module unit test shared library
@@ -91,6 +108,7 @@ add_executable(hce_ut ${CMAKE_CURRENT_LIST_DIR}/main.cpp)
 target_link_libraries(hce_ut PRIVATE 
     -Wl,--whole-archive 
     hce_ut-lib 
+    hce_ut-network-lib
     hce_ut-core-lib 
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
