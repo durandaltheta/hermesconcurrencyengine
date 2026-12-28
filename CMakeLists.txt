@@ -17,9 +17,10 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=1 \
         -sINITIAL_MEMORY=134217728 \
         -sMAXIMUM_MEMORY=1073741824 \
-        -sPTHREAD_POOL_SIZE=4 \
+        -sPTHREAD_POOL_SIZE=8 \
+        -sPROXY_TO_PTHREAD=1 \
         -sEXIT_RUNTIME=1")
-    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 1GiB, reduced pool size)")
+    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 1GiB, PROXY_TO_PTHREAD)")
 
     # Reduce reusable allocation caches for constrained WASM environments
     set(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "16" CACHE STRING "" FORCE)
