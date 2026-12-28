@@ -1,53 +1,5 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
-
-#ifdef __EMSCRIPTEN__
-
-#include "hce/network/epoll_backend.hpp"
-
-namespace hce {
-namespace impl {
-namespace network {
-
-epoll_backend::epoll_backend(size_t thread_count)
-    : thread_count_(thread_count == 0 ? 1 : thread_count) {}
-
-epoll_backend::~epoll_backend() { stop(); }
-
-void epoll_backend::start() { started_.store(true); }
-
-void epoll_backend::stop() { stopped_.store(true); }
-
-void epoll_backend::assign(int) {}
-
-size_t epoll_backend::thread_count() const { return thread_count_; }
-
-hce::interface::network::backend::op_id
-epoll_backend::register_op(int, interest, void*, completion_fn) { return 0; }
-
-bool epoll_backend::cancel(op_id) { return false; }
-
-// private helpers – empty under WASM
-epoll_backend::thread_state& epoll_backend::thread_for(int) {
-    static thread_state dummy;
-    return dummy;
-}
-
-ssize_t epoll_backend::wake(thread_state&) { return 0; }
-
-void epoll_backend::set_nonblocking(int) {}
-
-void epoll_backend::io_thread_main(size_t) {}
-
-} // network
-} // impl
-} // hce
-
-#else
-
-//SPDX-License-Identifier: MIT
-//Author: Blayne Dennis
-
 #include <cerrno>
 #include <cstring>
 #include <stdexcept>
@@ -404,6 +356,3 @@ void epoll_backend::io_thread_main(size_t index) {
 } // network
 } // impl
 } // hce
-
-
-#endif

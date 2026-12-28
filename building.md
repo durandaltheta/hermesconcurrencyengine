@@ -61,6 +61,12 @@ cd emsdk
 ./emsdk activate latest
 ```
 
+### Running WASM Built Unit Tests 
+Run the `hce_ut-core.js` test in `node`:
+```
+node build-wasm/tst/hce_ut-core.js
+```
+
 ## Default Configuration Defines
 All of the following can be overridden at configure time with `cmake -DNAME=value -B build`. They become compile-time macros for the library targets. Defaults shown are those supplied by the top-level `CMakeLists.txt`.
 
