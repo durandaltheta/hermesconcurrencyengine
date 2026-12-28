@@ -14,6 +14,7 @@
 #include <sstream>
 #include <thread>
 #include <set>
+#include <type_traits>
 
 // local 
 #include "hce/base.hpp"
@@ -122,20 +123,36 @@ struct joiner : joiner_base<T> {
         this->ready_ = true;
 
         if(m) [[likely]] { 
-            // move the unique pointer from the promise to this object
-            hce::unique_ptr<T>* result = static_cast<hce::unique_ptr<T>*>(m);
-            t_ = std::move(*result); 
+            if constexpr (detail::is_primitive_result_v<T>) {
+                t_ = *static_cast<T*>(m);
+                result_set_ = true;
+            } else {
+                // move the unique pointer from the promise to this object
+                hce::unique_ptr<T>* result = static_cast<hce::unique_ptr<T>*>(m);
+                t_ = std::move(*result); 
+            }
         } else if(this->detached()) [[unlikely]] {
-            t_.reset(new T{});
+            if constexpr (detail::is_primitive_result_v<T>) {
+                t_ = T{};
+                result_set_ = true;
+            } else {
+                t_.reset(new T{});
+            }
         }
     }
 
     inline T get_result() { 
-        if(!t_) [[unlikely]] { 
-            throw awaitable_destroyed_without_joining_result(this->address(), this); 
+        if constexpr (detail::is_primitive_result_v<T>) {
+            if(!result_set_) [[unlikely]] { 
+                throw awaitable_destroyed_without_joining_result(this->address(), this); 
+            }
+            return std::move(t_);
+        } else {
+            if(!t_) [[unlikely]] { 
+                throw awaitable_destroyed_without_joining_result(this->address(), this); 
+            }
+            return std::move(*t_); 
         }
-
-        return std::move(*t_); 
     }
 
 private:
@@ -158,15 +175,21 @@ private:
         auto handle = std::coroutine_handle<hce::co_promise_type<T>>::from_promise(promise);
 
         if(handle.done()) [[likely]] {
-            // resume the blocked awaitable and pass the allocated result pointer
-            joiner.resume(&(promise.result));
+            // resume the blocked awaitable and pass the result storage pointer
+            joiner.resume(promise.result.transfer_ptr());
         } else [[unlikely]] {
             // resume with no result, presumably triggering error
             joiner.resume(nullptr);
         } 
     };
 
-    hce::unique_ptr<T> t_;
+    // primitive results are stored by value; others remain unique_ptr
+    std::conditional_t<
+        detail::is_primitive_result_v<T>,
+        T,
+        hce::unique_ptr<T>
+    > t_{};
+    bool result_set_ = false;
 };
 
 // joiner variant for coroutine returning void 
