@@ -9,27 +9,6 @@ endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -Wfatal-errors")
 
-if(EMSCRIPTEN)
-    # Enable pthreads so the library can cross thread boundaries (default scheduler count)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sALLOW_MEMORY_GROWTH=1 -pthread")
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
-        -sUSE_PTHREADS=1 \
-        -sALLOW_MEMORY_GROWTH=1 \
-        -sINITIAL_MEMORY=67108864 \
-        -sMAXIMUM_MEMORY=1073741824 \
-        -sPTHREAD_POOL_SIZE=4 \
-        -sPROXY_TO_PTHREAD=1 \
-        -sEXIT_RUNTIME=1 \
-        -sSTACK_SIZE=16384")
-    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 2GiB, PROXY_TO_PTHREAD, reduced pool size)")
-
-    # Reduce reusable allocation caches for constrained WASM environments
-    set(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "16" CACHE STRING "" FORCE)
-    set(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "64" CACHE STRING "" FORCE)
-    set(HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "64" CACHE STRING "" FORCE)
-    set(HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "64" CACHE STRING "" FORCE)
-endif()
-
 set(HCE_INCLUDE_DIR ${CMAKE_CURRENT_LIST_DIR}/inc)
 set(HCE_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/src)
 set(LOGURU_DIR ${CMAKE_CURRENT_LIST_DIR}/loguru)
@@ -264,12 +243,21 @@ endwhile()
 # large default stacks, and constrained memory. hardware_concurrency() can be high and
 # blocking workers create additional threads on demand.
 if(EMSCRIPTEN)
+    # Enable pthreads so the library can cross thread boundaries (default scheduler count)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sALLOW_MEMORY_GROWTH=1 -pthread")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
+        -sUSE_PTHREADS=1 \
+        -sALLOW_MEMORY_GROWTH=1 \
+        -sINITIAL_MEMORY=67108864 \
+        -sMAXIMUM_MEMORY=1073741824 \
+        -sPTHREAD_POOL_SIZE=4 \
+        -sPROXY_TO_PTHREAD=1 \
+        -sEXIT_RUNTIME=1 \
+        -sSTACK_SIZE=16384")
     set(HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "16")
     set(HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "32")
     set(HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "32")
     set(HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "32")
-    set(HCETHREADPOOLSCHEDULERCOUNT "1")
-    set(HCEREUSABLEBLOCKWORKERCACHESIZE "1")
     # Rebuild the compile defines list with the overridden values
     set(HCE_COMPILE_DEFINES "")
     set(i 0)
@@ -283,6 +271,7 @@ if(EMSCRIPTEN)
         list(APPEND HCE_COMPILE_DEFINES "${name}=${value}")
         math(EXPR i "${i} + 1")
     endwhile()
+    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 2GiB, PROXY_TO_PTHREAD, reduced pool size)")
 endif()
 
 if(BUILD_SHARED_LIBS)
