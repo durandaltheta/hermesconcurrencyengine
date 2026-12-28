@@ -93,6 +93,9 @@ bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
     bool success = SetThreadPriority(handle, priority) != 0;
     HCE_ERROR_GUARD(!success, HCE_ERROR_FUNCTION_BODY("hce::thread::set_priority", "Failed to set thread scheduling policy on Window: SetThreadPriority() returned 0"));
     return success;
+#elif defined(__wasm__)
+    // don't write a warning
+    return false;
 #else
     HCE_WARNING_FUNCTION_BODY("hce::thread::set_priority", "Failed to set thread scheduling policy: Unsupported platform");
     return false;
