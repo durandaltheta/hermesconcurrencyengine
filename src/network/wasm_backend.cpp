@@ -1,5 +1,4 @@
 //SPDX-License-Identifier: MIT
-#include <sys/epoll.h>
 //Author: Blayne Dennis
 
 #include "hce/network/wasm_backend.hpp"
@@ -22,6 +21,23 @@ namespace {
 
 std::error_code make_ec(int err) {
     return std::error_code(err, std::system_category());
+}
+
+short to_poll_events(hce::interface::network::backend::interest i) {
+    using interest = hce::interface::network::backend::interest;
+    switch (i) {
+    case interest::read:  return POLLIN;
+    case interest::write: return POLLOUT;
+    case interest::both:  return POLLIN | POLLOUT;
+    case interest::none:
+    default:              return 0;
+    }
+}
+
+uint32_t from_poll_revents(short revents) {
+    // Report the raw poll revents. Callers currently ignore the specific bits
+    // and re-attempt the I/O; this keeps the WASM backend free of epoll constants.
+    return static_cast<uint32_t>(revents);
 }
 
 } // anonymous
@@ -120,10 +136,11 @@ wasm_backend::register_op(int fd,
         ops_by_id_[op_ptr->id] = op_ptr;
 
         auto& fdops = ops_by_fd_[fd];
-        if (static_cast<uint32_t>(i) & EPOLLIN) {
+        short wanted = to_poll_events(i);
+        if (wanted & POLLIN) {
             fdops.read_op = op_ptr;
         }
-        if (static_cast<uint32_t>(i) & EPOLLOUT) {
+        if (wanted & POLLOUT) {
             fdops.write_op = op_ptr;
         }
     }
@@ -207,8 +224,7 @@ void wasm_backend::io_thread_main() {
             }
         }
 
-        int timeout = running_ ? 100 : 0; // 100ms tick
-        int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), timeout);
+        int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), running_ ? -1 : 0);
 
         if (n < 0) {
             if (errno == EINTR) {
@@ -229,7 +245,7 @@ void wasm_backend::io_thread_main() {
             }
         }
 
-        std::vector<std::shared_ptr<op>> ready;
+        std::vector<std::pair<std::shared_ptr<op>, short>> ready;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             for (size_t i = (wake_pipe_[0] >= 0 ? 1 : 0); i < pfds.size(); ++i) {
@@ -246,13 +262,13 @@ void wasm_backend::io_thread_main() {
                 auto& fdops = it->second;
                 if (pfd.revents & (POLLIN | POLLHUP | POLLERR)) {
                     if (fdops.read_op && !fdops.read_op->cancelled) {
-                        ready.push_back(fdops.read_op);
+                        ready.emplace_back(fdops.read_op, pfd.revents);
                         fdops.read_op.reset();
                     }
                 }
                 if (pfd.revents & (POLLOUT | POLLERR)) {
                     if (fdops.write_op && !fdops.write_op->cancelled) {
-                        ready.push_back(fdops.write_op);
+                        ready.emplace_back(fdops.write_op, pfd.revents);
                         fdops.write_op.reset();
                     }
                 }
@@ -262,21 +278,15 @@ void wasm_backend::io_thread_main() {
                 }
             }
 
-            for (auto& op_ptr : ready) {
+            for (auto& [op_ptr, _] : ready) {
                 ops_by_id_.erase(op_ptr->id);
             }
         }
 
-        for (auto& op_ptr : ready) {
+        for (auto& [op_ptr, revents] : ready) {
             if (op_ptr->complete && !op_ptr->cancelled) {
                 std::error_code ec;
-                uint32_t events = 0;
-                if (static_cast<uint32_t>(op_ptr->interest_) & EPOLLIN) {
-                    events |= EPOLLIN;
-                }
-                if (static_cast<uint32_t>(op_ptr->interest_) & EPOLLOUT) {
-                    events |= EPOLLOUT;
-                }
+                uint32_t events = from_poll_revents(revents);
                 op_ptr->complete(op_ptr->fd, ec, events, op_ptr->user);
             }
         }

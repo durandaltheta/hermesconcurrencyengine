@@ -22,6 +22,17 @@ std::error_code make_ec(int err) {
     return std::error_code(err, std::system_category());
 }
 
+uint32_t to_epoll_events(hce::interface::network::backend::interest i) {
+    using interest = hce::interface::network::backend::interest;
+    switch (i) {
+    case interest::read:  return EPOLLIN;
+    case interest::write: return EPOLLOUT;
+    case interest::both:  return EPOLLIN | EPOLLOUT;
+    case interest::none:
+    default:              return 0;
+    }
+}
+
 } // anonymous
 
 epoll_backend::epoll_backend(size_t thread_count)
@@ -152,10 +163,11 @@ hce::interface::network::backend::op_id epoll_backend::register_op(int fd,
         std::lock_guard<std::mutex> lk(ts.mutex);
         ts.ops_by_id[op_ptr->id] = op_ptr;
         auto& fdops = ts.ops_by_fd[fd];
-        if(static_cast<uint32_t>(i) & static_cast<uint32_t>(hce::interface::network::backend::interest::read)) {
+        uint32_t wanted = to_epoll_events(i);
+        if (wanted & EPOLLIN) {
             fdops.read_op = op_ptr;
         }
-        if(static_cast<uint32_t>(i) & static_cast<uint32_t>(hce::interface::network::backend::interest::write)) {
+        if (wanted & EPOLLOUT) {
             fdops.write_op = op_ptr;
         }
         if(fdops.read_op) events |= EPOLLIN;

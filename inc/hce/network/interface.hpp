@@ -9,7 +9,6 @@
 #include <unistd.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/epoll.h>
 
 namespace hce {
 namespace interface {
@@ -42,9 +41,10 @@ struct backend {
      @brief Interest mask for a registered operation.
      */
     enum class interest : uint32_t {
-        read  = EPOLLIN,
-        write = EPOLLOUT,
-        both  = EPOLLIN | EPOLLOUT
+        none  = 0,
+        read  = 1,
+        write = 2,
+        both  = 3
     };
 
     /**
@@ -52,7 +52,7 @@ struct backend {
 
      @param fd      The file descriptor that became ready.
      @param ec      Error code (success if empty).
-     @param events  Raw epoll events that fired.
+     @param events  Raw readiness events that fired (backend-specific bitflags).
      @param user    User data supplied at registration.
      */
     using completion_fn = std::function<void(

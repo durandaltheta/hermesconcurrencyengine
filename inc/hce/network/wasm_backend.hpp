@@ -1,5 +1,4 @@
 #pragma once
-#include <sys/epoll.h>
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
 
