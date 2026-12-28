@@ -5,6 +5,7 @@
 #include <exception>
 #include <condition_variable>
 #include <coroutine>
+#include <type_traits>
 
 #include "hce/printable.hpp"
 #include "hce/type.hpp"
@@ -137,8 +138,61 @@ inline typename COROUTINE::promise_type& get_promise(COROUTINE& c) {
         c.address()).promise();
 };
 
+namespace detail {
+
+/// True for types that are cheap to store by value (primitives and pointers).
+template <typename T>
+inline constexpr bool is_primitive_result_v =
+    std::is_arithmetic_v<T> || std::is_pointer_v<T>;
+
+/// Result storage for co<T>. Primitives are embedded (no allocation);
+/// everything else uses the existing unique_ptr path.
+template <typename T, bool Primitive = is_primitive_result_v<T>>
+struct co_result;
+
+template <typename T>
+struct co_result<T, true> {
+    T value{};
+    bool set = false;
+
+    template <typename U>
+    void set_value(U&& u) {
+        value = static_cast<T>(std::forward<U>(u));
+        set = true;
+    }
+
+    T* get() { return set ? &value : nullptr; }
+    const T* get() const { return set ? &value : nullptr; }
+    T& operator*() { return value; }
+    const T& operator*() const { return value; }
+
+    // pointer passed to joiner::resume for the primitive path
+    void* transfer_ptr() { return set ? &value : nullptr; }
+};
+
+template <typename T>
+struct co_result<T, false> {
+    hce::unique_ptr<T> value;
+
+    template <typename U>
+    void set_value(U&& u) {
+        value = hce::make_unique<T>(std::forward<U>(u));
+    }
+
+    T* get() { return value.get(); }
+    const T* get() const { return value.get(); }
+    T& operator*() { return *value; }
+    const T& operator*() const { return *value; }
+
+    // pointer to the unique_ptr, matching the existing joiner transfer
+    void* transfer_ptr() { return &value; }
+};
+
+} // namespace detail
+
 /** 
  @brief stackless management coroutine object with templated return type
+
 
  User stackless coroutine implementations must return this object to specify the 
  coroutine return type and select the proper promise_type.
@@ -165,16 +219,17 @@ struct co : public coroutine {
         /// store the result of `co_return` 
         template <typename TSHADOW>
         inline void return_value(TSHADOW&& t) {
-            result = hce::make_unique<T>(std::forward<TSHADOW>(t));
+            result.set_value(std::forward<TSHADOW>(t));
         }
 
         /**
          @brief the `co_return`ed value of the co<T>
 
-         Is an `hce::unique_ptr` because it deallocates using reusable 
-         `hce::memory::cache` mechanism.
+         For primitive types (arithmetic and pointers) the value is stored
+         inline. For all other types an `hce::unique_ptr` is used so that
+         deallocation goes through the reusable `hce::memory::cache`.
          */
-        hce::unique_ptr<T> result; 
+        detail::co_result<T> result; 
     };
 
     typedef std::coroutine_handle<promise_type> handle_type;

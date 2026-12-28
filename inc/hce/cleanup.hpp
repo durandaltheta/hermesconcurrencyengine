@@ -27,8 +27,11 @@ struct cleanup {
      Cleanup handlers are installed as a list. Installed handlers are 
      executed FILO (first in, last out).
 
+     The first installed handler uses an embedded node (no allocation).
+     Subsequent handlers are allocated via cleanup_alloc().
+
      @param op a cleanup operation function pointer 
-     @param arg some arbitrary data to be passed to `co` in the `cleanup_data` struct 
+     @param arg some arbitrary data to be passed to the operation
      @return the key to uninstall the operation
      */
     key install(operation op, void* arg);
@@ -49,14 +52,13 @@ struct cleanup {
 
 private:
     struct node {
-        node(node* n, operation o, void* i);
-
-        node* next; /// the next node in the cleanup handler list
-        operation op; /// the cleanup operation provided to install()
-        void* install; /// data pointer provied to install()
+        node* next = nullptr;
+        operation op = nullptr;
+        void* install = nullptr;
     };
 
-    node* list_;
+    node embedded_;          // first node lives here (never directly allocated)
+    node* list_ = nullptr;   // head of the chain (most recently installed)
 };
 
 }

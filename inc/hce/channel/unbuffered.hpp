@@ -131,7 +131,9 @@ private:
         send_interface(PARENT& p, detail::transfer tx) :
             detail::base_send_interface<LOCK>(p.lk_, tx),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&send_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return unbuffered<T,LOCK,ALLOCATOR>::info_name() +
@@ -140,16 +142,17 @@ private:
 
         inline std::string name() const { return send_interface::info_name(); }
 
-        inline bool on_ready() {
-            if(parent_.closed_flag_) [[unlikely]] {
+        static bool on_ready_impl(void* v) {
+            auto self = (send_interface*)v;
+            if(self->parent_.closed_flag_) [[unlikely]] {
                 return true;
-            } else if(parent_.parked_recv_.size()) [[likely]] {
-                parent_.parked_recv_.front()->resume((void*)&(this->tx));
-                parent_.parked_recv_.pop();
-                this->success = true;
+            } else if(self->parent_.parked_recv_.size()) [[likely]] {
+                self->parent_.parked_recv_.front()->resume((void*)&(self->tx));
+                self->parent_.parked_recv_.pop();
+                self->success = true;
                 return true;
             } else [[unlikely]] {
-                parent_.parked_send_.push_back(this);
+                self->parent_.parked_send_.push_back(self);
                 return false;
             }
         }
@@ -162,7 +165,9 @@ private:
         recv_interface(PARENT& p, void* destination) :
             detail::base_recv_interface<LOCK>(p.lk_, destination),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&recv_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return unbuffered<T,LOCK,ALLOCATOR>::info_name() +
@@ -171,16 +176,17 @@ private:
 
         inline std::string name() const { return recv_interface::info_name(); }
 
-        inline bool on_ready() {
-            if(parent_.closed_flag_) [[unlikely]] {
+        static bool on_ready_impl(void* v) {
+            auto self = (recv_interface*)v;
+            if(self->parent_.closed_flag_) [[unlikely]] {
                 return true;
-            } else if(parent_.parked_send_.size()) [[likely]] {
-                parent_.parked_send_.front()->resume(this->destination);
-                parent_.parked_send_.pop();
-                this->success = true;
+            } else if(self->parent_.parked_send_.size()) [[likely]] {
+                self->parent_.parked_send_.front()->resume(self->destination);
+                self->parent_.parked_send_.pop();
+                self->success = true;
                 return true;
             } else [[unlikely]] {
-                parent_.parked_recv_.push_back(this);
+                self->parent_.parked_recv_.push_back(self);
                 return false;
             }
         }

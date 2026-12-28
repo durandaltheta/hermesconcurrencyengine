@@ -169,7 +169,11 @@ TEST(coroutine, co_await_void) {
                         hce::awaitable::resume::policy::lock),
                 hdl_(hdl),
                 ready_(ready)
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+                this->set_on_ready(&ai::on_ready_impl);
+                this->set_on_resume(&ai::on_resume_impl);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 for(auto& a : as) {
@@ -179,19 +183,21 @@ TEST(coroutine, co_await_void) {
                 }
             }
 
-            inline bool on_ready() { 
-                if(*ready_) {
-                    *ready_ = false;
+            static bool on_ready_impl(void* v) { 
+                auto self = (ai*)v;
+                if(*(self->ready_)) {
+                    *(self->ready_) = false;
                     return true;
                 } else {
                     return false;
                 }
             }
 
-            inline void on_resume(void* m) { }
+            static void on_resume_impl(void* v, void* m) { }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }
@@ -258,7 +264,12 @@ TEST(coroutine, co_await_int) {
                 hdl_(hdl),
                 ready_(ready),
                 i_(i)
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+                this->set_on_ready(&ai::on_ready_impl);
+                this->set_on_resume(&ai::on_resume_impl);
+                this->set_get_result(&ai::get_result_impl);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 int i=0;
@@ -271,20 +282,25 @@ TEST(coroutine, co_await_int) {
                 }
             }
 
-            inline bool on_ready() { 
-                if(*ready_) {
-                    *ready_ = false;
+            static bool on_ready_impl(void* v) { 
+                auto self = (ai*)v;
+                if(*(self->ready_)) {
+                    *(self->ready_) = false;
                     return true;
                 } else {
                     return false;
                 }
             }
 
-            inline void on_resume(void* m) { }
-            inline int get_result() { return i_; }
+            static void on_resume_impl(void* v, void* m) { }
+            static int get_result_impl(void* v) { 
+                auto self = (ai*)v;
+                return self->i_; 
+            }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }
@@ -353,7 +369,12 @@ TEST(coroutine, co_await_string) {
                 hdl_(hdl),
                 ready_(ready),
                 s_(std::to_string(i))
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+                this->set_on_ready(&ai::on_ready_impl);
+                this->set_on_resume(&ai::on_resume_impl);
+                this->set_get_result(&ai::get_result_impl);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 int i=0;
@@ -366,20 +387,25 @@ TEST(coroutine, co_await_string) {
                 }
             }
 
-            inline bool on_ready() { 
-                if(*ready_) {
-                    *ready_ = false;
+            static bool on_ready_impl(void* v) { 
+                auto self = (ai*)v;
+                if(*(self->ready_)) {
+                    *(self->ready_) = false;
                     return true;
                 } else {
                     return false;
                 }
             }
 
-            inline void on_resume(void* m) { }
-            inline std::string get_result() { return s_; }
+            static void on_resume_impl(void* v, void* m) { }
+            static std::string get_result_impl(void* v) { 
+                auto self = (ai*)v;
+                return self->s_; 
+            }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }

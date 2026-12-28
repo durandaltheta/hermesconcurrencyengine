@@ -149,7 +149,9 @@ private:
         send_interface(PARENT& p, detail::transfer tx) :
             detail::base_send_interface<LOCK>(p.lk_, tx),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&send_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return buffered<T,LOCK,ALLOCATOR>::info_name() + 
@@ -158,20 +160,21 @@ private:
 
         inline std::string name() const { return send_interface::info_name(); }
 
-        inline bool on_ready() {
-            if(parent_.closed_flag_) [[unlikely]] {
+        static bool on_ready_impl(void* v) {
+            auto self = (send_interface*)v;
+            if(self->parent_.closed_flag_) [[unlikely]] {
                 return false;
-            } else if(parent_.buf_.full()) [[unlikely]] {
-                parent_.parked_send_.push_back(this);
+            } else if(self->parent_.buf_.full()) [[unlikely]] {
+                self->parent_.parked_send_.push_back(self);
                 return false;
             } else [[likely]] {
-                this->tx.send(&(parent_.buf_));
-                this->success = true;
+                self->tx.send(&(self->parent_.buf_));
+                self->success = true;
 
-                if(parent_.parked_recv_.size()) [[unlikely]] {
-                    detail::transfer tx(detail::circular_buffer_recv<T>,&(parent_.buf_));
-                    parent_.parked_recv_.front()->resume((void*)&(tx));
-                    parent_.parked_recv_.pop();
+                if(self->parent_.parked_recv_.size()) [[unlikely]] {
+                    detail::transfer tx(detail::circular_buffer_recv<T>,&(self->parent_.buf_));
+                    self->parent_.parked_recv_.front()->resume((void*)&(tx));
+                    self->parent_.parked_recv_.pop();
                 }
 
                 return true;
@@ -186,7 +189,9 @@ private:
         recv_interface(PARENT& p, void* destination) :
             detail::base_recv_interface<LOCK>(p.lk_, destination),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&recv_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return buffered<T,LOCK,ALLOCATOR>::info_name() + 
@@ -195,22 +200,23 @@ private:
 
         inline std::string name() const { return recv_interface::info_name(); }
 
-        inline bool on_ready() {
-            if(parent_.buf_.empty()) [[unlikely]] {
-                if(parent_.closed_flag_ ) [[unlikely]] {
+        static bool on_ready_impl(void* v) {
+            auto self = (recv_interface*)v;
+            if(self->parent_.buf_.empty()) [[unlikely]] {
+                if(self->parent_.closed_flag_ ) [[unlikely]] {
                     return true;
                 } else [[likely]] {
-                    parent_.parked_recv_.push_back(this);
+                    self->parent_.parked_recv_.push_back(self);
                     return false;
                 }
             } else [[likely]] {
-                detail::transfer tx(detail::circular_buffer_recv<T>,&(parent_.buf_));
-                tx.send(this->destination);
-                this->success = true;
+                detail::transfer tx(detail::circular_buffer_recv<T>,&(self->parent_.buf_));
+                tx.send(self->destination);
+                self->success = true;
 
-                if(parent_.parked_send_.size()) [[unlikely]] {
-                    parent_.parked_send_.front()->resume((void*)&(parent_.buf_));
-                    parent_.parked_send_.pop();
+                if(self->parent_.parked_send_.size()) [[unlikely]] {
+                    self->parent_.parked_send_.front()->resume((void*)&(self->parent_.buf_));
+                    self->parent_.parked_send_.pop();
                 }
 
                 return true;

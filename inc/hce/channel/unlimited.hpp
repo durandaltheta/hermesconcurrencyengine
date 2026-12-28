@@ -139,7 +139,9 @@ private:
         send_interface(PARENT& p, detail::transfer tx) :
             detail::base_send_interface<LOCK>(p.lk_, tx),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&send_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return unlimited<T,LOCK,ALLOCATOR>::info_name() + 
@@ -148,17 +150,18 @@ private:
 
         inline std::string name() const { return send_interface::info_name(); }
 
-        inline bool on_ready() { 
-            if(parent_.closed_flag_) [[unlikely]] {
+        static bool on_ready_impl(void* v) { 
+            auto self = (send_interface*)v;
+            if(self->parent_.closed_flag_) [[unlikely]] {
                 return true;
             } else [[likely]] {
-                this->tx.send(&(parent_.queue_));
-                this->success = true;
+                self->tx.send(&(self->parent_.queue_));
+                self->success = true;
 
-                if(parent_.parked_recv_.size()) [[unlikely]] {
-                    detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>,&(parent_.queue_));
-                    parent_.parked_recv_.front()->resume((void*)&tx);
-                    parent_.parked_recv_.pop();
+                if(self->parent_.parked_recv_.size()) [[unlikely]] {
+                    detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>,&(self->parent_.queue_));
+                    self->parent_.parked_recv_.front()->resume((void*)&tx);
+                    self->parent_.parked_recv_.pop();
                 }
 
                 return true;
@@ -173,7 +176,9 @@ private:
         recv_interface(PARENT& p, void* destination) :
             detail::base_recv_interface<LOCK>(p.lk_, destination),
             parent_(p)
-        { }
+        { 
+            this->set_on_ready(&recv_interface::on_ready_impl);
+        }
 
         static inline std::string info_name() {
             return unlimited<T,LOCK,ALLOCATOR>::info_name() + 
@@ -182,18 +187,19 @@ private:
 
         inline std::string name() const { return recv_interface::info_name(); }
 
-        inline bool on_ready() {
-            if(parent_.queue_.empty()) [[unlikely]] {
-                if(parent_.closed_flag_ ) [[unlikely]] {
+        static bool on_ready_impl(void* v) {
+            auto self = (recv_interface*)v;
+            if(self->parent_.queue_.empty()) [[unlikely]] {
+                if(self->parent_.closed_flag_ ) [[unlikely]] {
                     return true;
                 } else [[likely]] {
-                    parent_.parked_recv_.push_back(this);
+                    self->parent_.parked_recv_.push_back(self);
                     return false;
                 }
             } else [[likely]] {
-                detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>,&(parent_.queue_));
-                tx.send(this->destination);
-                this->success = true;
+                detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>,&(self->parent_.queue_));
+                tx.send(self->destination);
+                self->success = true;
                 return true;
             }
         }

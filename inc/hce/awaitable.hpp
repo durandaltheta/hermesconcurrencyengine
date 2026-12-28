@@ -55,8 +55,8 @@ struct awaitable : public printable {
 
      This object is quite complex. The easiest way to understand it is to 
      realize that various blocking operations need to have an object which 
-     implement this interface, because this interface is responsible for 
-     implementating generic and safe coroutine blocking operations.
+     implement this interface, because this mechanism is responsible for 
+     implementating generic and safe coroutine AND thread blocking operations.
 
      The pure virtual functions are used within *other* functions which can be 
      considered this object's "true" API.
@@ -70,12 +70,19 @@ struct awaitable : public printable {
      it can unblock:
      - void resume()
 
+     Some mechanisms are not virtual, but still require an implementation. This 
+     is to lower the amount of virtual calls in the framework hot-path. Examples:
+     - lock() & set_lock()
+     - unlock() & set_unlock()
+     - await_policy() & set_await_policy()
+     - resume_policy() & set_resume_policy
+
      Typically, an implementation of interface doesn't need to directly 
-     implement every pure virtual function, it can inherit a sequence of partial 
-     sub-implementations. For example, implementations of `lock()`, `unlock()`
-     and the locking policies are provided by partial implementation 
-     `awaitable::lockable<INTERFACE,LOCK>`, which can be inheritted by other 
-     objects.
+     implement every pure virtual function or call every setter, it can inherit 
+     a sequence of partial sub-implementations. For example, implementations of 
+     `lock()`, `unlock()` and the locking policies are provided by partial 
+     implementation `awaitable::lockable<INTERFACE,LOCK>`, which can be 
+     inheritted by other objects.
      */
     struct interface : public printable {
         interface();
@@ -98,12 +105,15 @@ struct awaitable : public printable {
 
         static inline std::string info_name();
         std::string name() const;
-        virtual bool awaited() final;
 
-        virtual bool await_ready() final;
+        /// return true if this has been co_await/thread awaited, else false
+        bool awaited();
+
+        /// called by the awaitable's await_ready()
+        bool await_ready();
 
         /// called by awaitable's await_suspend()
-        virtual void await_suspend(std::coroutine_handle<> h) final;
+        void await_suspend(std::coroutine_handle<> h);
 
         /**
          @brief unblock and resume a suspended operation 
@@ -115,7 +125,7 @@ struct awaitable : public printable {
 
          @param m arbitary memory passed to on_resume()
          */
-        virtual void resume(void* m) final;
+        void resume(void* m);
 
         /**
          This value is necessary to introspect when determining how lock() needs
@@ -123,7 +133,10 @@ struct awaitable : public printable {
 
          @return the lock policy for the `co_await`er
          */
-        virtual await::policy await_policy() const = 0;
+        await::policy await_policy() const { return await_policy_; }
+
+        /// set the await policy
+        void set_await_policy(await::policy p) { await_policy_ = p; }
 
         /**
          This value is necessary to introspect when determining how lock() needs
@@ -131,13 +144,29 @@ struct awaitable : public printable {
 
          @return the lock policy for the `resume()`er
          */
-        virtual resume::policy resume_policy() const = 0;
+        resume::policy resume_policy() const { return resume_policy_; }
+
+        /// set the resume policy
+        void set_resume_policy(resume::policy p) { resume_policy_ = p; }
+
+        /// a function which can lock/unlock when passed `this`
+        typedef void(*lockable_f)(void*);
 
         /// acquire the awaitable's lock
-        virtual void lock() = 0;
+        void lock() { lock_(this); }
+
+        /// set the lock function
+        void set_lock(lockable_f l) { lock_ = l; }
 
         /// release the awaitable's lock
-        virtual void unlock() = 0;
+        void unlock() { unlock_(this); }
+
+        /// set the unlock function
+        void set_unlock(lockable_f l) { unlock_ = l; }
+
+        /// function capable of sending a resumed coroutine to its destination 
+        /// when passed `this` and the coroutine
+        typedef void(*to_destination_f)(void*, std::coroutine_handle<>);
 
         /**
          This is called during resume() with the suspended coroutine handle, and
@@ -146,7 +175,18 @@ struct awaitable : public printable {
 
          The lock is unlocked during this call.
          */
-        virtual void to_destination(std::coroutine_handle<>);
+        void to_destination(std::coroutine_handle<> h) { to_destination_(this, h); }
+
+        /**
+         This does *NOT* need to be called typically in production code. 
+
+         The default implementation is fully functional. It is provided via 
+         an interface for alternative implementations and testing.
+         */
+        void set_to_destination(to_destination_f td) { to_destination_ = td; }
+
+        /// the default to_destination_f implementation
+        static void to_destination_default(void*, std::coroutine_handle<> h);
 
         /**
          @brief returns whether the operation can resume immediately or not 
@@ -154,7 +194,21 @@ struct awaitable : public printable {
          This operation is where any code which needs to execute before suspend 
          should be called. The lock will be held while calling this method.
          */
-        virtual bool on_ready() = 0;
+        typedef bool(*on_ready_f)(void*);
+
+        bool on_ready() { return on_ready_(this); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required. Default returns true (ready).
+         */
+        void set_on_ready(on_ready_f f) { on_ready_ = f; }
+
+        /// the default on_ready_f implementation (returns true)
+        static bool on_ready_default(void*);
+
+        /// a function which can do on-suspend operations when passed `this`
+        typedef void(*on_suspend_f)(void*);
 
         /**
          @brief operation which needs to execute immediately prior to suspension
@@ -163,7 +217,16 @@ struct awaitable : public printable {
          return `false` because the awaitable has taken responsibility for 
          the coroutine handle.
          */
-        virtual void on_suspend();
+        void on_suspend() { on_suspend_(this); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required.
+         */
+        void set_on_suspend(on_suspend_f f) { on_suspend_ = f; }
+       
+        /// the default on_suspend_f implementation
+        static void on_suspend_default(void*);
 
         /**
          @brief called when resume()ing the suspended operation.  
@@ -175,7 +238,18 @@ struct awaitable : public printable {
 
          @param m arbitrary memory
          */
-        virtual void on_resume(void* m) = 0;
+        typedef void(*on_resume_f)(void*, void*);
+
+        void on_resume(void* m) { on_resume_(this, m); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required. Default does nothing.
+         */
+        void set_on_resume(on_resume_f f) { on_resume_ = f; }
+
+        /// the default on_resume_f implementation (no-op)
+        static void on_resume_default(void*, void*);
 
         /**
          @brief set the awaitable as detached 
@@ -194,7 +268,16 @@ struct awaitable : public printable {
         bool detached();
 
     private:
+
         bool awaited_ = false;
+        await::policy await_policy_ = await::policy::defer;
+        resume::policy resume_policy_ = resume::policy::lock;
+        lockable_f lock_ = nullptr;
+        lockable_f unlock_ = nullptr; 
+        on_suspend_f on_suspend_ = &on_suspend_default;
+        on_ready_f on_ready_ = &on_ready_default;
+        on_resume_f on_resume_ = &on_resume_default;
+        to_destination_f to_destination_ = &to_destination_default;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;
@@ -219,36 +302,31 @@ struct awaitable : public printable {
             // construct INTERFACE with the remaining arguments
             INTERFACE(std::forward<As>(as)...),
             lk_(&lk),
-            await_policy_(ap),
-            resume_policy_(rp),
             locked_(ap == await::policy::adopt)
-        { }
+        { 
+            this->set_await_policy(ap);
+            this->set_resume_policy(rp);
+            this->set_lock(&lockable<Lock,INTERFACE>::lock_impl);
+            this->set_unlock(&lockable<Lock,INTERFACE>::unlock_impl);
+        }
 
         /// ensure lock is unlocked when we go out of scope
-        virtual ~lockable() { if(locked_){ unlock(); } }
-
-        inline await::policy await_policy() const { 
-            return await_policy_; 
-        }
-
-        inline resume::policy resume_policy() const { 
-            return resume_policy_; 
-        }
-
-        inline void lock() final { 
-            lk_->lock(); 
-            locked_ = true;
-        }
-
-        inline void unlock() final { 
-            locked_ = false;
-            lk_->unlock(); 
-        }
+        virtual ~lockable() { if(locked_){ this->unlock(); } }
 
     private:
+        static inline void lock_impl(void* p) { 
+            auto& self = *((lockable<Lock, INTERFACE>*)p);
+            self.lk_->lock(); 
+            self.locked_ = true;
+        }
+
+        static inline void unlock_impl(void* p) { 
+            auto& self = *((lockable<Lock, INTERFACE>*)p);
+            self.locked_ = false;
+            self.lk_->unlock(); 
+        }
+
         Lock* lk_;
-        const await::policy await_policy_;
-        const resume::policy resume_policy_;
         bool locked_; // track locked state
     };
 
@@ -396,7 +474,14 @@ struct awt : public awaitable {
         inline std::string name() const { return interface::info_name(); }
 
         ///return the final result of the `awaitable<T>`
-        virtual T get_result() = 0;
+        typedef T(*get_result_f)(void*);
+
+        T get_result() { return get_result_(this); }
+
+        void set_get_result(get_result_f f) { get_result_ = f; }
+
+    private:
+        get_result_f get_result_ = nullptr;
     };
 
     awt(){}
@@ -429,7 +514,8 @@ struct awt : public awaitable {
      compiler as the result of the `co_await` keyword
      */
     inline T await_resume(){ 
-        return dynamic_cast<interface&>(this->implementation()).get_result();
+        // use static_cast for speed over dynamic_cast
+        return static_cast<interface&>(this->implementation()).get_result();
     }
 
     /**

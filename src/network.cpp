@@ -85,18 +85,27 @@ struct send_awaitable :
                 hce::awaitable::resume::policy::lock),
         sock(s),
         data(d)
-    {}
+    {
+        this->set_on_suspend(&send_awaitable::on_suspend_impl);
+        this->set_on_ready(&send_awaitable::on_ready_impl);
+        this->set_on_resume(&send_awaitable::on_resume_impl);
+        this->set_get_result(&send_awaitable::get_result_impl);
+    }
 
-    bool on_ready() override { return ready_; }
+    static bool on_ready_impl(void* v) {
+        auto self = (send_awaitable*)v;
+        return self->ready_;
+    }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (send_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
-            sock.fd(),
+            self->sock.fd(),
             hce::interface::network::backend::interest::write,
-            this,
+            self,
             [](int, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<send_awaitable*>(user);
                 auto* r = new detail::network::error_result;
@@ -119,14 +128,18 @@ struct send_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (send_awaitable*)v;
         auto* r = static_cast<detail::network::error_result*>(m);
-        result = r->ec;
+        self->result = r->ec;
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    std::error_code get_result() override { return result; }
+    static std::error_code get_result_impl(void* v) {
+        auto self = (send_awaitable*)v;
+        return self->result;
+    }
 
     hce::spinlock slk_;
     detail::network::socket& sock;
@@ -166,7 +179,12 @@ struct send_all_awaitable :
                 hce::awaitable::resume::policy::lock),
         sock(s),
         data(d)
-    {}
+    {
+        this->set_on_suspend(&send_all_awaitable::on_suspend_impl);
+        this->set_on_ready(&send_all_awaitable::on_ready_impl);
+        this->set_on_resume(&send_all_awaitable::on_resume_impl);
+        this->set_get_result(&send_all_awaitable::get_result_impl);
+    }
 
     bool try_progress() {
         while(offset < data.size()) {
@@ -193,18 +211,20 @@ struct send_all_awaitable :
         return true;                        // all sent
     }
 
-    bool on_ready() override {
-        return ready_ || try_progress();
+    static bool on_ready_impl(void* v) {
+        auto self = (send_all_awaitable*)v;
+        return self->ready_ || self->try_progress();
     }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (send_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
-            sock.fd(),
+            self->sock.fd(),
             hce::interface::network::backend::interest::write,
-            this,
+            self,
             [](int, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<send_all_awaitable*>(user);
 
@@ -226,14 +246,18 @@ struct send_all_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (send_all_awaitable*)v;
         auto* r = static_cast<detail::network::error_result*>(m);
-        result = r->ec;
+        self->result = r->ec;
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    std::error_code get_result() override { return result; }
+    static std::error_code get_result_impl(void* v) {
+        auto self = (send_all_awaitable*)v;
+        return self->result;
+    }
 
     hce::spinlock slk_;
     detail::network::socket& sock;
@@ -264,18 +288,27 @@ struct recv_awaitable :
                 hce::awaitable::resume::policy::lock),
         sock(s),
         buf(b)
-    {}
+    {
+        this->set_on_suspend(&recv_awaitable::on_suspend_impl);
+        this->set_on_ready(&recv_awaitable::on_ready_impl);
+        this->set_on_resume(&recv_awaitable::on_resume_impl);
+        this->set_get_result(&recv_awaitable::get_result_impl);
+    }
 
-    bool on_ready() override { return ready_; }
+    static bool on_ready_impl(void* v) {
+        auto self = (recv_awaitable*)v;
+        return self->ready_;
+    }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (send_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
-            sock.fd(),
+            self->sock.fd(),
             hce::interface::network::backend::interest::read,
-            this,
+            self,
             [](int, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<recv_awaitable*>(user);
                 auto* r = new detail::network::size_result;
@@ -294,15 +327,17 @@ struct recv_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (recv_awaitable*)v;
         auto* r = static_cast<detail::network::size_result*>(m);
-        result = std::move(r->value);
+        self->result = std::move(r->value);
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    hce::expected<size_t, std::error_code> get_result() override {
-        return result;
+    static hce::expected<size_t, std::error_code> get_result_impl(void* v) {
+        auto self = (recv_awaitable*)v;
+        return self->result;
     }
 
     hce::spinlock slk_;
@@ -334,7 +369,12 @@ struct recv_all_awaitable :
                 hce::awaitable::resume::policy::lock),
         sock(s),
         buf(b)
-    {}
+    {
+        this->set_on_suspend(&recv_all_awaitable::on_suspend_impl);
+        this->set_on_ready(&recv_all_awaitable::on_ready_impl);
+        this->set_on_resume(&recv_all_awaitable::on_resume_impl);
+        this->set_get_result(&recv_all_awaitable::get_result_impl);
+    }
 
     bool try_progress() {
         while(offset < buf.size()) {
@@ -366,18 +406,20 @@ struct recv_all_awaitable :
         return true;
     }
 
-    bool on_ready() override {
-        return ready_ || try_progress();
+    static bool on_ready_impl(void* v) {
+        auto self = (recv_all_awaitable*)v;
+        return self->ready_ || self->try_progress();
     }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (send_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
-            sock.fd(),
+            self->sock.fd(),
             hce::interface::network::backend::interest::read,
-            this,
+            self,
             [](int, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<recv_all_awaitable*>(user);
 
@@ -398,15 +440,17 @@ struct recv_all_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (recv_all_awaitable*)v;
         auto* r = static_cast<detail::network::size_result*>(m);
-        result = std::move(r->value);
+        self->result = std::move(r->value);
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    hce::expected<size_t, std::error_code> get_result() override {
-        return result;
+    static hce::expected<size_t, std::error_code> get_result_impl(void* v) {
+        auto self = (recv_all_awaitable*)v;
+        return self->result;
     }
 
     hce::spinlock slk_;
@@ -466,18 +510,27 @@ struct accept_awaitable :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         sock(s)
-    {}
+    {
+        this->set_on_suspend(&accept_awaitable::on_suspend_impl);
+        this->set_on_ready(&accept_awaitable::on_ready_impl);
+        this->set_on_resume(&accept_awaitable::on_resume_impl);
+        this->set_get_result(&accept_awaitable::get_result_impl);
+    }
 
-    bool on_ready() override { return ready_; }
+    static bool on_ready_impl(void* v) {
+        auto self = (accept_awaitable*)v;
+        return self->ready_;
+    }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (send_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
-            sock.fd(),
+            self->sock.fd(),
             hce::interface::network::backend::interest::read,
-            this,
+            self,
             [](int, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<accept_awaitable*>(user);
                 auto* r = new detail::network::connection_result;
@@ -504,16 +557,17 @@ struct accept_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (accept_awaitable*)v;
         auto* r = static_cast<detail::network::connection_result*>(m);
-        result = std::move(r->value);
+        self->result = std::move(r->value);
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    hce::expected<network::connection, std::error_code>
-    get_result() override {
-        return std::move(result);
+    static hce::expected<network::connection, std::error_code> get_result_impl(void* v) {
+        auto self = (accept_awaitable*)v;
+        return std::move(self->result);
     }
 
     hce::spinlock slk_;
@@ -566,7 +620,12 @@ struct connect_awaitable :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         addr(a)
-    {}
+    {
+        this->set_on_suspend(&connect_awaitable::on_suspend_impl);
+        this->set_on_ready(&connect_awaitable::on_ready_impl);
+        this->set_on_resume(&connect_awaitable::on_resume_impl);
+        this->set_get_result(&connect_awaitable::get_result_impl);
+    }
 
     // Returns true if the operation is already finished (success or hard error).
     bool try_connect() {
@@ -624,22 +683,24 @@ struct connect_awaitable :
         return false;
     }
 
-    bool on_ready() override {
-        return try_connect();
+    static bool on_ready_impl(void* v) {
+        auto self = (connect_awaitable*)v;
+        return self->try_connect();
     }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
 
+        auto self = (connect_awaitable*)v;
         // try_connect() already created the socket and saw EINPROGRESS.
         // Just register for write.
         auto& backend = hce::service<network>::get().get_backend();
-        int fd = static_cast<detail::network::socket&>(pending.get_socket()).fd();
+        int fd = static_cast<detail::network::socket&>(self->pending.get_socket()).fd();
 
         backend.register_op(
             fd,
             hce::interface::network::backend::interest::write,
-            this,
+            self,
             [](int fd, std::error_code ec, uint32_t, void* user) {
                 auto* self = static_cast<connect_awaitable*>(user);
                 auto* r = new detail::network::connection_result;
@@ -660,16 +721,17 @@ struct connect_awaitable :
             });
     }
 
-    void on_resume(void* m) override {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (connect_awaitable*)v;
         auto* r = static_cast<detail::network::connection_result*>(m);
-        result = std::move(r->value);
+        self->result = std::move(r->value);
         delete r;
-        ready_ = true;
+        self->ready_ = true;
     }
 
-    hce::expected<network::connection, std::error_code>
-    get_result() override {
-        return std::move(result);
+    static hce::expected<network::connection, std::error_code> get_result_impl(void* v) {
+        auto self = (connect_awaitable*)v;
+        return std::move(self->result);
     }
 
     hce::spinlock slk_;

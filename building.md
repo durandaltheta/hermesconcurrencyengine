@@ -1,49 +1,98 @@
-# Building the Library 
-This library can be configured in many different ways using defines and optionally user provided `hce::config` function implementations.
+# Building the Library
+This library can be configured in many different ways using CMake cache variables (passed as `-D` defines) and optionally user-provided `hce::config` function implementations.
+
+## Prerequisites
+- C++20 compiler toolchain (e.g. GCC, Clang)
+- CMake 3.5 or newer
+
+The library is developed and tested on Linux. It depends only on standard C++ and POSIX facilities, so it should be usable on other POSIX platforms after validation.
+
+## Basic Build
+```bash
+cmake -B build
+cmake --build build --parallel
+```
+
+This builds the core library (`hce-core`) and optionally the module, network, and shared-memory libraries depending on what is requested. By default `BUILD_SHARED_LIBS` is `ON`, producing shared libraries. To build static libraries:
+
+```bash
+cmake -B build -DBUILD_SHARED_LIBS=OFF
+cmake --build build --parallel
+```
+
+Key targets:
+- `hce-core` — core concurrency engine
+- `hce-module` — optional module loading support
+- `hce-network` — optional networking (epoll backend)
+- `hce-sharedmemory` — optional shared-memory transport
+- `hce_ut` — unit tests (in the `tst` subdirectory)
+
+Example:
+```bash
+cmake --build build --target hce-core --parallel
+cmake --build build --target hce_ut --parallel
+./build/tst/hce_ut --gtest_color=yes
+```
+
+Include directories needed by user code: `inc/` and `loguru/`.
 
 ## Default Configuration Defines
-This project has various `cmake` `-D` defines which determine compiled library runtime behavior. IE, `cmake -DHCELOGLEVEL 4 .` to set `HCELOGLEVEL` to `4` when compiling the project.
+All of the following can be overridden at configure time with `cmake -DNAME=value -B build`. They become compile-time macros for the library targets. Defaults shown are those supplied by the top-level `CMakeLists.txt`.
 
-### Resource Allocation Limit Configuration Defines
-- `HCETHREADLOCALMEMORYBUCKETCOUNT`: the count of buckets which thread local cache memory chunks in powers of 2
-- `HCETHREADLOCALMEMORYBUCKETBYTELIMIT`: the byte limit any thread local bucket can cache before being forced to call `std::free()` on the allocated memory.
-- `HCEPOOLALLOCATORDEFAULTBLOCKLIMIT`: the default resuable block `T` allocation limit in `hce::pool_allocator<T>`s, used by many mechanisms in this framework.
-- `HCESCHEDULERDEFAULTCOROUTINERESOURCELIMIT`: the default coroutine resource limit in `hce::scheduler::config`, used in initializing `hce::scheduler`s during `hce::scheduler::make()`
-- `HCEGLOBALSCHEDULERCOROUTINERESOURCELIMIT`: the coroutine resource limit for the `hce::scheduler` returned by `hce::scheduler::global()`
-- `HCETHREADPOOLCOROUTINERESOURCELIMIT`: the coroutine resource limit for the `hce::scheduler`s in the `hce::threadpool`
+### Memory / Allocation
+- `HCEPOOLALLOCATORDEFAULTBLOCKLIMIT` (default `64`): Default reusable block limit for `hce::pool_allocator<T>` instances used throughout the framework. Higher values can improve throughput when many short-lived objects of the same type are allocated, at the cost of holding more memory.
 
-Higher reusable resource allocation limits can potentially allow faster CPU throughput in scenarios with a lot of allocations, at the expense of potentially more memory being held for the lifetime of the objects. If CPU throughput is slow, and enough memory is available, these values can be increased as a potential optimization.
+### Scheduler Coroutine Resource Limits
+These control how many coroutine handles (and related internal resources) a scheduler will keep cached for reuse.
+- `HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT` (default `256`): Fallback limit used when a more specific one is not set.
+- `HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT` (default `512`): Limit for the process-wide global scheduler (`hce::scheduler::global()`).
+- `HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT` (default `256`): Limit for the additional schedulers managed by the thread pool.
 
-Specifically, the coroutine resource limits affect the count of coroutines that the global `hce::scheduler` and `hce::threadpool` managed `hce::scheduler`s will cache reusable resources for. A higher value can lower the cost of repeated allocation/deallocation, potentially improving coroutine processing throughput.
+See [memory.md](memory.md) for the overall allocation strategy.
 
-See [memory documentation](memory.md) for information about the memory and allocation design of this framework.
+### Blocking Worker Cache
+- `HCEREUSABLEBLOCKWORKERCACHESIZE` (default `1`): Number of block-worker threads the framework keeps cached after `hce::block()` (and related) calls complete. Reuse avoids repeated thread-creation system calls. Increase when the application issues many blocking calls.
 
-### Block Worker Resource Limit Configuration Defines
-- `HCEGLOBALSCHEDULERBLOCKWORKERRESOURCELIMIT`
-- `HCETHREADPOOLBLOCKWORKERRESOURCELIMIT`
+### Thread Pool
+- `HCETHREADPOOLSCHEDULERCOUNT` (default `0`): Number of scheduler threads in the process-wide thread pool.
+  - `0` — framework decides (attempts to match `std::thread::hardware_concurrency()`, minimum 1).
+  - `1` — only the global scheduler thread is used (no additional parallelism).
+  - `>1` — global scheduler plus `count-1` additional worker schedulers.
 
-Count of persistent, reusable threads for running `hce::block()` calls managed by the process-wide default global `hce::scheduler` and `hce::threadpool` managed `hce::scheduler`s, respectively. Reusing a thread reduces the need for system calls. This only sets the limit for reuse caching, as many threads as necessary will be spawned to support `hce::block()`. 
+The first scheduler (index 0) is always the global scheduler. The value can also be overridden at runtime via the `hce::lifecycle::config` object passed to `hce::initialize()`.
 
-If many `hce::block()` calls are being made, consider increasing these values as a throughput optimization.
+Thread-pool balancing algorithm parameters (advanced; normally left at defaults):
+- `HCETHREADPOOLDEFAULTALGORITHMAUDITSCHEDULEINTERVAL` (default `128`)
+- `HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL` (default `50`)
+- `HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD` (default `5`)
+- `HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD` (default `10`)
+- `HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX` (default `15`)
 
-### Threadpool Scheduler Count Configuration Define
-- `HCETHREADPOOLSCHEDULERCOUNT`
+### Scheduler Thread Attributes
+- `HCEDEFAULTSCHEDULERTHREADPRIORITY` (default `0`)
+- `HCEDEFAULTSCHEDULERTHREADPOLICY` (default `SCHED_OTHER`)
 
-Count of process-wide `hce::threadpool` worker threads running coroutine `hce::scheduler`s. This has a direct impact on the the number of parallel CPUs the threadpool can use.
+### Timer Service
+- `HCETIMERTHREADPRIORITY` (default `0`)
+- `HCETIMERTHREADPOLICY` (default `SCHED_OTHER`)
+- `HCETIMERBUSYWAITMICROSECONDTHRESHOLD` (default `5000`)
+- `HCETIMEREARLYWAKEUPMICROSECONDTHRESHOLD` (default `10000`)
+- `HCETIMEREARLYWAKEUPMICROSECONDLONGTHRESHOLD` (default `100000`)
 
-A value of:
-`0`: Allow the framework to decide the count of schedulers (the global scheduler is always spawned)
-`>0`: Allow the framework to spawn the global `hce::scheduler` returned by `hce::scheduler::global()`, and an additional `count - 1` `hce::threadpool` managed `hce::scheduler`s (the first scheduler in the threadpool is always the `hce::scheduler` returned by `hce::scheduler::global()`).
+### Logging
+- `HCELOGLEVEL` (default `-1`): Default runtime verbosity for threads. See [logging.md](logging.md).
+- `HCELOGLIMIT` (default `-1`): Compile-time filter that elides log statements whose verbosity exceeds the limit. Affects both the library and user code that includes the logging headers. See [logging.md](logging.md).
 
-### Logging Configuration Defines
-- `HCELOGLEVEL`: The default `hce` loglevel of threads. See [logging documentation](logging.md)
-- `HCELOGLIMIT`: A framework *AND* user code compile time option which limits what log statements are actually compiled, see [logging documentation](logging.md)
+## User-Code Compilation Defines
+User translation units that include HCE headers may also need:
+- `HCELOGLIMIT` — to control which log statements are compiled into user code.
 
-## User Code Compilation Defines 
-Additionally, user code can set the following compiler defines  (IE, `g++ -DHCELOGLIMIT 4`, etc.)
-.
+Example:
+```bash
+g++ -std=c++20 -DHCELOGLIMIT=4 my_code.cpp -Iinc -Iloguru -lhce-core
+```
 
 ## Custom Configuration
-Various default `hce::config::` namespace `extern` functions are implemented in [config.cpp](src/config.cpp), allowing the user to override them by implementing their own versions and linking them against their code first.
+Default implementations of several `hce::config::` functions live in `src/config.cpp`. Users may override them by providing their own definitions and linking them before the library (or by replacing the object file). When doing so, be aware that the compile-time defines listed above are used by the default implementations; custom implementations are responsible for interpreting those values (or ignoring them) as appropriate.
 
-If implementing custom `hce::config::` functionality, be aware that project configuration defines are used by the project default implementations (with the exception of `HCELOGLIMIT`). Therefore the user is responsible for how those values are utilized when writing their own implementations.
+`HCELOGLIMIT` is the exception: it is a pure compile-time filter and is not consumed by the runtime config functions.

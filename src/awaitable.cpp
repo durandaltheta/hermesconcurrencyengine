@@ -169,7 +169,7 @@ void hce::awaitable::interface::resume(void* m) {
     }
 }
 
-void hce::awaitable::interface::on_suspend() {
+void hce::awaitable::interface::on_suspend_default(void* v) {
     auto& tl_sch = detail::scheduler::tl_this_scheduler();
 
     /* 
@@ -179,8 +179,16 @@ void hce::awaitable::interface::on_suspend() {
      called.
      */
     if(tl_sch) {
-        this->destination_ = (void*)tl_sch;
+        auto self = (hce::awaitable::interface*)v;
+        self->destination_ = (void*)tl_sch;
     }
+}
+
+bool hce::awaitable::interface::on_ready_default(void*) {
+    return true;
+}
+
+void hce::awaitable::interface::on_resume_default(void*, void*) {
 }
 
 void hce::awaitable::interface::detach() {
@@ -219,8 +227,12 @@ bool hce::awaitable::interface::detached() {
 }
 
 /// pass a resumed coroutine to its destination
-void hce::awaitable::interface::to_destination(std::coroutine_handle<> h) {
-    ((hce::scheduler*)destination_)->schedule_(std::move(h));
+void hce::awaitable::interface::to_destination_default(
+        void* v, 
+        std::coroutine_handle<> h) 
+{
+    auto& self = *((hce::awaitable::interface*)v);
+    ((hce::scheduler*)self.destination_)->schedule_(std::move(h));
 }
 
 hce::awaitable::awaitable() : impl_(nullptr) {

@@ -54,4 +54,4 @@ The block worker cache size can be configured by setting this compiler define:
 
 Similar to the reusable coroutine handles, this can be configured in the the `hce::lifecycle::config` passed to `hce::initialize()`.
 
-If throughput efficiency of blocking calls is the primary concern, set `HCEPROCESSBLOCKWORKERRESOURCELIMIT` high enough to handle the median count of blocking tasks. 
+If throughput efficiency of blocking calls is the primary concern, set `HCEREUSABLEBLOCKWORKERCACHESIZE` high enough to handle the median count of blocking tasks. 

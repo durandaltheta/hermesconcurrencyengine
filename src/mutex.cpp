@@ -9,5 +9,4 @@ hce::detail::mutex::done::done() :
             hce::awaitable::resume::policy::lock)
 { }
 
-bool hce::detail::mutex::done::on_ready() { return true; }
-void hce::detail::mutex::done::on_resume(void* m) { }
+// defaults are sufficient for on_ready (true) and on_resume (no-op)

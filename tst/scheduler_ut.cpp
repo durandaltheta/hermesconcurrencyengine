@@ -402,16 +402,28 @@ struct controllable_awaitable :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         completed_(completed_flag)
-    {}
+    {
+        this->set_on_ready(&controllable_awaitable::on_ready_impl);
+        this->set_on_resume(&controllable_awaitable::on_resume_impl);
+        this->set_get_result(&controllable_awaitable::get_result_impl);
+    }
 
-    bool on_ready() override { return ready_; }
-    void on_resume(void*) override {
-        ready_ = true;
-        if (completed_) {
-            completed_->store(true, std::memory_order_release);
+    static bool on_ready_impl(void* v) {
+        auto self = (controllable_awaitable*)v;
+        return self->ready_;
+    }
+
+    static void on_resume_impl(void* v, void*) {
+        auto self = (controllable_awaitable*)v;
+        self->ready_ = true;
+        if (self->completed_) {
+            self->completed_->store(true, std::memory_order_release);
         }
     }
-    int get_result() override { return 42; }
+
+    static int get_result_impl(void* v) {
+        return 42;
+    }
 
     // Drive completion the same way services do.
     void complete() { this->resume(nullptr); }

@@ -138,9 +138,6 @@ private:
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
                 lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
 
-        bool on_ready() { return true; }
-        void on_resume(void*) {}
-
         hce::lockfree lf_;
     };
 
@@ -152,17 +149,19 @@ private:
                 parent->lock_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
-            parent_(parent) {}
-
-        bool on_ready() {
-            if (parent_->counter_ == 0) {
-                return true;
-            }
-            parent_->parked_.push_back(this);
-            return false;
+            parent_(parent) 
+        {
+            this->set_on_ready(&wait_awt::on_ready_impl);
         }
 
-        void on_resume(void*) {}
+        static bool on_ready_impl(void* v) {
+            auto self = (wait_awt*)v;
+            if (self->parent_->counter_ == 0) {
+                return true;
+            }
+            self->parent_->parked_.push_back(self);
+            return false;
+        }
 
         latch* parent_;
     };

@@ -167,18 +167,23 @@ struct base_send_interface :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::no_lock),
         tx(t)
-    { }
+    { 
+        this->set_on_resume(&base_send_interface::on_resume_impl);
+        this->set_get_result(&base_send_interface::get_result_impl);
+    }
 
-    inline void on_resume(void* m) {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (base_send_interface*)v;
         if(m) [[likely]] {
             // m is destination
-            tx.send(m);
-            success = true;
+            self->tx.send(m);
+            self->success = true;
         }
     }
 
-    inline bool get_result() { 
-        return success; 
+    static bool get_result_impl(void* v) { 
+        auto self = (base_send_interface*)v;
+        return self->success; 
     }
 
     bool success = false;
@@ -199,18 +204,23 @@ struct base_recv_interface :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::no_lock),
         destination(d)
-    { }
+    { 
+        this->set_on_resume(&base_recv_interface::on_resume_impl);
+        this->set_get_result(&base_recv_interface::get_result_impl);
+    }
 
-    inline void on_resume(void* m) {
+    static void on_resume_impl(void* v, void* m) {
+        auto self = (base_recv_interface*)v;
         if(m) [[likely]] {
             // m is transfer struct
-            ((transfer*)m)->send(destination);
-            success = true;
+            ((transfer*)m)->send(self->destination);
+            self->success = true;
         }
     }
 
-    inline bool get_result() { 
-        return success; 
+    static bool get_result_impl(void* v) { 
+        auto self = (base_recv_interface*)v;
+        return self->success; 
     }
 
     bool success = false;

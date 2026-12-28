@@ -1,57 +1,65 @@
 #include <new>
 #include "hce/cleanup.hpp"
 
-hce::cleanup::cleanup() : list_(nullptr) { }
+hce::cleanup::cleanup() = default;
 hce::cleanup::~cleanup(){}
 
 hce::cleanup::key hce::cleanup::install(operation op, void* arg) {
-    node* next = (node*)(this->cleanup_alloc(sizeof(node)));
-    new(next) node(list_, op, arg);
-    list_ = next;
-    return (hce::cleanup::key)next;
+    node* n;
+
+    if (!embedded_.op) {
+        // common case: reuse the embedded node (no allocation)
+        n = &embedded_;
+        n->next = list_;
+    } else {
+        // additional nodes still go through the virtual allocator
+        n = static_cast<node*>(cleanup_alloc(sizeof(node)));
+        n->next = list_;
+    }
+
+    n->op = op;
+    n->install = arg;
+    list_ = n;
+    return n;
 }
 
 void hce::cleanup::uninstall(hce::cleanup::key k) {
-    node* prev = list_;
+    if (!k || !list_) return;
+
+    node* target = static_cast<node*>(k);
+    node* prev = nullptr;
     node* cur = list_;
 
-    // search the list and remove it when found 
-    if(cur) [[likely]] {
-        do {
-            if(cur == (node*)k) {
-                if(prev == list_) {
-                    // we're at the head
-                    list_ = list_->next;
-                } else {
-                    // we're somewhere deeper in the list
-                    prev = cur->next;
-                }
-                    
-                this->cleanup_dealloc(cur);
-                break;
-            }
+    while (cur) {
+        if (cur == target) {
+            if (prev)
+                prev->next = cur->next;
+            else
+                list_ = cur->next;
 
-            prev = cur;
-            cur = cur->next;
-        } while(cur);
+            if (cur != &embedded_)
+                cleanup_dealloc(cur);
+            else
+                cur->op = nullptr;   // mark embedded free for reuse
+
+            return;
+        }
+        prev = cur;
+        cur = cur->next;
     }
 }
 
 void hce::cleanup::clean() {
-    // trigger the callback if it is set, then unset it
-    if(list_) [[likely]] {
-        do {
-            data d{list_->install, this};
-            list_->op(d);
-            node* old = list_;
-            list_ = list_->next;
-            this->cleanup_dealloc(old);
-        } while(list_);
+    while (list_) {
+        data d{list_->install, this};
+        list_->op(d);
+
+        node* old = list_;
+        list_ = list_->next;
+
+        if (old != &embedded_)
+            cleanup_dealloc(old);
+        else
+            old->op = nullptr;       // clear so it can be reused if needed
     }
 }
-
-hce::cleanup::node::node(node* n, operation o, void* i) :
-    next(n),
-    op(o),
-    install(i)
-{ }

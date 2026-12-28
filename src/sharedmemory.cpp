@@ -880,6 +880,11 @@ struct connection::write_op :
         data(bytes),
         fill_all(all)
     {
+        this->set_on_suspend(&connection::write_op::on_suspend_impl);
+        this->set_on_ready(&connection::write_op::on_ready_impl);
+        this->set_on_resume(&connection::write_op::on_resume_impl);
+        this->set_get_result(&connection::write_op::get_result_impl);
+
         if(st_) {
             endpt tx = st_->tx();
             space_wait = tx.space_wait;
@@ -887,32 +892,35 @@ struct connection::write_op :
         }
     }
 
-    bool on_ready() override {
+    static bool on_ready_impl(void* v) {
+        auto self = (connection::write_op*)v;
         for(int i = 0; i < k_spin; ++i) {
-            if(try_progress()) {
+            if(self->try_progress()) {
                 return true;
             }
 
             hce::detail::cpu_pause();
         }
 
-        return try_progress();
+        return self->try_progress();
     }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
         // `held` keeps the mapping alive for the detached wait.
-        auto held = st_;
-        auto* self = this;
+        auto* self = (connection::write_op*)v;
+        auto held = self->st_;
         hce::block([held, self]{ self->run_wait(); }).detach();
     }
 
-    void on_resume(void*) override {
-        ready_ = true;
+    static void on_resume_impl(void* v, void*) {
+        auto self = (connection::write_op*)v;
+        self->ready_ = true;
     }
 
-    std::error_code get_result() override {
-        return result;
+    static std::error_code get_result_impl(void* v) {
+        auto self = (connection::write_op*)v;
+        return self->result;
     }
 
     bool try_progress() {
@@ -1058,6 +1066,11 @@ struct connection::read_op :
         buf(bytes),
         fill_all(fill)
     {
+        this->set_on_suspend(&connection::read_op::on_suspend_impl);
+        this->set_on_ready(&connection::read_op::on_ready_impl);
+        this->set_on_resume(&connection::read_op::on_resume_impl);
+        this->set_get_result(&connection::read_op::get_result_impl);
+
         if(st_) {
             endpt rx = st_->rx();
             data_wait = rx.data_wait;
@@ -1065,31 +1078,34 @@ struct connection::read_op :
         }
     }
 
-    bool on_ready() override {
+    static bool on_ready_impl(void* v) {
+        auto self = (connection::read_op*)v;
         for(int i = 0; i < k_spin; ++i) {
-            if(try_progress()) {
+            if(self->try_progress()) {
                 return true;
             }
 
             hce::detail::cpu_pause();
         }
 
-        return try_progress();
+        return self->try_progress();
     }
 
-    void on_suspend() override {
-        hce::awaitable::interface::on_suspend();
-        auto held = st_;
-        auto* self = this;
+    static void on_suspend_impl(void* v) {
+        hce::awaitable::interface::on_suspend_default(v);
+        auto* self = (connection::read_op*)v;
+        auto held = self->st_;
         hce::block([held, self]{ self->run_wait(); }).detach();
     }
 
-    void on_resume(void*) override {
-        ready_ = true;
+    static void on_resume_impl(void* v, void*) {
+        auto self = (connection::read_op*)v;
+        self->ready_ = true;
     }
 
-    hce::expected<size_t, std::error_code> get_result() override {
-        return result;
+    static hce::expected<size_t, std::error_code> get_result_impl(void* v) {
+        auto self = (connection::read_op*)v;
+        return self->result;
     }
 
     bool try_progress() {
