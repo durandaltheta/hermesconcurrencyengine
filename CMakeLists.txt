@@ -69,6 +69,7 @@ set(HCE_CORE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/threadpool/config.hpp
     ${HCE_INCLUDE_DIR}/hce/threadpool.hpp
     ${HCE_INCLUDE_DIR}/hce/thread_key_map.hpp
+    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
     ${HCE_INCLUDE_DIR}/hce/network/interface.hpp
     ${HCE_INCLUDE_DIR}/hce/network/socket.hpp
     ${HCE_INCLUDE_DIR}/hce/network.hpp
@@ -94,6 +95,7 @@ set(HCE_CORE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/service.cpp
     ${HCE_SOURCE_DIR}/lifecycle.cpp
     ${HCE_SOURCE_DIR}/config.cpp
+    ${HCE_SOURCE_DIR}/codec/base64.cpp
     ${HCE_SOURCE_DIR}/transmit.cpp
     ${HCE_SOURCE_DIR}/network.cpp
     ${HCE_SOURCE_DIR}/network/interface.cpp
@@ -110,12 +112,10 @@ set(HCE_MODULE_SOURCE_FILES
 )
 
 set(HCE_NETWORK_HEADER_FILES
-    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
     ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
 )
 
 set(HCE_NETWORK_SOURCE_FILES
-    ${HCE_SOURCE_DIR}/codec/base64.cpp
     ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
 )
 
