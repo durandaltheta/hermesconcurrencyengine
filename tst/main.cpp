@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
     // Enable fail-fast
     GTEST_FLAG_SET(fail_fast, true);
 
-    auto cfg = hce::lifecycle::config;
+    auto cfg = hce::lifecycle::config{};
     cfg.tp.count = 0; // get "core count" threads.
 
     // initialize and manage hce framework memory
