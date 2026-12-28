@@ -224,10 +224,11 @@ Public Member Functions</h2></td></tr>
 
 <p>install a cleanup operation </p>
 <p>Cleanup handlers are installed as a list. Installed handlers are executed FILO (first in, last out).</p>
+<p>The first installed handler uses an embedded node (no allocation). Subsequent handlers are allocated via cleanup_alloc().</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">op</td><td>a cleanup operation function pointer </td></tr>
-    <tr><td class="paramname">arg</td><td>some arbitrary data to be passed to <span class="tt"><a class="el" href="structhce_1_1co.html" title="stackless management coroutine object with templated return type">co</a></span> in the <span class="tt">cleanup_data</span> struct </td></tr>
+    <tr><td class="paramname">arg</td><td>some arbitrary data to be passed to the operation </td></tr>
   </table>
   </dd>
 </dl>

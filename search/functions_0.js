@@ -13,9 +13,10 @@ var searchData=
   ['audit_5fpaused_10',['audit_paused',['../structhce_1_1threadpool.html#a4392e37f0f0ab72eae18f0633f6ef228',1,'hce::threadpool']]],
   ['available_11',['available',['../structhce_1_1pool__allocator.html#a553a029731024c88c782440976e46d3d',1,'hce::pool_allocator::available()'],['../structhce_1_1slab__allocator.html#ac5d9d1ea01dd07d07260dc7f4187e85a',1,'hce::slab_allocator::available()']]],
   ['await_12',['await',['../structhce_1_1scope.html#ae1d4e11484443b729527bb3ab8a35bf5',1,'hce::scope']]],
-  ['await_5fpolicy_13',['await_policy',['../structhce_1_1awaitable_1_1interface.html#a9083cb05e2d2c6c61934a6d90a1309b2',1,'hce::awaitable::interface']]],
-  ['await_5fready_14',['await_ready',['../structhce_1_1awaitable.html#a8feaf61a4a12da207a83c990d16563a6',1,'hce::awaitable']]],
+  ['await_5fpolicy_13',['await_policy',['../structhce_1_1awaitable_1_1interface.html#a5429e6602fe9c2ee9ad8bd4565053183',1,'hce::awaitable::interface']]],
+  ['await_5fready_14',['await_ready',['../structhce_1_1awaitable_1_1interface.html#a7aecf3ad6cc124020d58d526845f6e48',1,'hce::awaitable::interface::await_ready()'],['../structhce_1_1awaitable.html#a8feaf61a4a12da207a83c990d16563a6',1,'hce::awaitable::await_ready()']]],
   ['await_5fresume_15',['await_resume',['../structhce_1_1awt.html#aaa8c08a0eaea8fcd64f0e34dac26a449',1,'hce::awt']]],
-  ['await_5fsuspend_16',['await_suspend',['../structhce_1_1awaitable_1_1interface.html#a09f28c879b30d26e9e249db5e4d46c58',1,'hce::awaitable::interface::await_suspend()'],['../structhce_1_1awaitable.html#a800cadbb27a2e3279c705ce37b529d7f',1,'hce::awaitable::await_suspend()']]],
-  ['awaitable_17',['awaitable',['../structhce_1_1scope.html#acdcb3b81c1b58e7300ddd259da2f4fe1',1,'hce::scope']]]
+  ['await_5fsuspend_16',['await_suspend',['../structhce_1_1awaitable_1_1interface.html#a4ae6a8dca3d815d006bdc4779e0d03dd',1,'hce::awaitable::interface::await_suspend()'],['../structhce_1_1awaitable.html#a800cadbb27a2e3279c705ce37b529d7f',1,'hce::awaitable::await_suspend()']]],
+  ['awaitable_17',['awaitable',['../structhce_1_1scope.html#acdcb3b81c1b58e7300ddd259da2f4fe1',1,'hce::scope']]],
+  ['awaited_18',['awaited',['../structhce_1_1awaitable_1_1interface.html#adf3f60a43a3e8b9f5583697731336f74',1,'hce::awaitable::interface']]]
 ];

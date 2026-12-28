@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['1_20stack_20frame_0',['Coroutines are 1 stack frame',['../index.html#autotoc_md18',1,'']]]
+  ['alternative_20channel_20implementations_0',['Alternative channel implementations',['../index.html#autotoc_md21',1,'']]],
+  ['and_20data_20transmittion_1',['Network, Shared Memory and Data Transmittion',['../index.html#autotoc_md26',1,'']]]
 ];

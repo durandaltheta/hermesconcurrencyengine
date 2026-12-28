@@ -165,8 +165,8 @@ static coroutine&#160;</td><td class="memItemRight" valign="bottom"><b>get_retur
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
-<tr class="memitem:a31c57874088de50663988310a94c89e6" id="r_a31c57874088de50663988310a94c89e6"><td class="memItemLeft" align="right" valign="top">hce::unique_ptr&lt; T &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a31c57874088de50663988310a94c89e6">result</a></td></tr>
-<tr class="memdesc:a31c57874088de50663988310a94c89e6"><td class="mdescLeft">&#160;</td><td class="mdescRight">the <span class="tt">co_return</span>ed value of the <a class="el" href="structhce_1_1co.html" title="stackless management coroutine object with templated return type">co&lt;T&gt;</a>  <br /></td></tr>
+<tr class="memitem:a23453ca54d4c9cf9b8e4fe87e975d8d1" id="r_a23453ca54d4c9cf9b8e4fe87e975d8d1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structhce_1_1detail_1_1co__result.html">detail::co_result</a>&lt; T &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a23453ca54d4c9cf9b8e4fe87e975d8d1">result</a></td></tr>
+<tr class="memdesc:a23453ca54d4c9cf9b8e4fe87e975d8d1"><td class="mdescLeft">&#160;</td><td class="mdescRight">the <span class="tt">co_return</span>ed value of the <a class="el" href="structhce_1_1co.html" title="stackless management coroutine object with templated return type">co&lt;T&gt;</a>  <br /></td></tr>
 <tr class="inherit_header pub_attribs_structhce_1_1coroutine_1_1promise__type"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_attribs_structhce_1_1coroutine_1_1promise__type')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Attributes inherited from <a class="el" href="structhce_1_1coroutine_1_1promise__type.html">hce::coroutine::promise_type</a></td></tr>
 <tr class="memitem:ae7be9f092f15554fa5405875c8d75af9 inherit pub_attribs_structhce_1_1coroutine_1_1promise__type" id="r_ae7be9f092f15554fa5405875c8d75af9"><td class="memItemLeft" align="right" valign="top">
 std::exception_ptr&#160;</td><td class="memItemRight" valign="bottom"><b>eptr</b> = nullptr</td></tr>
@@ -244,8 +244,8 @@ template&lt;typename T&gt; </div>
 </div>
 </div>
 <a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="a31c57874088de50663988310a94c89e6" name="a31c57874088de50663988310a94c89e6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a31c57874088de50663988310a94c89e6">&#9670;&#160;</a></span>result</h2>
+<a id="a23453ca54d4c9cf9b8e4fe87e975d8d1" name="a23453ca54d4c9cf9b8e4fe87e975d8d1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a23453ca54d4c9cf9b8e4fe87e975d8d1">&#9670;&#160;</a></span>result</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -253,13 +253,13 @@ template&lt;typename T&gt; </div>
 template&lt;typename T&gt; </div>
       <table class="memname">
         <tr>
-          <td class="memname">hce::unique_ptr&lt;T&gt; <a class="el" href="structhce_1_1co.html">hce::co</a>&lt; T &gt;::promise_type::result</td>
+          <td class="memname"><a class="el" href="structhce_1_1detail_1_1co__result.html">detail::co_result</a>&lt;T&gt; <a class="el" href="structhce_1_1co.html">hce::co</a>&lt; T &gt;::promise_type::result</td>
         </tr>
       </table>
 </div><div class="memdoc">
 
 <p>the <span class="tt">co_return</span>ed value of the <a class="el" href="structhce_1_1co.html" title="stackless management coroutine object with templated return type">co&lt;T&gt;</a> </p>
-<p>Is an <span class="tt">hce::unique_ptr</span> because it deallocates using reusable <span class="tt">hce::memory::cache</span> mechanism. </p>
+<p>For primitive types (arithmetic and pointers) the value is stored inline. For all other types an <span class="tt">hce::unique_ptr</span> is used so that deallocation goes through the reusable <span class="tt">hce::memory::cache</span>. </p>
 
 </div>
 </div>

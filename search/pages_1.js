@@ -1,8 +1,6 @@
 var searchData=
 [
-  ['a_20valid_20type_0',['Coroutines return a valid type',['../index.html#autotoc_md17',1,'']]],
-  ['alternative_20channel_20implementations_1',['Alternative channel implementations',['../index.html#autotoc_md25',1,'']]],
-  ['and_20data_20transmittion_2',['Network, Shared Memory and Data Transmittion',['../index.html#autotoc_md30',1,'']]],
-  ['and_20explanations_3',['Further Examples and Explanations',['../index.html#autotoc_md19',1,'']]],
-  ['are_201_20stack_20frame_4',['Coroutines are 1 stack frame',['../index.html#autotoc_md18',1,'']]]
+  ['blocking_20calls_0',['Blocking Calls',['../index.html#autotoc_md22',1,'Thread Blocking Calls'],['../index.html#autotoc_md23',1,'Thread Non-Blocking Calls']]],
+  ['build_1',['Build',['../index.html#autotoc_md9',1,'']]],
+  ['building_20the_20library_2',['Building the Library',['../index.html#autotoc_md7',1,'']]]
 ];

@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['options_0',['Memory Options',['../index.html#autotoc_md32',1,'']]]
+  ['rationale_0',['Rationale',['../index.html#autotoc_md3',1,'']]]
 ];

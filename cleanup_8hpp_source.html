@@ -102,26 +102,25 @@ $(function() {
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>    <span class="keyword">virtual</span> <span class="keywordtype">void</span>* cleanup_alloc(<span class="keywordtype">size_t</span>) = 0; </div>
 <div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <span class="keyword">virtual</span> <span class="keywordtype">void</span> cleanup_dealloc(<span class="keywordtype">void</span>*) = 0; </div>
 <div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span></div>
-<div class="line"><a id="l00034" name="l00034"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">   34</a></span>    key <a class="code hl_function" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">install</a>(<a class="code hl_typedef" href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">operation</a> op, <span class="keywordtype">void</span>* arg);</div>
-<div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span></div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#a5827d1354b9e7359eb1501a6320e876a">   40</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1cleanup.html#a5827d1354b9e7359eb1501a6320e876a">uninstall</a>(key k);</div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span></div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">   48</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">clean</a>();</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span> </div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>    <span class="keyword">struct </span>node {</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>        node(node* n, <a class="code hl_typedef" href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">operation</a> o, <span class="keywordtype">void</span>* i);</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span> </div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>        node* next; </div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>        <a class="code hl_typedef" href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">operation</a> op; </div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>        <span class="keywordtype">void</span>* <a class="code hl_function" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">install</a>; </div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>    };</div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span> </div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    node* list_;</div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>};</div>
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">   37</a></span>    key <a class="code hl_function" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">install</a>(<a class="code hl_typedef" href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">operation</a> op, <span class="keywordtype">void</span>* arg);</div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span></div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#a5827d1354b9e7359eb1501a6320e876a">   43</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1cleanup.html#a5827d1354b9e7359eb1501a6320e876a">uninstall</a>(key k);</div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span></div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno"><a class="line" href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">   51</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">clean</a>();</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span> </div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    <span class="keyword">struct </span>node {</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>        node* next = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>        <a class="code hl_typedef" href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">operation</a> op = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>        <span class="keywordtype">void</span>* <a class="code hl_function" href="structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5">install</a> = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    };</div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span> </div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>    node embedded_;          <span class="comment">// first node lives here (never directly allocated)</span></div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    node* list_ = <span class="keyword">nullptr</span>;   <span class="comment">// head of the chain (most recently installed)</span></div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>};</div>
 </div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span> </div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>}</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span> </div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>}</div>
 <div class="ttc" id="astructhce_1_1cleanup_1_1data_html"><div class="ttname"><a href="structhce_1_1cleanup_1_1data.html">hce::cleanup::data</a></div><div class="ttdef"><b>Definition</b> cleanup.hpp:10</div></div>
 <div class="ttc" id="astructhce_1_1cleanup_html_a4bc7fcbbcd98f19345812092f75ed706"><div class="ttname"><a href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">hce::cleanup::clean</a></div><div class="ttdeci">void clean()</div><div class="ttdoc">execute any installed callback operations</div></div>
 <div class="ttc" id="astructhce_1_1cleanup_html_a4d3d3d9152158e62e90fb5f1c6793d91"><div class="ttname"><a href="structhce_1_1cleanup.html#a4d3d3d9152158e62e90fb5f1c6793d91">hce::cleanup::operation</a></div><div class="ttdeci">void(*)(data &amp;) operation</div><div class="ttdoc">cleanup operation</div><div class="ttdef"><b>Definition</b> cleanup.hpp:16</div></div>

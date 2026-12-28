@@ -1,5 +1,6 @@
 var searchData=
 [
-  ['implementations_0',['Alternative channel implementations',['../index.html#autotoc_md25',1,'']]],
-  ['integration_1',['Continuous Integration',['../index.html#autotoc_md10',1,'']]]
+  ['library_0',['Building the Library',['../index.html#autotoc_md7',1,'']]],
+  ['license_1',['License',['../index.html#autotoc_md6',1,'']]],
+  ['logging_2',['Debug Logging',['../index.html#autotoc_md29',1,'']]]
 ];

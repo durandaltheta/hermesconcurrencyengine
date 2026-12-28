@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['result_0',['result',['../structhce_1_1transmit_1_1pump_1_1state.html#a683a143caae02ad08226ada238bc35be',1,'hce::transmit::pump::state']]]
+  ['lockable_5ff_0',['lockable_f',['../structhce_1_1awaitable_1_1interface.html#a6bcf7e806db38582dc0cfe0764d2752d',1,'hce::awaitable::interface']]]
 ];
