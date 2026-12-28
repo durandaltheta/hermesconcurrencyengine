@@ -8,7 +8,7 @@ var searchData=
   ['list_3c_20hce_3a_3aawt_3c_20bool_20_3e_3a_3ainterface_20_2a_2c_20hce_3a_3apool_5fallocator_3c_20t_20_3e_20_3e_5',['list&lt; hce::awt&lt; bool &gt;::interface *, hce::pool_allocator&lt; T &gt; &gt;',['../structhce_1_1list.html',1,'hce']]],
   ['list_3c_20hce_3a_3asid_20_3e_6',['list&lt; hce::sid &gt;',['../structhce_1_1list.html',1,'hce']]],
   ['list_3c_20t_2c_20hce_3a_3apool_5fallocator_3c_20t_20_3e_20_3e_7',['list&lt; T, hce::pool_allocator&lt; T &gt; &gt;',['../structhce_1_1list.html',1,'hce']]],
-  ['local_8',['local',['../classhce_1_1thread_1_1local.html',1,'hce::thread']]],
+  ['local_8',['local',['../classhce_1_1tls_1_1local.html',1,'hce::tls']]],
   ['lockable_9',['lockable',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockable_3c_20hce_3a_3alockfree_2c_20hce_3a_3aawt_5finterface_3c_20arrival_5ftoken_20_3e_20_3e_10',['lockable&lt; hce::lockfree, hce::awt_interface&lt; arrival_token &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockable_3c_20hce_3a_3alockfree_2c_20hce_3a_3aawt_5finterface_3c_20t_20_3e_20_3e_11',['lockable&lt; hce::lockfree, hce::awt_interface&lt; T &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],

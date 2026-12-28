@@ -372,117 +372,118 @@ $(function() {
 <div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span></div>
 <div class="foldopen" id="foldopen00329" data-start="{" data-end="};">
 <div class="line"><a id="l00329" name="l00329"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1coroutine_1_1this__thread.html">  329</a></span><span class="keyword">struct </span>this_thread : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1printable.html">printable</a> {</div>
-<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>    <span class="keyword">static</span> std::string info_name();</div>
-<div class="line"><a id="l00331" name="l00331"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1coroutine_1_1this__thread.html#a97e84c3bd5f718149e353df4d5f46342">  331</a></span>    std::string <a class="code hl_function" href="structhce_1_1detail_1_1coroutine_1_1this__thread.html#a97e84c3bd5f718149e353df4d5f46342">name</a>() <span class="keyword">const</span>;</div>
-<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span> </div>
-<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span>    <span class="comment">// get the this_thread object associated with the calling thread</span></div>
-<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>    <span class="keyword">static</span> this_thread* get();</div>
-<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span> </div>
-<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>    <span class="comment">// can only block the calling thread</span></div>
-<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
-<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span>    <span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span> block(LOCK&amp; lk) {</div>
-<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span>        <span class="keyword">auto</span> tt = this_thread::get();</div>
-<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span>        tt-&gt;block_(lk);</div>
-<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span>    }</div>
-<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span>    </div>
-<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>    <span class="comment">// unblock an arbitrary this_thread without lock synchronization</span></div>
-<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>    <span class="keywordtype">void</span> unblock();</div>
-<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span> </div>
-<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>    <span class="comment">// unblock an arbitrary this_thread with lock synchronization</span></div>
-<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
-<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> unblock(LOCK&amp; lk) {</div>
-<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>        ready = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>        lk.unlock();</div>
-<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>        cv.notify_one();</div>
-<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>    }</div>
-<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span> </div>
-<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span>    this_thread();</div>
-<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span> </div>
-<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
-<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> block_(LOCK&amp; lk) {</div>
-<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>        <span class="keywordflow">while</span>(!ready) { </div>
-<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>            cv.wait(lk); </div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>        }</div>
-<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span> </div>
-<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>        ready = <span class="keyword">false</span>; <span class="comment">// reset flag</span></div>
-<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>    }</div>
-<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span> </div>
-<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span>    <span class="keywordtype">bool</span> ready = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>    std::condition_variable_any cv;</div>
-<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>};</div>
+<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>    <span class="keyword">virtual</span> ~this_thread() = <span class="keywordflow">default</span>;</div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>    <span class="keyword">static</span> std::string info_name();</div>
+<div class="line"><a id="l00332" name="l00332"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1coroutine_1_1this__thread.html#a97e84c3bd5f718149e353df4d5f46342">  332</a></span>    std::string <a class="code hl_function" href="structhce_1_1detail_1_1coroutine_1_1this__thread.html#a97e84c3bd5f718149e353df4d5f46342">name</a>() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span> </div>
+<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>    <span class="comment">// get the this_thread object associated with the calling thread</span></div>
+<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>    <span class="keyword">static</span> this_thread* get();</div>
+<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span> </div>
+<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span>    <span class="comment">// can only block the calling thread</span></div>
+<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
+<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span>    <span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span> block(LOCK&amp; lk) {</div>
+<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span>        <span class="keyword">auto</span> tt = this_thread::get();</div>
+<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span>        tt-&gt;block_(lk);</div>
+<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span>    }</div>
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span>    </div>
+<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span>    <span class="comment">// unblock an arbitrary this_thread without lock synchronization</span></div>
+<div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>    <span class="keywordtype">void</span> unblock();</div>
+<div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span> </div>
+<div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span>    <span class="comment">// unblock an arbitrary this_thread with lock synchronization</span></div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> unblock(LOCK&amp; lk) {</div>
+<div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>        ready = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>        lk.unlock();</div>
+<div class="line"><a id="l00352" name="l00352"></a><span class="lineno">  352</span>        cv.notify_one();</div>
+<div class="line"><a id="l00353" name="l00353"></a><span class="lineno">  353</span>    }</div>
+<div class="line"><a id="l00354" name="l00354"></a><span class="lineno">  354</span> </div>
+<div class="line"><a id="l00355" name="l00355"></a><span class="lineno">  355</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00356" name="l00356"></a><span class="lineno">  356</span>    this_thread();</div>
+<div class="line"><a id="l00357" name="l00357"></a><span class="lineno">  357</span> </div>
+<div class="line"><a id="l00358" name="l00358"></a><span class="lineno">  358</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span> LOCK&gt;</div>
+<div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> block_(LOCK&amp; lk) {</div>
+<div class="line"><a id="l00360" name="l00360"></a><span class="lineno">  360</span>        <span class="keywordflow">while</span>(!ready) { </div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>            cv.wait(lk); </div>
+<div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>        }</div>
+<div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span> </div>
+<div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span>        ready = <span class="keyword">false</span>; <span class="comment">// reset flag</span></div>
+<div class="line"><a id="l00365" name="l00365"></a><span class="lineno">  365</span>    }</div>
+<div class="line"><a id="l00366" name="l00366"></a><span class="lineno">  366</span> </div>
+<div class="line"><a id="l00367" name="l00367"></a><span class="lineno">  367</span>    <span class="keywordtype">bool</span> ready = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00368" name="l00368"></a><span class="lineno">  368</span>    std::condition_variable_any cv;</div>
+<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span>};</div>
 </div>
-<div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span> </div>
-<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>}</div>
-<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span> </div>
-<div class="foldopen" id="foldopen00372" data-start="{" data-end="};">
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1yield.html">  372</a></span><span class="keyword">struct </span>yield : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1printable.html">hce::printable</a> {</div>
-<div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>    yield();</div>
-<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    <span class="keyword">virtual</span> ~yield();</div>
-<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span> </div>
-<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span>    <span class="keyword">static</span> std::string info_name();</div>
-<div class="line"><a id="l00377" name="l00377"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1yield.html#ade6a57f96d2f699e84fa5187bf598fab">  377</a></span>    std::string <a class="code hl_function" href="structhce_1_1detail_1_1yield.html#ade6a57f96d2f699e84fa5187bf598fab">name</a>() <span class="keyword">const</span>;</div>
-<div class="line"><a id="l00378" name="l00378"></a><span class="lineno">  378</span>    <span class="keywordtype">bool</span> await_ready();</div>
-<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span> </div>
-<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span>    <span class="comment">// don&#39;t need to replace the handle, it&#39;s not moving</span></div>
-<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>    <span class="keywordtype">void</span> await_suspend(std::coroutine_handle&lt;&gt; h);</div>
-<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span> </div>
-<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span>    <span class="keywordtype">bool</span> awaited_ = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>};</div>
+<div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span> </div>
+<div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>}</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span> </div>
+<div class="foldopen" id="foldopen00373" data-start="{" data-end="};">
+<div class="line"><a id="l00373" name="l00373"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1yield.html">  373</a></span><span class="keyword">struct </span>yield : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1printable.html">hce::printable</a> {</div>
+<div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>    yield();</div>
+<div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>    <span class="keyword">virtual</span> ~yield();</div>
+<div class="line"><a id="l00376" name="l00376"></a><span class="lineno">  376</span> </div>
+<div class="line"><a id="l00377" name="l00377"></a><span class="lineno">  377</span>    <span class="keyword">static</span> std::string info_name();</div>
+<div class="line"><a id="l00378" name="l00378"></a><span class="lineno"><a class="line" href="structhce_1_1detail_1_1yield.html#ade6a57f96d2f699e84fa5187bf598fab">  378</a></span>    std::string <a class="code hl_function" href="structhce_1_1detail_1_1yield.html#ade6a57f96d2f699e84fa5187bf598fab">name</a>() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00379" name="l00379"></a><span class="lineno">  379</span>    <span class="keywordtype">bool</span> await_ready();</div>
+<div class="line"><a id="l00380" name="l00380"></a><span class="lineno">  380</span> </div>
+<div class="line"><a id="l00381" name="l00381"></a><span class="lineno">  381</span>    <span class="comment">// don&#39;t need to replace the handle, it&#39;s not moving</span></div>
+<div class="line"><a id="l00382" name="l00382"></a><span class="lineno">  382</span>    <span class="keywordtype">void</span> await_suspend(std::coroutine_handle&lt;&gt; h);</div>
+<div class="line"><a id="l00383" name="l00383"></a><span class="lineno">  383</span> </div>
+<div class="line"><a id="l00384" name="l00384"></a><span class="lineno">  384</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00385" name="l00385"></a><span class="lineno">  385</span>    <span class="keywordtype">bool</span> awaited_ = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span>};</div>
 </div>
-<div class="line"><a id="l00386" name="l00386"></a><span class="lineno">  386</span> </div>
-<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span>}</div>
-<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span></div>
-<div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
-<div class="foldopen" id="foldopen00414" data-start="{" data-end="};">
-<div class="line"><a id="l00414" name="l00414"></a><span class="lineno"><a class="line" href="structhce_1_1yield.html">  414</a></span><span class="keyword">struct </span>yield : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1detail_1_1yield.html">detail::yield</a> {</div>
-<div class="line"><a id="l00415" name="l00415"></a><span class="lineno">  415</span>    <span class="keyword">typedef</span> T value_type;</div>
-<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span> </div>
-<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span>... As&gt;</div>
-<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>    yield(As&amp;&amp;... as) : t(std::forward&lt;As&gt;(as)...) { }</div>
-<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span> </div>
-<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span>    <span class="keyword">static</span> <span class="keyword">inline</span> std::string info_name() { </div>
-<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636">type::templatize&lt;T&gt;</a>(<span class="stringliteral">&quot;hce::yield&quot;</span>); </div>
-<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>    }</div>
-<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span> </div>
-<div class="line"><a id="l00424" name="l00424"></a><span class="lineno"><a class="line" href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">  424</a></span>    <span class="keyword">inline</span> std::string <a class="code hl_function" href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">name</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> yield&lt;T&gt;::info_name(); }</div>
-<div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span> </div>
-<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span>    <span class="keyword">inline</span> T await_resume() { </div>
-<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>        <span class="keywordflow">return</span> std::move(t); </div>
-<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>    }</div>
-<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span> </div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>    <span class="keyword">inline</span> <span class="keyword">operator</span> T() {</div>
-<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>        <span class="keywordflow">if</span>(coroutine::in()) [[unlikely]] { </div>
-<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>            hce::fatal(</div>
-<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>                <a class="code hl_function" href="structhce_1_1coroutine.html#a47585cc750ebd31402ba0650eb636d12">hce::coroutine::local</a>(),</div>
-<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span>                <span class="stringliteral">&quot;did not call co_await on &quot;</span>,</div>
-<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>                *<span class="keyword">this</span>);</div>
-<div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span>        }</div>
-<div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span> </div>
-<div class="line"><a id="l00438" name="l00438"></a><span class="lineno">  438</span>        <span class="keywordflow">return</span> await_resume(); </div>
-<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span>    }</div>
-<div class="line"><a id="l00440" name="l00440"></a><span class="lineno">  440</span> </div>
-<div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>    T t;</div>
-<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>};</div>
+<div class="line"><a id="l00387" name="l00387"></a><span class="lineno">  387</span> </div>
+<div class="line"><a id="l00388" name="l00388"></a><span class="lineno">  388</span>}</div>
+<div class="line"><a id="l00389" name="l00389"></a><span class="lineno">  389</span></div>
+<div class="line"><a id="l00414" name="l00414"></a><span class="lineno">  414</span><span class="keyword">template</span> &lt;<span class="keyword">typename</span> T&gt;</div>
+<div class="foldopen" id="foldopen00415" data-start="{" data-end="};">
+<div class="line"><a id="l00415" name="l00415"></a><span class="lineno"><a class="line" href="structhce_1_1yield.html">  415</a></span><span class="keyword">struct </span>yield : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1detail_1_1yield.html">detail::yield</a> {</div>
+<div class="line"><a id="l00416" name="l00416"></a><span class="lineno">  416</span>    <span class="keyword">typedef</span> T value_type;</div>
+<div class="line"><a id="l00417" name="l00417"></a><span class="lineno">  417</span> </div>
+<div class="line"><a id="l00418" name="l00418"></a><span class="lineno">  418</span>    <span class="keyword">template</span> &lt;<span class="keyword">typename</span>... As&gt;</div>
+<div class="line"><a id="l00419" name="l00419"></a><span class="lineno">  419</span>    yield(As&amp;&amp;... as) : t(std::forward&lt;As&gt;(as)...) { }</div>
+<div class="line"><a id="l00420" name="l00420"></a><span class="lineno">  420</span> </div>
+<div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>    <span class="keyword">static</span> <span class="keyword">inline</span> std::string info_name() { </div>
+<div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636">type::templatize&lt;T&gt;</a>(<span class="stringliteral">&quot;hce::yield&quot;</span>); </div>
+<div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>    }</div>
+<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span> </div>
+<div class="line"><a id="l00425" name="l00425"></a><span class="lineno"><a class="line" href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">  425</a></span>    <span class="keyword">inline</span> std::string <a class="code hl_function" href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">name</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> yield&lt;T&gt;::info_name(); }</div>
+<div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span> </div>
+<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>    <span class="keyword">inline</span> T await_resume() { </div>
+<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>        <span class="keywordflow">return</span> std::move(t); </div>
+<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    }</div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span> </div>
+<div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>    <span class="keyword">inline</span> <span class="keyword">operator</span> T() {</div>
+<div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>        <span class="keywordflow">if</span>(coroutine::in()) [[unlikely]] { </div>
+<div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>            hce::fatal(</div>
+<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span>                <a class="code hl_function" href="structhce_1_1coroutine.html#a47585cc750ebd31402ba0650eb636d12">hce::coroutine::local</a>(),</div>
+<div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>                <span class="stringliteral">&quot;did not call co_await on &quot;</span>,</div>
+<div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span>                *<span class="keyword">this</span>);</div>
+<div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span>        }</div>
+<div class="line"><a id="l00438" name="l00438"></a><span class="lineno">  438</span> </div>
+<div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span>        <span class="keywordflow">return</span> await_resume(); </div>
+<div class="line"><a id="l00440" name="l00440"></a><span class="lineno">  440</span>    }</div>
+<div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span> </div>
+<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>    T t;</div>
+<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>};</div>
 </div>
-<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span></div>
-<div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span><span class="keyword">template</span> &lt;&gt;</div>
-<div class="foldopen" id="foldopen00454" data-start="{" data-end="};">
-<div class="line"><a id="l00454" name="l00454"></a><span class="lineno"><a class="line" href="structhce_1_1yield_3_01void_01_4.html">  454</a></span><span class="keyword">struct </span>yield&lt;void&gt; : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1detail_1_1yield.html">detail::yield</a> {</div>
-<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>    <span class="keyword">typedef</span> <span class="keywordtype">void</span> value_type;</div>
-<div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span> </div>
-<div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span>    <span class="keyword">static</span> <span class="keyword">inline</span> std::string info_name() { </div>
-<div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636">type::templatize&lt;void&gt;</a>(<span class="stringliteral">&quot;hce::yield&quot;</span>); </div>
-<div class="line"><a id="l00459" name="l00459"></a><span class="lineno">  459</span>    }</div>
-<div class="line"><a id="l00460" name="l00460"></a><span class="lineno">  460</span> </div>
-<div class="line"><a id="l00461" name="l00461"></a><span class="lineno"><a class="line" href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">  461</a></span>    <span class="keyword">inline</span> std::string <a class="code hl_function" href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">name</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> yield&lt;void&gt;::info_name(); }</div>
-<div class="line"><a id="l00462" name="l00462"></a><span class="lineno">  462</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> await_resume() { }</div>
-<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span>};</div>
+<div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span></div>
+<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span><span class="keyword">template</span> &lt;&gt;</div>
+<div class="foldopen" id="foldopen00455" data-start="{" data-end="};">
+<div class="line"><a id="l00455" name="l00455"></a><span class="lineno"><a class="line" href="structhce_1_1yield_3_01void_01_4.html">  455</a></span><span class="keyword">struct </span>yield&lt;void&gt; : <span class="keyword">public</span> <a class="code hl_struct" href="structhce_1_1detail_1_1yield.html">detail::yield</a> {</div>
+<div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span>    <span class="keyword">typedef</span> <span class="keywordtype">void</span> value_type;</div>
+<div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span> </div>
+<div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span>    <span class="keyword">static</span> <span class="keyword">inline</span> std::string info_name() { </div>
+<div class="line"><a id="l00459" name="l00459"></a><span class="lineno">  459</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636">type::templatize&lt;void&gt;</a>(<span class="stringliteral">&quot;hce::yield&quot;</span>); </div>
+<div class="line"><a id="l00460" name="l00460"></a><span class="lineno">  460</span>    }</div>
+<div class="line"><a id="l00461" name="l00461"></a><span class="lineno">  461</span> </div>
+<div class="line"><a id="l00462" name="l00462"></a><span class="lineno"><a class="line" href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">  462</a></span>    <span class="keyword">inline</span> std::string <a class="code hl_function" href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">name</a>()<span class="keyword"> const </span>{ <span class="keywordflow">return</span> yield&lt;void&gt;::info_name(); }</div>
+<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span>    <span class="keyword">inline</span> <span class="keywordtype">void</span> await_resume() { }</div>
+<div class="line"><a id="l00464" name="l00464"></a><span class="lineno">  464</span>};</div>
 </div>
-<div class="line"><a id="l00464" name="l00464"></a><span class="lineno">  464</span> </div>
-<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span>}</div>
+<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span> </div>
+<div class="line"><a id="l00466" name="l00466"></a><span class="lineno">  466</span>}</div>
 <div class="ttc" id="anamespacehce_1_1type_html_ab1dc8f694176498f6d6f6f349c855636"><div class="ttname"><a href="namespacehce_1_1type.html#ab1dc8f694176498f6d6f6f349c855636">hce::type::templatize</a></div><div class="ttdeci">std::string templatize(const std::string &amp;s)</div><div class="ttdoc">transform a string by appendng template tags and template types&#39; names</div><div class="ttdef"><b>Definition</b> type.hpp:381</div></div>
 <div class="ttc" id="astructhce_1_1cleanup_html_a4bc7fcbbcd98f19345812092f75ed706"><div class="ttname"><a href="structhce_1_1cleanup.html#a4bc7fcbbcd98f19345812092f75ed706">hce::cleanup::clean</a></div><div class="ttdeci">void clean()</div><div class="ttdoc">execute any installed callback operations</div></div>
 <div class="ttc" id="astructhce_1_1co_1_1promise__type_html_a23453ca54d4c9cf9b8e4fe87e975d8d1"><div class="ttname"><a href="structhce_1_1co_1_1promise__type.html#a23453ca54d4c9cf9b8e4fe87e975d8d1">hce::co::promise_type::result</a></div><div class="ttdeci">detail::co_result&lt; T &gt; result</div><div class="ttdoc">the co_returned value of the co&lt;T&gt;</div><div class="ttdef"><b>Definition</b> coroutine.hpp:232</div></div>
@@ -509,11 +510,11 @@ $(function() {
 <div class="ttc" id="astructhce_1_1coroutine_html_ae57beb282417f7660bde3950df3386ec"><div class="ttname"><a href="structhce_1_1coroutine.html#ae57beb282417f7660bde3950df3386ec">hce::coroutine::reset</a></div><div class="ttdeci">void reset()</div><div class="ttdoc">cleans up and resets the managed handle</div></div>
 <div class="ttc" id="astructhce_1_1detail_1_1co__result_html"><div class="ttname"><a href="structhce_1_1detail_1_1co__result.html">hce::detail::co_result</a></div><div class="ttdef"><b>Definition</b> coroutine.hpp:151</div></div>
 <div class="ttc" id="astructhce_1_1detail_1_1coroutine_1_1this__thread_html_a97e84c3bd5f718149e353df4d5f46342"><div class="ttname"><a href="structhce_1_1detail_1_1coroutine_1_1this__thread.html#a97e84c3bd5f718149e353df4d5f46342">hce::detail::coroutine::this_thread::name</a></div><div class="ttdeci">std::string name() const</div></div>
-<div class="ttc" id="astructhce_1_1detail_1_1yield_html"><div class="ttname"><a href="structhce_1_1detail_1_1yield.html">hce::detail::yield</a></div><div class="ttdef"><b>Definition</b> coroutine.hpp:372</div></div>
+<div class="ttc" id="astructhce_1_1detail_1_1yield_html"><div class="ttname"><a href="structhce_1_1detail_1_1yield.html">hce::detail::yield</a></div><div class="ttdef"><b>Definition</b> coroutine.hpp:373</div></div>
 <div class="ttc" id="astructhce_1_1detail_1_1yield_html_ade6a57f96d2f699e84fa5187bf598fab"><div class="ttname"><a href="structhce_1_1detail_1_1yield.html#ade6a57f96d2f699e84fa5187bf598fab">hce::detail::yield::name</a></div><div class="ttdeci">std::string name() const</div></div>
 <div class="ttc" id="astructhce_1_1printable_html"><div class="ttname"><a href="structhce_1_1printable.html">hce::printable</a></div><div class="ttdef"><b>Definition</b> printable.hpp:17</div></div>
-<div class="ttc" id="astructhce_1_1yield_3_01void_01_4_html_a566ca5d358891e15daa8014d34ca02ca"><div class="ttname"><a href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">hce::yield&lt; void &gt;::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> coroutine.hpp:461</div></div>
-<div class="ttc" id="astructhce_1_1yield_html_a485952afb4b7d2d592940ff746eec3f4"><div class="ttname"><a href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">hce::yield::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> coroutine.hpp:424</div></div>
+<div class="ttc" id="astructhce_1_1yield_3_01void_01_4_html_a566ca5d358891e15daa8014d34ca02ca"><div class="ttname"><a href="structhce_1_1yield_3_01void_01_4.html#a566ca5d358891e15daa8014d34ca02ca">hce::yield&lt; void &gt;::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> coroutine.hpp:462</div></div>
+<div class="ttc" id="astructhce_1_1yield_html_a485952afb4b7d2d592940ff746eec3f4"><div class="ttname"><a href="structhce_1_1yield.html#a485952afb4b7d2d592940ff746eec3f4">hce::yield::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> coroutine.hpp:425</div></div>
 </div><!-- fragment --></div><!-- contents -->
 <!-- start footer part -->
 <hr class="footer"/><address class="footer"><small>

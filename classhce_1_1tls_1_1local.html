@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.15.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Hermes Concurrency Engine: hce::thread::local Class Reference</title>
+<title>Hermes Concurrency Engine: hce::tls::local Class Reference</title>
 <link href="tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="jquery.js"></script>
 <script type="text/javascript" src="dynsections.js"></script>
@@ -70,38 +70,38 @@ $(function() {
 
 <div id="nav-path" class="navpath">
   <ul>
-<li class="navelem"><b>hce</b></li><li class="navelem"><b>thread</b></li><li class="navelem"><a href="classhce_1_1thread_1_1local.html">local</a></li>  </ul>
+<li class="navelem"><b>hce</b></li><li class="navelem"><b>tls</b></li><li class="navelem"><a href="classhce_1_1tls_1_1local.html">local</a></li>  </ul>
 </div>
 </div><!-- top -->
 <div id="doc-content">
 <div class="header">
   <div class="summary">
 <a href="#nested-classes">Classes</a> &#124;
-<a href="classhce_1_1thread_1_1local-members.html">List of all members</a>  </div>
-  <div class="headertitle"><div class="title">hce::thread::local Class Reference</div></div>
+<a href="classhce_1_1tls_1_1local-members.html">List of all members</a>  </div>
+  <div class="headertitle"><div class="title">hce::tls::local Class Reference</div></div>
 </div><!--header-->
 <div class="contents">
 
 <p>a process-wide service for propogating initial thread_local pointer-references  
  <a href="#details">More...</a></p>
 
-<p><code>#include &lt;<a class="el" href="thread_8hpp_source.html">thread.hpp</a>&gt;</code></p>
+<p><code>#include &lt;<a class="el" href="tls_8hpp_source.html">tls.hpp</a>&gt;</code></p>
 <div class="dynheader">
-Inheritance diagram for hce::thread::local:</div>
+Inheritance diagram for hce::tls::local:</div>
 <div class="dyncontent">
-<div class="center"><img src="classhce_1_1thread_1_1local__inherit__graph.png" border="0" usemap="#ahce_1_1thread_1_1local_inherit__map" loading="lazy" alt="Inheritance graph"/></div>
-<map name="ahce_1_1thread_1_1local_inherit__map" id="ahce_1_1thread_1_1local_inherit__map">
-<area shape="rect" title="a process&#45;wide service for propogating initial thread_local pointer&#45;references" alt="" coords="19,81,152,109"/>
+<div class="center"><img src="classhce_1_1tls_1_1local__inherit__graph.png" border="0" usemap="#ahce_1_1tls_1_1local_inherit__map" loading="lazy" alt="Inheritance graph"/></div>
+<map name="ahce_1_1tls_1_1local_inherit__map" id="ahce_1_1tls_1_1local_inherit__map">
+<area shape="rect" title="a process&#45;wide service for propogating initial thread_local pointer&#45;references" alt="" coords="32,81,139,109"/>
 <area shape="rect" href="structhce_1_1service.html" title=" " alt="" coords="5,5,166,33"/>
 <area shape="poly" title=" " alt="" coords="87,47,88,82,83,80,84,51"/>
 </map>
 <center><span class="legend">[<a href="graph_legend.html">legend</a>]</span></center></div>
 <div class="dynheader">
-Collaboration diagram for hce::thread::local:</div>
+Collaboration diagram for hce::tls::local:</div>
 <div class="dyncontent">
-<div class="center"><img src="classhce_1_1thread_1_1local__coll__graph.png" border="0" usemap="#ahce_1_1thread_1_1local_coll__map" loading="lazy" alt="Collaboration graph"/></div>
-<map name="ahce_1_1thread_1_1local_coll__map" id="ahce_1_1thread_1_1local_coll__map">
-<area shape="rect" title="a process&#45;wide service for propogating initial thread_local pointer&#45;references" alt="" coords="19,81,152,109"/>
+<div class="center"><img src="classhce_1_1tls_1_1local__coll__graph.png" border="0" usemap="#ahce_1_1tls_1_1local_coll__map" loading="lazy" alt="Collaboration graph"/></div>
+<map name="ahce_1_1tls_1_1local_coll__map" id="ahce_1_1tls_1_1local_coll__map">
+<area shape="rect" title="a process&#45;wide service for propogating initial thread_local pointer&#45;references" alt="" coords="32,81,139,109"/>
 <area shape="rect" href="structhce_1_1service.html" title=" " alt="" coords="5,5,166,33"/>
 <area shape="poly" title=" " alt="" coords="87,47,88,82,83,80,84,51"/>
 </map>
@@ -109,7 +109,7 @@ Collaboration diagram for hce::thread::local:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
-<tr class="memitem:ptr" id="r_ptr"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1thread_1_1local_1_1ptr.html">ptr</a></td></tr>
+<tr class="memitem:ptr" id="r_ptr"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1tls_1_1local_1_1ptr.html">ptr</a></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
@@ -121,7 +121,7 @@ Additional Inherited Members</h2></td></tr>
 <div class="textblock"><p>a process-wide service for propogating initial thread_local pointer-references </p>
 <p>This service is a dependency of logging loglevels, and therefore cannot implement <span class="tt"><a class="el" href="structhce_1_1printable.html">hce::printable</a></span>. </p>
 </div><hr/>The documentation for this class was generated from the following file:<ul>
-<li>inc/hce/<a class="el" href="thread_8hpp_source.html">thread.hpp</a></li>
+<li>inc/hce/<a class="el" href="tls_8hpp_source.html">tls.hpp</a></li>
 </ul>
 </div><!-- contents -->
 <!-- start footer part -->

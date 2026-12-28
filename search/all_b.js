@@ -14,7 +14,7 @@ var searchData=
   ['list_3c_20hce_3a_3asid_20_3e_11',['list&lt; hce::sid &gt;',['../structhce_1_1list.html',1,'hce']]],
   ['list_3c_20t_2c_20hce_3a_3apool_5fallocator_3c_20t_20_3e_20_3e_12',['list&lt; T, hce::pool_allocator&lt; T &gt; &gt;',['../structhce_1_1list.html',1,'hce']]],
   ['listen_13',['listen',['../structhce_1_1network.html#a2beb55f2c81b755a945b31620def5fb5',1,'hce::network']]],
-  ['local_14',['local',['../classhce_1_1thread_1_1local.html',1,'hce::thread::local'],['../structhce_1_1coroutine.html#a47585cc750ebd31402ba0650eb636d12',1,'hce::coroutine::local()']]],
+  ['local_14',['local',['../classhce_1_1tls_1_1local.html',1,'hce::tls::local'],['../structhce_1_1coroutine.html#a47585cc750ebd31402ba0650eb636d12',1,'hce::coroutine::local()']]],
   ['lock_15',['lock',['../structhce_1_1awaitable_1_1interface.html#a2c2ea1e0faf99d5f6f2c6eaa80e46c48',1,'hce::awaitable::interface::lock()'],['../structhce_1_1mutex.html#a58188fed246db7b614bef4b79d78e881',1,'hce::mutex::lock()']]],
   ['lockable_16',['lockable',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],
   ['lockable_3c_20hce_3a_3alockfree_2c_20hce_3a_3aawt_5finterface_3c_20arrival_5ftoken_20_3e_20_3e_17',['lockable&lt; hce::lockfree, hce::awt_interface&lt; arrival_token &gt; &gt;',['../structhce_1_1awaitable_1_1lockable.html',1,'hce::awaitable']]],

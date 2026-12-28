@@ -3,7 +3,7 @@ var indexSectionsWithContent =
   0: "abcdefghijklmnoprstuvwy~",
   1: "abcdeghijklmnoprstuy",
   2: "h",
-  3: "c",
+  3: "ct",
   4: "abcdefghijlmnoprstuvw~",
   5: "abcdegilmoprtw",
   6: "cglort",

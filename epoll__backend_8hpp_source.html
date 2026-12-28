@@ -91,84 +91,85 @@ $(function() {
 <div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span><span class="preprocessor">#include &lt;string&gt;</span></div>
 <div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;system_error&gt;</span></div>
 <div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span><span class="preprocessor">#include &lt;thread&gt;</span></div>
-<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &lt;unordered_map&gt;</span></div>
-<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
-<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span> </div>
-<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span><span class="preprocessor">#include &lt;sys/epoll.h&gt;</span></div>
-<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span> </div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span><span class="preprocessor">#include &quot;hce/network/interface.hpp&quot;</span></div>
-<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span> </div>
-<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span><span class="keyword">namespace </span>hce {</div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="keyword">namespace </span>impl {</div>
-<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="keyword">namespace </span>network {</div>
-<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span></div>
-<div class="foldopen" id="foldopen00036" data-start="{" data-end="};">
-<div class="line"><a id="l00036" name="l00036"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html">   36</a></span><span class="keyword">struct </span>epoll_backend : <a class="code hl_struct" href="structhce_1_1interface_1_1network_1_1backend.html">hce::interface::network::backend</a> {</div>
-<div class="line"><a id="l00037" name="l00037"></a><span class="lineno">   37</span>    <span class="keyword">explicit</span> epoll_backend(<span class="keywordtype">size_t</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">thread_count</a> = 1);</div>
-<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>    <span class="keyword">virtual</span> ~epoll_backend();</div>
-<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span> </div>
-<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>    epoll_backend(<span class="keyword">const</span> epoll_backend&amp;) = <span class="keyword">delete</span>;</div>
-<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>    epoll_backend&amp; operator=(<span class="keyword">const</span> epoll_backend&amp;) = <span class="keyword">delete</span>;</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span></div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">   46</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">start</a>();</div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span></div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">   51</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">stop</a>();</div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span></div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">   66</a></span>    <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">register_op</a>(<span class="keywordtype">int</span> fd,</div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>                      <a class="code hl_enumeration" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a> i,</div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>                      <span class="keywordtype">void</span>* user,</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>                      <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a> complete);</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span></div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">   77</a></span>    <span class="keywordtype">bool</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">cancel</a>(<a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <span class="keywordtype">id</span>);</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span></div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">   85</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">assign</a>(<span class="keywordtype">int</span> fd);</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span></div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">   90</a></span>    <span class="keywordtype">size_t</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">thread_count</a>() <span class="keyword">const</span>;</div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span> </div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>    <span class="keyword">struct </span>op {</div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>        <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <span class="keywordtype">id</span> = 0;</div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>        <span class="keywordtype">int</span> fd = -1;</div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>        <a class="code hl_enumeration" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a> interest_ = interest::read;</div>
-<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>        <span class="keywordtype">void</span>* user = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>        <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a> complete;</div>
-<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>        <span class="keywordtype">bool</span> cancelled = <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>    };</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span> </div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>    <span class="keyword">struct </span>fd_ops {</div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>        std::shared_ptr&lt;op&gt; read_op;</div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>        std::shared_ptr&lt;op&gt; write_op;</div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>    };</div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    <span class="keyword">struct </span>thread_state {</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>        <span class="keywordtype">int</span> epoll_fd = -1;</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>        <span class="keywordtype">int</span> wake_fd = -1;               <span class="comment">// eventfd for stopping / waking</span></div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>        std::thread thread;</div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>        std::atomic&lt;bool&gt; running{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span> </div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>        <span class="comment">// Protected by mutex only during registration / cancellation.</span></div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>        <span class="comment">// The IO thread itself never takes the mutex while in epoll_wait.</span></div>
-<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>        std::mutex mutex;</div>
-<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>        std::unordered_map&lt;hce::interface::network::backend::op_id, std::shared_ptr&lt;op&gt;&gt; ops_by_id;</div>
-<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>        std::unordered_map&lt;int, fd_ops&gt; ops_by_fd;</div>
-<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>    };</div>
-<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span> </div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>    <span class="keywordtype">void</span> io_thread_main(<span class="keywordtype">size_t</span> index);</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    thread_state&amp; thread_for(<span class="keywordtype">int</span> fd);</div>
-<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>    ssize_t wake(thread_state&amp; ts);</div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> set_nonblocking(<span class="keywordtype">int</span> fd);</div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span> </div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> thread_count_;</div>
-<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span>    std::vector&lt;std::unique_ptr&lt;thread_state&gt;&gt; threads_;</div>
-<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>    std::atomic&lt;hce::interface::network::backend::op_id&gt; next_id_{1};</div>
-<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>    std::atomic&lt;bool&gt; started_{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>    std::atomic&lt;bool&gt; stopped_{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>};</div>
+<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span><span class="preprocessor">#include &quot;<a class="code" href="thread_8hpp.html">hce/thread.hpp</a>&quot;</span></div>
+<div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span><span class="preprocessor">#include &lt;unordered_map&gt;</span></div>
+<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span><span class="preprocessor">#include &lt;vector&gt;</span></div>
+<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span> </div>
+<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span><span class="preprocessor">#include &lt;sys/epoll.h&gt;</span></div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span> </div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span><span class="preprocessor">#include &quot;hce/network/interface.hpp&quot;</span></div>
+<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span> </div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span><span class="keyword">namespace </span>hce {</div>
+<div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span><span class="keyword">namespace </span>impl {</div>
+<div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span><span class="keyword">namespace </span>network {</div>
+<div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span></div>
+<div class="foldopen" id="foldopen00037" data-start="{" data-end="};">
+<div class="line"><a id="l00037" name="l00037"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html">   37</a></span><span class="keyword">struct </span>epoll_backend : <a class="code hl_struct" href="structhce_1_1interface_1_1network_1_1backend.html">hce::interface::network::backend</a> {</div>
+<div class="line"><a id="l00038" name="l00038"></a><span class="lineno">   38</span>    <span class="keyword">explicit</span> epoll_backend(<span class="keywordtype">size_t</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">thread_count</a> = 1);</div>
+<div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>    <span class="keyword">virtual</span> ~epoll_backend();</div>
+<div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span> </div>
+<div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>    epoll_backend(<span class="keyword">const</span> epoll_backend&amp;) = <span class="keyword">delete</span>;</div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>    epoll_backend&amp; operator=(<span class="keyword">const</span> epoll_backend&amp;) = <span class="keyword">delete</span>;</div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span></div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">   47</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">start</a>();</div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span></div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">   52</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">stop</a>();</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span></div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">   67</a></span>    <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">register_op</a>(<span class="keywordtype">int</span> fd,</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>                      <a class="code hl_enumeration" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a> i,</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>                      <span class="keywordtype">void</span>* user,</div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>                      <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a> complete);</div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span></div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">   78</a></span>    <span class="keywordtype">bool</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">cancel</a>(<a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <span class="keywordtype">id</span>);</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span></div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">   86</a></span>    <span class="keywordtype">void</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">assign</a>(<span class="keywordtype">int</span> fd);</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span></div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno"><a class="line" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">   91</a></span>    <span class="keywordtype">size_t</span> <a class="code hl_function" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">thread_count</a>() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span> </div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>    <span class="keyword">struct </span>op {</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>        <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a> <span class="keywordtype">id</span> = 0;</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>        <span class="keywordtype">int</span> fd = -1;</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>        <a class="code hl_enumeration" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a> interest_ = interest::read;</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>        <span class="keywordtype">void</span>* user = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>        <a class="code hl_typedef" href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a> complete;</div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>        <span class="keywordtype">bool</span> cancelled = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>    };</div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span> </div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>    <span class="keyword">struct </span>fd_ops {</div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>        std::shared_ptr&lt;op&gt; read_op;</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>        std::shared_ptr&lt;op&gt; write_op;</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    };</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span> </div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    <span class="keyword">struct </span>thread_state {</div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>        <span class="keywordtype">int</span> epoll_fd = -1;</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>        <span class="keywordtype">int</span> wake_fd = -1;               <span class="comment">// eventfd for stopping / waking</span></div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>        <a class="code hl_struct" href="structhce_1_1thread.html">hce::thread</a> <a class="code hl_struct" href="structhce_1_1thread.html">thread</a>;</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>        std::atomic&lt;bool&gt; running{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span> </div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>        <span class="comment">// Protected by mutex only during registration / cancellation.</span></div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>        <span class="comment">// The IO thread itself never takes the mutex while in epoll_wait.</span></div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>        std::mutex mutex;</div>
+<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>        std::unordered_map&lt;hce::interface::network::backend::op_id, std::shared_ptr&lt;op&gt;&gt; ops_by_id;</div>
+<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>        std::unordered_map&lt;int, fd_ops&gt; ops_by_fd;</div>
+<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>    };</div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span> </div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    <span class="keywordtype">void</span> io_thread_main(<span class="keywordtype">size_t</span> index);</div>
+<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>    thread_state&amp; thread_for(<span class="keywordtype">int</span> fd);</div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>    ssize_t wake(thread_state&amp; ts);</div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    <span class="keyword">static</span> <span class="keywordtype">void</span> set_nonblocking(<span class="keywordtype">int</span> fd);</div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span> </div>
+<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> thread_count_;</div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>    std::vector&lt;std::unique_ptr&lt;thread_state&gt;&gt; threads_;</div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>    std::atomic&lt;hce::interface::network::backend::op_id&gt; next_id_{1};</div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>    std::atomic&lt;bool&gt; started_{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span>    std::atomic&lt;bool&gt; stopped_{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>};</div>
 </div>
-<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span> </div>
-<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span>} <span class="comment">// network</span></div>
-<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>} <span class="comment">// impl</span></div>
-<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>} <span class="comment">// hce</span></div>
+<div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span> </div>
+<div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>} <span class="comment">// network</span></div>
+<div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>} <span class="comment">// impl</span></div>
+<div class="line"><a id="l00135" name="l00135"></a><span class="lineno">  135</span>} <span class="comment">// hce</span></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1epoll__backend_html_a2c2559f08891a7b6ff3fed80dbefa46d"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">hce::impl::network::epoll_backend::thread_count</a></div><div class="ttdeci">size_t thread_count() const</div></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1epoll__backend_html_a69346ad0df3b7274116740fc88b63e4d"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">hce::impl::network::epoll_backend::cancel</a></div><div class="ttdeci">bool cancel(hce::interface::network::backend::op_id id)</div><div class="ttdoc">Cancel a previously registered operation.</div></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1epoll__backend_html_ad4605eec535edba6a0d33e4210431f19"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">hce::impl::network::epoll_backend::register_op</a></div><div class="ttdeci">hce::interface::network::backend::op_id register_op(int fd, hce::interface::network::backend::interest i, void *user, hce::interface::network::backend::completion_fn complete)</div><div class="ttdoc">Register interest on a non-blocking socket.</div></div>
@@ -179,6 +180,8 @@ $(function() {
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_a00b34a18976c00bb4bd9fb27e69e71c5"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a></div><div class="ttdeci">uint64_t op_id</div><div class="ttdoc">Unique identifier for a registered operation (for cancellation).</div><div class="ttdef"><b>Definition</b> interface.hpp:67</div></div>
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_a46502000ced700b583a8d19ea79b8716"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a></div><div class="ttdeci">interest</div><div class="ttdoc">Interest mask for a registered operation.</div><div class="ttdef"><b>Definition</b> interface.hpp:44</div></div>
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_af7fb4be120a2edf2abd19e2e59af8c94"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a></div><div class="ttdeci">std::function&lt; void( int fd, std::error_code ec, uint32_t events, void *user)&gt; completion_fn</div><div class="ttdoc">Completion callback invoked from an IO thread.</div><div class="ttdef"><b>Definition</b> interface.hpp:58</div></div>
+<div class="ttc" id="astructhce_1_1thread_html"><div class="ttname"><a href="structhce_1_1thread.html">hce::thread</a></div><div class="ttdef"><b>Definition</b> thread.hpp:40</div></div>
+<div class="ttc" id="athread_8hpp_html"><div class="ttname"><a href="thread_8hpp.html">thread.hpp</a></div><div class="ttdoc">hce::thread — a std::thread-compatible wrapper that ensures correct pthread creation on Emscripten/WA...</div></div>
 </div><!-- fragment --></div><!-- contents -->
 <!-- start footer part -->
 <hr class="footer"/><address class="footer"><small>
