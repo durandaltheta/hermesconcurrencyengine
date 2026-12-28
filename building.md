@@ -46,7 +46,7 @@ cmake --build build --parallel --target hce_ut-core # if unit tests are desired
 ```
 
 ### Thread creation on WASM
-On Emscripten the build uses `-sPROXY_TO_PTHREAD=1` and `-sPTHREAD_POOL_SIZE_STRICT=0` so that Workers can be spawned on demand without a hard pool ceiling. A modest initial pool sized to `navigator.hardwareConcurrency` is still pre-created. If you need fully synchronous readiness after `pthread_create` on the main browser thread (without PROXY_TO_PTHREAD), enable `-sASYNCIFY` and yield.
+On Emscripten the build uses `-sPROXY_TO_PTHREAD=1` and `-sPTHREAD_POOL_SIZE_STRICT=0` so that Workers can be spawned on demand without a hard pool ceiling. If you need fully synchronous readiness after `pthread_create` on the main browser thread (without PROXY_TO_PTHREAD), enable `-sASYNCIFY` and yield.
 
 All library threads are created via `hce::thread` (see `inc/hce/thread.hpp`), which properly engages with the emscripten runtime requirements so that nothing incorrectly blocks during thread creation.
 
