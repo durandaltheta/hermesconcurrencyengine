@@ -69,7 +69,7 @@ void epoll_backend::start() {
         }
 
         ts.running = true;
-        ts.thread = std::thread(&epoll_backend::io_thread_main, this, i);
+        ts.thread = hce::thread(&epoll_backend::io_thread_main, this, i);
     }
 }
 

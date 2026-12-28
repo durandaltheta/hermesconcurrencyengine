@@ -1,5 +1,5 @@
 #include "hce/utility.hpp"
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/scheduler.hpp"
 #include "hce/threadpool.hpp"
 #include "hce/blocking.hpp"
@@ -8,7 +8,7 @@
 #include "hce/lifecycle.hpp"
 #include "hce/service.hpp"
 
-HCE_EXPORT hce::thread::local* local_implementation_ = nullptr;
+HCE_EXPORT hce::tls::local* local_implementation_ = nullptr;
 HCE_EXPORT hce::scheduler::lifecycle::manager* scheduler_lifecycle_manager_implementation_ = nullptr;
 HCE_EXPORT hce::scheduler::global* scheduler_global_implementation_ = nullptr;
 HCE_EXPORT hce::threadpool* threadpool_implementation_ = nullptr;
@@ -18,7 +18,7 @@ HCE_EXPORT hce::network* network_implementation_ = nullptr;
 HCE_EXPORT hce::lifecycle* lifecycle_implementation_ = nullptr;
 
 template <>
-hce::thread::local*& hce::service<hce::thread::local>::ptr_ref() {
+hce::tls::local*& hce::service<hce::tls::local>::ptr_ref() {
     return local_implementation_;
 }
 

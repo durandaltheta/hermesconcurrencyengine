@@ -11,6 +11,7 @@ set(HCE_UT_CORE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/test_helpers.hpp
     ${CMAKE_CURRENT_LIST_DIR}/test_blocking_helpers.hpp
     ${CMAKE_CURRENT_LIST_DIR}/lifecycle_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/thread_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/cleanup_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/atomic_ut.cpp 
     ${CMAKE_CURRENT_LIST_DIR}/awaitable_ut.cpp

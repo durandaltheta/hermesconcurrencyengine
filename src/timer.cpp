@@ -172,13 +172,13 @@ void hce::timer::thread_guard_() {
         // launch the timer service thread if it was never started
         runflag_ = true;
 
-        thd_ = std::thread([](timer* ts) { 
+        thd_ = hce::thread([](timer* ts) { 
             HCE_HIGH_FUNCTION_ENTER("hce::timer::thread");
             ts->run(); 
             HCE_HIGH_FUNCTION_BODY("hce::timer::thread","exit");
         }, this);
 
-        hce::thread::set_priority(
+        hce::tls::set_priority(
             thd_, 
             hce::config::timer::thread_priority());
     }

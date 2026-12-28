@@ -243,14 +243,19 @@ endwhile()
 # large default stacks, and constrained memory. hardware_concurrency() can be high and
 # blocking workers create additional threads on demand.
 if(EMSCRIPTEN)
-    # Enable pthreads so the library can cross thread boundaries (default scheduler count)
+    # Enable pthreads. PROXY_TO_PTHREAD moves main() onto a worker so that
+    # pthread_create can be proxied to the main browser thread (which is free
+    # to yield and finish spawning Workers). PTHREAD_POOL_SIZE_STRICT=0 allows
+    # on-demand growth beyond any pre-created pool. A modest initial pool is
+    # still useful for common cases.
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sALLOW_MEMORY_GROWTH=1 -pthread")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
         -sUSE_PTHREADS=1 \
         -sALLOW_MEMORY_GROWTH=1 \
         -sINITIAL_MEMORY=67108864 \
         -sMAXIMUM_MEMORY=1073741824 \
-        -sPTHREAD_POOL_SIZE=4 \
+        -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency \
+        -sPTHREAD_POOL_SIZE_STRICT=0 \
         -sPROXY_TO_PTHREAD=1 \
         -sEXIT_RUNTIME=1 \
         -sSTACK_SIZE=16384")

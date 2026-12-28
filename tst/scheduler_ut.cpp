@@ -730,7 +730,7 @@ protected:
     }
 
     void sanity_log() {
-        std::cout << "If a \"hce::thread::set_priority()\" warning text prints in this test it means the test was not run as root with:\n```\nsudo setcap cap_sys_nice+ep /path/to/test/binary # set nice perms\nsudo /path/to/test/binary # execute ut\n```\nNot doing this is harmless to unit test passing, but the test will not exercise the SCHED_FIFO path otherwise" << std::endl;
+        std::cout << "If a \"hce::tls::set_priority()\" warning text prints in this test it means the test was not run as root with:\n```\nsudo setcap cap_sys_nice+ep /path/to/test/binary # set nice perms\nsudo /path/to/test/binary # execute ut\n```\nNot doing this is harmless to unit test passing, but the test will not exercise the SCHED_FIFO path otherwise" << std::endl;
     }
 };
 

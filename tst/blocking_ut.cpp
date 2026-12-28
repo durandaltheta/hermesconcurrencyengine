@@ -527,6 +527,8 @@ size_t block_worker_cache_size_T(const size_t cache_size) {
 }
 
 TEST(blocking, block_worker_and_block_worker_cache_size) {
+    const size_t expected = 10;
+    const size_t cache = 10;
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(cache));
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(cache));
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(cache));

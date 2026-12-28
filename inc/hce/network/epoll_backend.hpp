@@ -11,6 +11,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include "hce/thread.hpp"
 #include <unordered_map>
 #include <vector>
 
@@ -107,7 +108,7 @@ private:
     struct thread_state {
         int epoll_fd = -1;
         int wake_fd = -1;               // eventfd for stopping / waking
-        std::thread thread;
+        hce::thread thread;
         std::atomic<bool> running{false};
 
         // Protected by mutex only during registration / cancellation.

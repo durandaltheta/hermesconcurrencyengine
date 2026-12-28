@@ -1,28 +1,28 @@
 #include <cstring>
 
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/logging.hpp"
 
-hce::thread::local::table_t::table_t() : use_count(0) {
+hce::tls::local::table_t::table_t() : use_count(0) {
     lookup.fill(0);
 }
 
-hce::thread::local::table_t::~table_t() { this->clean(); }
+hce::tls::local::table_t::~table_t() { this->clean(); }
 
-void* hce::thread::local::table_t::cleanup_alloc(size_t sz) { 
+void* hce::tls::local::table_t::cleanup_alloc(size_t sz) { 
     return std::malloc(sz); 
 }
 
-void hce::thread::local::table_t::cleanup_dealloc(void* p) { 
+void hce::tls::local::table_t::cleanup_dealloc(void* p) { 
     return std::free(p); 
 }
 
-hce::thread::local::~local(){ }
+hce::tls::local::~local(){ }
 
-hce::thread::local::local() { }
+hce::tls::local::local() { }
 
 // acquire a the thread local table for a ptr
-hce::thread::local::table_t* hce::thread::local::acquire_() {
+hce::tls::local::table_t* hce::tls::local::acquire_() {
     std::thread::id id = std::this_thread::get_id();
 
     std::unique_lock<hce::spinlock> lk(lk_);
@@ -43,7 +43,7 @@ hce::thread::local::table_t* hce::thread::local::acquire_() {
 }
 
 // inform the service a ptr is releasing
-void hce::thread::local::release_(hce::thread::local::table_t* table) {
+void hce::tls::local::release_(hce::tls::local::table_t* table) {
     if(table->use_count > 1) {
         --(table->use_count);
     } else {
@@ -64,7 +64,7 @@ void hce::thread::local::release_(hce::thread::local::table_t* table) {
 /**
 @brief attempt to set a thread's priority in a system agnostic way 
 */
-bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
+bool hce::tls::set_priority(hce::thread& thr, int priority, int policy) {
 #if defined(_POSIX_VERSION)
     pthread_t native = thr.native_handle();
     struct sched_param param = {};
@@ -75,12 +75,12 @@ bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
         if (result == EPERM && (policy == SCHED_FIFO || policy == SCHED_RR)) {
             // Expected when the process lacks CAP_SYS_NICE / root
             HCE_WARNING_FUNCTION_BODY(
-                "hce::thread::set_priority",
+                "hce::tls::set_priority",
                 "Unable to set real-time policy (EPERM). "
                 "Need CAP_SYS_NICE or root. Continuing with existing policy.");
         } else {
             HCE_ERROR_FUNCTION_BODY(
-                "hce::thread::set_priority",
+                "hce::tls::set_priority",
                 "pthread_setschedparam failed: ", result, " (", strerror(result), ")");
         }
 
@@ -91,13 +91,13 @@ bool hce::thread::set_priority(std::thread& thr, int priority, int policy) {
 #elif defined(_WIN32) || defined(_WIN64)
     HANDLE handle = static_cast<HANDLE>(thr.native_handle());
     bool success = SetThreadPriority(handle, priority) != 0;
-    HCE_ERROR_GUARD(!success, HCE_ERROR_FUNCTION_BODY("hce::thread::set_priority", "Failed to set thread scheduling policy on Window: SetThreadPriority() returned 0"));
+    HCE_ERROR_GUARD(!success, HCE_ERROR_FUNCTION_BODY("hce::tls::set_priority", "Failed to set thread scheduling policy on Window: SetThreadPriority() returned 0"));
     return success;
 #elif defined(__wasm__)
     // don't write a warning
     return false;
 #else
-    HCE_WARNING_FUNCTION_BODY("hce::thread::set_priority", "Failed to set thread scheduling policy: Unsupported platform");
+    HCE_WARNING_FUNCTION_BODY("hce::tls::set_priority", "Failed to set thread scheduling policy: Unsupported platform");
     return false;
 #endif 
 }

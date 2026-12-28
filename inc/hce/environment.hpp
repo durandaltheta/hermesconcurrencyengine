@@ -43,7 +43,7 @@ struct environment : public printable {
      */
     static inline environment clone() {
         return environment(
-                hce::service<hce::thread::local>::ptr_ref(),
+                hce::service<hce::tls::local>::ptr_ref(),
                 hce::service<hce::scheduler::lifecycle::manager>::ptr_ref(),
                 hce::service<hce::scheduler::global>::ptr_ref(),
                 hce::service<hce::threadpool>::ptr_ref(),
@@ -60,7 +60,7 @@ struct environment : public printable {
      use this function to install a host environment's pointers into theirs.
      */
     inline void install() {
-        hce::service<hce::thread::local>::ptr_ref() = local;
+        hce::service<hce::tls::local>::ptr_ref() = local;
         hce::service<hce::scheduler::lifecycle::manager>::ptr_ref() = scheduler_lifecycle_manager;
         hce::service<hce::scheduler::global>::ptr_ref() = global_scheduler;
         hce::service<hce::threadpool>::ptr_ref() = threadpool;
@@ -71,7 +71,7 @@ struct environment : public printable {
     }
 
 private:
-    environment(hce::thread::local* lc,
+    environment(hce::tls::local* lc,
                 hce::scheduler::lifecycle::manager* slm,
                 hce::scheduler::global* glb,
                 hce::threadpool* tp,
@@ -102,7 +102,7 @@ private:
         lifecycle = rhs.lifecycle;
     }
 
-    hce::thread::local* local = nullptr;
+    hce::tls::local* local = nullptr;
     hce::scheduler::lifecycle::manager* scheduler_lifecycle_manager = nullptr;
     hce::scheduler::global* global_scheduler = nullptr;
     hce::threadpool* threadpool = nullptr;

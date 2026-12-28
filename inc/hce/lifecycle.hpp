@@ -232,8 +232,8 @@ struct lifecycle : public service<lifecycle>, public hce::printable {
     const config& get_config();
 
 private:
-    // initialize hce::thread::local before lifecycle so logging can function
-    lifecycle(const config& c, std::unique_ptr<hce::thread::local>&& l);
+    // initialize hce::tls::local before lifecycle so logging can function
+    lifecycle(const config& c, std::unique_ptr<hce::tls::local>&& l);
 
     std::mutex mtx_;
 

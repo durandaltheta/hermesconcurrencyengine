@@ -88,13 +88,13 @@ hce::lifecycle::config::network::network() :
 { }
 
 struct erased_impl : hce::lifecycle::erased {
-    erased_impl(std::unique_ptr<hce::thread::local>&& l) : local_(std::move(l)) { 
+    erased_impl(std::unique_ptr<hce::tls::local>&& l) : local_(std::move(l)) { 
     }
 
     ~erased_impl() { }
 
     // the various services, in order of dependencies
-    std::unique_ptr<hce::thread::local> local_;
+    std::unique_ptr<hce::tls::local> local_;
     std::unique_ptr<hce::owner<hce::scheduler::lifecycle::manager>> scheduler_lifecycle_manager_;
     std::unique_ptr<hce::owner<hce::scheduler::global>> scheduler_global_;
     std::unique_ptr<hce::owner<hce::timer>> timer_;
@@ -116,7 +116,7 @@ std::unique_ptr<hce::lifecycle> hce::lifecycle::initialize(hce::lifecycle::confi
         new lifecycle(
             c, 
             // initialize thread locals first
-            std::unique_ptr<hce::thread::local>(new hce::thread::local)));
+            std::unique_ptr<hce::tls::local>(new hce::tls::local)));
 }
 
 int hce::config::logging::default_log_level() { return HCELOGLEVEL; }
@@ -129,8 +129,8 @@ std::string hce::lifecycle::name() const { return lifecycle::info_name(); }
 /// return the lifecycle's config
 const hce::lifecycle::config& hce::lifecycle::get_config() { return config_; }
 
-// initialize hce::thread::local before lifecycle so logging can function
-hce::lifecycle::lifecycle(const config& c, std::unique_ptr<hce::thread::local>&& l) : 
+// initialize hce::tls::local before lifecycle so logging can function
+hce::lifecycle::lifecycle(const config& c, std::unique_ptr<hce::tls::local>&& l) : 
     config_(c),
     erased_((erased*)new erased_impl(std::move(l)))
 { 
