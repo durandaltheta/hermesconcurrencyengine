@@ -260,15 +260,23 @@ void wasm_backend::io_thread_main() {
                 }
 
                 auto& fdops = it->second;
+                // Consume the entire registration on first readiness so a
+                // single op (including interest::both) completes exactly once.
                 if (pfd.revents & (POLLIN | POLLHUP | POLLERR)) {
                     if (fdops.read_op && !fdops.read_op->cancelled) {
                         ready.emplace_back(fdops.read_op, pfd.revents);
+                        if (fdops.write_op == fdops.read_op) {
+                            fdops.write_op.reset();
+                        }
                         fdops.read_op.reset();
                     }
                 }
                 if (pfd.revents & (POLLOUT | POLLERR)) {
                     if (fdops.write_op && !fdops.write_op->cancelled) {
                         ready.emplace_back(fdops.write_op, pfd.revents);
+                        if (fdops.read_op == fdops.write_op) {
+                            fdops.read_op.reset();
+                        }
                         fdops.write_op.reset();
                     }
                 }

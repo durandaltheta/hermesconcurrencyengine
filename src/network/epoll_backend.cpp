@@ -305,13 +305,21 @@ void epoll_backend::io_thread_main(size_t index) {
 
                 bool err_or_hup = (ev & (EPOLLERR | EPOLLHUP)) != 0;
 
+                // Consume the entire registration on first readiness so a
+                // single op (including interest::both) completes exactly once.
                 if((ev & EPOLLIN || err_or_hup) && fdops.read_op) {
                     read_op = fdops.read_op;
+                    if(fdops.write_op == fdops.read_op) {
+                        fdops.write_op.reset();
+                    }
                     fdops.read_op.reset();
                     ts.ops_by_id.erase(read_op->id);
                 }
                 if((ev & EPOLLOUT || err_or_hup) && fdops.write_op) {
                     write_op = fdops.write_op;
+                    if(fdops.read_op == fdops.write_op) {
+                        fdops.read_op.reset();
+                    }
                     fdops.write_op.reset();
                     ts.ops_by_id.erase(write_op->id);
                 }
@@ -358,7 +366,7 @@ void epoll_backend::io_thread_main(size_t index) {
             if(read_op && read_op->complete && !read_op->cancelled) {
                 read_op->complete(fd, ec, ev, read_op->user);
             }
-            if(write_op && write_op->complete && !write_op->cancelled) {
+            if(write_op && write_op != read_op && write_op->complete && !write_op->cancelled) {
                 write_op->complete(fd, ec, ev, write_op->user);
             }
         }
