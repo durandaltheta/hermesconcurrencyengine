@@ -12,7 +12,12 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -Wfatal-errors")
 if(EMSCRIPTEN)
     # Enable pthreads so the library can cross thread boundaries (default scheduler count)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -sUSE_PTHREADS=1 -sALLOW_MEMORY_GROWTH=1 -pthread")
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -sUSE_PTHREADS=1 -sALLOW_MEMORY_GROWTH=1 -sPTHREAD_POOL_SIZE=8 -sEXIT_RUNTIME=1")
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} \
+        -sUSE_PTHREADS=1 \
+        -sINITIAL_MEMORY=134217728 \
+        -sMAXIMUM_MEMORY=536870912 \
+        -sPTHREAD_POOL_SIZE=8 \
+        -sEXIT_RUNTIME=1")
     message(STATUS "Emscripten WASM build with pthreads enabled")
 endif()
 
