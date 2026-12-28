@@ -60,10 +60,12 @@ void wasm_backend::start() {
         throw std::system_error(errno, std::system_category(), "pipe");
     }
 
-    // Make the read end non-blocking
-    int flags = ::fcntl(wake_pipe_[0], F_GETFL, 0);
-    if (flags >= 0) {
-        ::fcntl(wake_pipe_[0], F_SETFL, flags | O_NONBLOCK);
+    // Make both ends non-blocking so wake writes never block the caller.
+    for (int end = 0; end < 2; ++end) {
+        int flags = ::fcntl(wake_pipe_[end], F_GETFL, 0);
+        if (flags >= 0) {
+            ::fcntl(wake_pipe_[end], F_SETFL, flags | O_NONBLOCK);
+        }
     }
 
     running_ = true;
@@ -78,9 +80,10 @@ void wasm_backend::stop() {
     running_ = false;
 
     // Wake the poll loop
+    // Write end is non-blocking; EAGAIN is fine.
     if (wake_pipe_[1] >= 0) {
         char c = 1;
-        ::write(wake_pipe_[1], &c, 1);
+        (void)::write(wake_pipe_[1], &c, 1);
     }
 
     if (thread_.joinable()) {
@@ -146,9 +149,10 @@ wasm_backend::register_op(int fd,
     }
 
     // Wake the IO thread so it picks up the new registration promptly.
+    // Write end is non-blocking; EAGAIN is fine (pipe already has data).
     if (wake_pipe_[1] >= 0) {
         char c = 1;
-        ::write(wake_pipe_[1], &c, 1);
+        (void)::write(wake_pipe_[1], &c, 1);
     }
 
     return op_ptr->id;
@@ -294,6 +298,17 @@ void wasm_backend::io_thread_main() {
         for (auto& [op_ptr, revents] : ready) {
             if (op_ptr->complete && !op_ptr->cancelled) {
                 std::error_code ec;
+                if (revents & (POLLERR | POLLHUP)) {
+                    int err = 0;
+                    socklen_t len = sizeof(err);
+                    if (::getsockopt(op_ptr->fd, SOL_SOCKET, SO_ERROR,
+                                     &err, &len) == 0 && err != 0) {
+                        ec = make_ec(err);
+                    }
+                    // Pure POLLHUP with SO_ERROR==0 is a clean peer shutdown.
+                    // Do not force an error; let the awaitable observe the EOF
+                    // (recv returns 0) so remaining data can still be drained.
+                }
                 uint32_t events = from_poll_revents(revents);
                 op_ptr->complete(op_ptr->fd, ec, events, op_ptr->user);
             }

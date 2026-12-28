@@ -25,9 +25,13 @@ namespace network {
  Suitable for Node.js with -sNODERAWSOCKETS (real host sockets) or other
  environments where poll() is supported. Completions are delivered on the
  dedicated IO thread.
+
+ The constructor accepts a thread_count for interface compatibility with
+ the multi-threaded epoll backend, but this implementation always uses a
+ single IO thread. The stored value is returned by thread_count().
  */
 struct wasm_backend : hce::interface::network::backend {
-    explicit wasm_backend(size_t thread_count = 1);
+    explicit wasm_backend(size_t thread_count = 1); // thread_count accepted for API compatibility; always 1 thread
     virtual ~wasm_backend();
 
     wasm_backend(const wasm_backend&) = delete;

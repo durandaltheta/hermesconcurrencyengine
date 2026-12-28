@@ -38,7 +38,20 @@ Include directories needed by user code: `inc/` and `loguru/`.
 
 ## Building for Emscripten WASM 
 `hce-core` (and `hce_ut-core` unit tests) are supported for browser `WASM`.
-Network support (`hce_ut-network`) is available when targeting Node.js with `-sNODERAWSOCKETS` (real host TCP/UDP sockets):
+Network support (`hce-network` / `hce_ut-network`) is available when targeting Node.js with `-sNODERAWSOCKETS` (real host TCP/UDP sockets). A pure browser environment does not support the network backend.
+
+Install the appropriate backend after `hce::initialize()`:
+```cpp
+#ifdef __EMSCRIPTEN__
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::wasm_backend));
+#else
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+#endif
+```
 
 ```
 source /your/path/to/installed/emsdk/emsdk_env.sh

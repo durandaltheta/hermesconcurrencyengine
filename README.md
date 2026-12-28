@@ -676,7 +676,7 @@ The framework includes an asynchronous TCP/UDP networking service in `hce/networ
 
 The `hce::network` implementation requires an implementation of `hce::interface::network::backend` to be provided and installed with `hce::service<hce::network>::get().install_backend(std::unique_ptr<hce::interface::network::backend>)`.
 
-The extended feature library `hce-network` provides an epoll-based backend. 
+The extended feature library `hce-network` provides an epoll-based backend for native platforms and a poll-based `wasm_backend` for Emscripten/Node.js builds (requires `-sNODERAWSOCKETS` for real host sockets). 
 
 The service is registered automatically with the `lifecycle`. Access it with:
 ```cpp 
@@ -697,7 +697,7 @@ int foo() {
 
 See the networking header [inc/hce/network.hpp](inc/hce/network.hpp);
 
-Worker thread count is controlled by `hce::config::network::thread_count()`. A value of `0` defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity.
+Worker thread count is controlled by `hce::config::network::thread_count()`. A value of `0` defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity. On the WASM/Emscripten backend the IO path is single-threaded regardless of the configured count.
 
 The `hce::network` service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in [inc/hce/interprocess.hpp](inc/hce/interprocess.hpp).
 
