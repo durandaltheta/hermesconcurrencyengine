@@ -30,6 +30,9 @@ set(HCE_UT_CORE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/latch_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/barrier_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/counting_semaphore_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/test_comparison_helpers.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/test_comparison_helpers.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/comparison_ut.cpp
 )
 
 if(TIME_SENSITIVE_TESTS_ENABLED)
@@ -59,7 +62,7 @@ target_compile_definitions(hce_ut-core PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # Extended unit test sources (network, shared memory, modules, etc.)
 set(HCE_UT_EXTENDED_SOURCES
-    ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
+    ${CMAKE_CURRENT_LIST_DIR}/comparison_ext_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
