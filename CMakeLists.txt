@@ -271,7 +271,7 @@ if(EMSCRIPTEN)
         list(APPEND HCE_COMPILE_DEFINES "${name}=${value}")
         math(EXPR i "${i} + 1")
     endwhile()
-    message(STATUS "Emscripten WASM build with pthreads enabled (max memory 2GiB, PROXY_TO_PTHREAD, reduced pool size)")
+    message(STATUS "Emscripten WASM build with pthreads enabled (max memory configed, PROXY_TO_PTHREAD, reduced pool size)")
 endif()
 
 if(BUILD_SHARED_LIBS)
