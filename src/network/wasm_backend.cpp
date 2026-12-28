@@ -24,17 +24,6 @@ std::error_code make_ec(int err) {
     return std::error_code(err, std::system_category());
 }
 
-short interest_to_poll(hce::interface::network::backend::interest i) {
-    short ev = 0;
-    if (static_cast<uint32_t>(i) & EPOLLIN) {
-        ev |= POLLIN;
-    }
-    if (static_cast<uint32_t>(i) & EPOLLOUT) {
-        ev |= POLLOUT;
-    }
-    return ev;
-}
-
 } // anonymous
 
 wasm_backend::wasm_backend(size_t thread_count)
@@ -255,16 +244,13 @@ void wasm_backend::io_thread_main() {
                 }
 
                 auto& fdops = it->second;
-                uint32_t events = 0;
                 if (pfd.revents & (POLLIN | POLLHUP | POLLERR)) {
-                    events |= EPOLLIN;
                     if (fdops.read_op && !fdops.read_op->cancelled) {
                         ready.push_back(fdops.read_op);
                         fdops.read_op.reset();
                     }
                 }
                 if (pfd.revents & (POLLOUT | POLLERR)) {
-                    events |= EPOLLOUT;
                     if (fdops.write_op && !fdops.write_op->cancelled) {
                         ready.push_back(fdops.write_op);
                         fdops.write_op.reset();
