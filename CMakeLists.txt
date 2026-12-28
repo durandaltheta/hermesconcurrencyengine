@@ -254,8 +254,7 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=1 \
         -sPTHREAD_POOL_SIZE_STRICT=0 \
         -sPROXY_TO_PTHREAD=1 \
-        -sEXIT_RUNTIME=1 \
-        -sSTACK_SIZE=16384")
+        -sEXIT_RUNTIME=1")
     message(STATUS "Emscripten WASM build with pthreads enabled")
 endif()
 
