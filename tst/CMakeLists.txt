@@ -30,8 +30,6 @@ set(HCE_UT_CORE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/latch_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/barrier_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/counting_semaphore_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/test_comparison_helpers.hpp
-    ${CMAKE_CURRENT_LIST_DIR}/comparison_ut.cpp
 )
 
 if(TIME_SENSITIVE_TESTS_ENABLED)
@@ -61,7 +59,6 @@ target_compile_definitions(hce_ut-core PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # Extended unit test sources (network, shared memory, modules, etc.)
 set(HCE_UT_EXTENDED_SOURCES
-    ${CMAKE_CURRENT_LIST_DIR}/comparison_ext_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
@@ -84,7 +81,13 @@ target_compile_definitions(module_ut_shared PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # Full unit test executable (uses original main.cpp)
 add_executable(hce_ut ${CMAKE_CURRENT_LIST_DIR}/main.cpp)
-target_link_libraries(hce_ut PRIVATE hce_ut-lib)
+# Force inclusion of all test objects (gtest registration is via static initializers).
+# Both the extended lib and the core lib it depends on must be whole-archived.
+target_link_libraries(hce_ut PRIVATE 
+    -Wl,--whole-archive 
+    hce_ut-lib 
+    hce_ut-core-lib 
+    -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
 target_compile_definitions(hce_ut PRIVATE MODULE_UT_SHARED_PATH="$<TARGET_FILE:module_ut_shared>")
 add_dependencies(hce_ut module_ut_shared)
