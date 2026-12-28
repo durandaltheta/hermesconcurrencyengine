@@ -4,10 +4,14 @@
 #include "hce/network/wasm_backend.hpp"
 
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <stdexcept>
 #include <system_error>
+#include <thread>
 #include <vector>
+
+#include "hce/logging.hpp"
 
 #include <fcntl.h>
 #include <unistd.h>
@@ -45,6 +49,11 @@ uint32_t from_poll_revents(short revents) {
 wasm_backend::wasm_backend(size_t thread_count)
     : thread_count_(thread_count == 0 ? 1 : thread_count)
 {
+    if (thread_count > 1) {
+        HCE_WARNING_LOG(
+            "wasm_backend is single-threaded; requested thread_count %zu is ignored",
+            thread_count);
+    }
 }
 
 wasm_backend::~wasm_backend() {
@@ -226,6 +235,18 @@ void wasm_backend::io_thread_main() {
                     pfds.push_back(pfd);
                 }
             }
+        }
+
+        // Defensive: never call poll() with nfds == 0. The wake pipe is
+        // normally always in pfds, so this only happens if the pipe is
+        // unavailable and no sockets are registered. Sleep briefly so this
+        // path cannot busy-spin; stop() clears running_ and the loop exits.
+        if (pfds.empty()) {
+            if (!running_) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            continue;
         }
 
         int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), running_ ? -1 : 0);

@@ -29,6 +29,10 @@ namespace network {
  The constructor accepts a thread_count for interface compatibility with
  the multi-threaded epoll backend, but this implementation always uses a
  single IO thread. The stored value is returned by thread_count().
+
+ Callers must cancel an operation before closing the corresponding file
+ descriptor. The kernel may reuse that fd number, and a pending registration
+ could otherwise complete against the wrong socket.
  */
 struct wasm_backend : hce::interface::network::backend {
     explicit wasm_backend(size_t thread_count = 1); // thread_count accepted for API compatibility; always 1 thread
