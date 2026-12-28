@@ -19,7 +19,7 @@
 
 #include "hce/utility.hpp"
 #include "hce/chrono.hpp"
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/defines.hpp"
 #include "hce/memory.hpp"
 #include "hce/scheduler/config.hpp"

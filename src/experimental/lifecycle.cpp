@@ -52,7 +52,7 @@ struct lifecycle_root {
         // ensure this happens after constructor list because this may actually 
         // spawn and register the global scheduler with the manager
         root_awaiter_launcher_thd_ = 
-            std::thread(root_awaiter_launcher_func_, &root_awaiter_transfer_);
+            hce::thread(root_awaiter_launcher_func_, &root_awaiter_transfer_);
     };
 
     ~lifecycle_root() {
@@ -132,7 +132,7 @@ private:
     hce::queue<hce::opaque_pointer> lifecycle_pointers_;
 
     // thread to schedule the root await operation
-    std::thread root_awaiter_launcher_thd_;
+    hce::thread root_awaiter_launcher_thd_;
 
     // mechanism to transfer the root awaitable 
     hce::transfer<hce::awt<void>> root_awaiter_transfer_;

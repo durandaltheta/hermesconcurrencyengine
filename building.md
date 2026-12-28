@@ -29,12 +29,48 @@ Key targets:
 
 Example:
 ```bash
-cmake --build build --target hce-core --parallel
-cmake --build build --target hce_ut --parallel
+cmake --build build --parallel --target hce-core 
+cmake --build build --parallel --target hce_ut # if unit tests are desired
 ./build/tst/hce_ut --gtest_color=yes
 ```
 
 Include directories needed by user code: `inc/` and `loguru/`.
+
+## Building for Emscripten WASM 
+Only `hce-core` (and `hce_ut-core` unit tests) are supported for browser `WASM`:
+```
+source /your/path/to/installed/emsdk/emsdk_env.sh
+emcmake cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DTIME_SENSITIVE_TESTS_ENABLED=OFF
+cmake --build build --parallel --target hce-core 
+cmake --build build --parallel --target hce_ut-core # if unit tests are desired
+```
+
+### Thread creation on WASM
+On Emscripten the build uses `-sPROXY_TO_PTHREAD=1` and `-sPTHREAD_POOL_SIZE_STRICT=0` so that Workers can be spawned on demand without a hard pool ceiling. If you need fully synchronous readiness after `pthread_create` on the main browser thread (without PROXY_TO_PTHREAD), enable `-sASYNCIFY` and yield.
+
+All library threads are created via `hce::thread` (see `inc/hce/thread.hpp`), which properly engages with the emscripten runtime requirements so that nothing incorrectly blocks during thread creation.
+
+### Installing emscripten 
+Always follow the official documentation, but the following is reasonable for local install.
+
+Install dependencies:
+```
+sudo apt update && sudo apt install -y git python3
+```
+
+Clone and install emsdk:
+```
+git clone https://github.com/emscripten-core/emsdk.git
+cd emsdk
+./emsdk install latest
+./emsdk activate latest
+```
+
+### Running WASM Built Unit Tests 
+Run the `hce_ut-core.js` test in `node`:
+```
+node build/tst/hce_ut-core.js
+```
 
 ## Default Configuration Defines
 All of the following can be overridden at configure time with `cmake -DNAME=value -B build`. They become compile-time macros for the library targets. Defaults shown are those supplied by the top-level `CMakeLists.txt`.

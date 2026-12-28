@@ -6,13 +6,13 @@
 
 #include "hce/atomic.hpp"
 #include "hce/logging.hpp"
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/memory.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/thread_key_map.hpp"
 
 hce::coroutine*& hce::detail::coroutine::tl_this_coroutine() {
-    thread_local hce::thread::local::ptr<hce::thread::key::coroutine> p;
+    thread_local hce::tls::local::ptr<hce::tls::key::coroutine> p;
     return p.ref();
 }
 
@@ -201,7 +201,7 @@ hce::detail::coroutine::this_thread::get() {
         }
 
         std::unique_ptr<hce::detail::coroutine::this_thread> obj;
-        hce::thread::local::ptr<hce::thread::key::coroutine_thread> ptr;
+        hce::tls::local::ptr<hce::tls::key::coroutine_thread> ptr;
     };
 
     thread_local init i;

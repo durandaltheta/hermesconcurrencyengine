@@ -62,7 +62,7 @@ struct connection : transmit::connection {
     ~connection();
 
     static std::string info_name();
-    std::string name() const;
+    std::string name() const override;
 
     hce::awt<std::error_code> send(std::span<const std::byte>) override;
     hce::awt<std::error_code> send_all(std::span<const std::byte>) override;

@@ -27,6 +27,7 @@
 #include "hce/memory.hpp"
 #include "hce/alloc.hpp"
 #include "hce/owner.hpp"
+#include "hce/tls.hpp"
 #include "hce/thread.hpp"
 #include "hce/list.hpp"
 #include "hce/coroutine.hpp"
@@ -425,7 +426,7 @@ struct scheduler : printable {
         lifecycle(std::shared_ptr<hce::scheduler> sch);
 
         std::shared_ptr<hce::scheduler> sch_;
-        std::thread thd_;
+        hce::thread thd_;
         friend hce::scheduler;
     };
 

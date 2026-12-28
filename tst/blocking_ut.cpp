@@ -522,13 +522,14 @@ size_t block_worker_cache_size_T(const size_t cache_size) {
 
 TEST(blocking, block_worker_and_block_worker_cache_size) {
     const size_t expected = 10;
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<float>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<double>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<char>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<void*>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<std::string>(10));
-    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<test::CustomObject>(10));
+    const size_t cache = 10;
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<float>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<double>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<char>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<void*>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<std::string>(cache));
+    EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<test::CustomObject>(cache));
 }

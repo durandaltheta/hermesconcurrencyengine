@@ -3,14 +3,14 @@
 #ifndef HERMES_COROUTINE_ENGINE_THREAD_KEY_MAP
 #define HERMES_COROUTINE_ENGINE_THREAD_KEY_MAP
 
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/memory.hpp"
 #include "hce/list.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/scheduler.hpp"
 
 namespace hce {
-namespace thread {
+namespace tls {
 
 template <>
 struct key_map_t<key::loglevel> { using type = int; };

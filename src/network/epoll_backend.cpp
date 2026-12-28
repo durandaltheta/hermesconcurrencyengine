@@ -1,6 +1,5 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
-
 #include <cerrno>
 #include <cstring>
 #include <stdexcept>
@@ -70,7 +69,7 @@ void epoll_backend::start() {
         }
 
         ts.running = true;
-        ts.thread = std::thread(&epoll_backend::io_thread_main, this, i);
+        ts.thread = hce::thread(&epoll_backend::io_thread_main, this, i);
     }
 }
 
@@ -357,4 +356,3 @@ void epoll_backend::io_thread_main(size_t index) {
 } // network
 } // impl
 } // hce
-

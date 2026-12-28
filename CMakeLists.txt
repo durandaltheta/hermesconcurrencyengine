@@ -69,6 +69,7 @@ set(HCE_CORE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/threadpool/config.hpp
     ${HCE_INCLUDE_DIR}/hce/threadpool.hpp
     ${HCE_INCLUDE_DIR}/hce/thread_key_map.hpp
+    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
     ${HCE_INCLUDE_DIR}/hce/network/interface.hpp
     ${HCE_INCLUDE_DIR}/hce/network/socket.hpp
     ${HCE_INCLUDE_DIR}/hce/network.hpp
@@ -94,10 +95,12 @@ set(HCE_CORE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/service.cpp
     ${HCE_SOURCE_DIR}/lifecycle.cpp
     ${HCE_SOURCE_DIR}/config.cpp
+    ${HCE_SOURCE_DIR}/codec/base64.cpp
     ${HCE_SOURCE_DIR}/transmit.cpp
     ${HCE_SOURCE_DIR}/network.cpp
     ${HCE_SOURCE_DIR}/network/interface.cpp
     ${HCE_SOURCE_DIR}/network/socket.cpp
+    ${HCE_SOURCE_DIR}/wasm_pthread_stubs.cpp
 )
 
 set(HCE_MODULE_HEADER_FILES
@@ -109,12 +112,10 @@ set(HCE_MODULE_SOURCE_FILES
 )
 
 set(HCE_NETWORK_HEADER_FILES
-    ${HCE_INCLUDE_DIR}/hce/codec/base64.hpp
     ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
 )
 
 set(HCE_NETWORK_SOURCE_FILES
-    ${HCE_SOURCE_DIR}/codec/base64.cpp
     ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
 )
 
@@ -422,3 +423,18 @@ add_library(hcec::sharedmemory ALIAS hcec-sharedmemory)
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 
 add_subdirectory(util EXCLUDE_FROM_ALL)
+
+# Override defaults for WASM (Emscripten)
+if(EMSCRIPTEN)
+    target_compile_options(hce-core PUBLIC -pthread)
+    target_link_options(hce-core INTERFACE
+        "SHELL:-sUSE_PTHREADS=1"
+        "SHELL:-sALLOW_MEMORY_GROWTH=1"
+        "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
+        "SHELL:-sPROXY_TO_PTHREAD=1"
+    )
+    target_link_options(hce_ut-core PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    message(STATUS "Emscripten WASM build with pthreads enabled")
+endif()

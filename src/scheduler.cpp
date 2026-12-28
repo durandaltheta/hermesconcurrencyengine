@@ -5,18 +5,18 @@
 
 #include "hce/utility.hpp"
 #include "hce/logging.hpp"
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/scheduler.hpp"
 #include "hce/thread_key_map.hpp"
 
 hce::scheduler*& hce::detail::scheduler::tl_this_scheduler() {
-    thread_local hce::thread::local::ptr<hce::thread::key::scheduler> p;
+    thread_local hce::tls::local::ptr<hce::tls::key::scheduler> p;
     return p.ref();
 }
     
 hce::detail::scheduler::coroutine_queue*&
 hce::detail::scheduler::tl_this_scheduler_local_queue() {
-    thread_local hce::thread::local::ptr<hce::thread::key::scheduler_local_queue> p;
+    thread_local hce::tls::local::ptr<hce::tls::key::scheduler_local_queue> p;
     return p.ref();
 }
 
@@ -193,7 +193,7 @@ hce::scheduler::lifecycle::lifecycle(std::shared_ptr<hce::scheduler> sch) :
     HCE_HIGH_CONSTRUCTOR();
 
     // after the thread is running
-    hce::thread::set_priority(thd_, sch_->config().priority, sch_->config().policy);
+    hce::tls::set_priority(thd_, sch_->config().priority, sch_->config().policy);
 }
 
 hce::scheduler::global::~global() { HCE_HIGH_DESTRUCTOR(); }

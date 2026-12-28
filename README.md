@@ -178,6 +178,10 @@ This project utilizes the MIT license.
 
 [↑ Contents](#contents)
 
+This project currently supports `linux` and `Emscripten` `WASM` builds for running in a browser.
+
+See [building.md](building.md) for full details.
+
 ### Prerequisites 
 - `c++20` compiler toolchain (eg, `gcc`, `clang`, etc.) 
 - `cmake`

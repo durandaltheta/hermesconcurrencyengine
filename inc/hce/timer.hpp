@@ -14,6 +14,7 @@
 #include "hce/utility.hpp"
 #include "hce/alloc.hpp"
 #include "hce/printable.hpp"
+#include "hce/tls.hpp"
 #include "hce/thread.hpp"
 #include "hce/atomic.hpp"
 #include "hce/id.hpp"
@@ -223,7 +224,7 @@ private:
     const hce::chrono::duration busy_wait_threshold_;
     std::condition_variable_any cv_;
     std::list<timer_*,hce::allocator<timer_*>> timers_;
-    std::thread thd_;
+    hce::thread thd_;
     hce::config::timer::algorithm_function_ptr timeout_algorithm_;
 
     friend struct hce::owner<timer>;

@@ -1,7 +1,7 @@
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis 
 #include "hce/logging.hpp"
-#include "hce/thread.hpp"
+#include "hce/tls.hpp"
 #include "hce/thread_key_map.hpp"
 
 int& hce::logger::tl_loglevel() {
@@ -14,7 +14,7 @@ int& hce::logger::tl_loglevel() {
         }
 
         int i;
-        hce::thread::local::ptr<hce::thread::key::loglevel> level;
+        hce::tls::local::ptr<hce::tls::key::loglevel> level;
     };
 
     thread_local init i;
