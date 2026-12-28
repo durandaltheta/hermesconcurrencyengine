@@ -123,7 +123,10 @@ struct awaitable : public printable {
 
          @return the lock policy for the `co_await`er
          */
-        virtual await::policy await_policy() const = 0;
+        await::policy await_policy() const { return await_policy_; }
+
+        /// set the await policy
+        void set_await_policy(await::policy p) { await_policy_ = p; }
 
         /**
          This value is necessary to introspect when determining how lock() needs
@@ -131,13 +134,25 @@ struct awaitable : public printable {
 
          @return the lock policy for the `resume()`er
          */
-        virtual resume::policy resume_policy() const = 0;
+        resume::policy resume_policy() const { return resume_policy_; }
+
+        /// set the resume policy
+        void set_resume_policy(resume::policy p) { resume_policy_ = p; }
+
+        /// a function which can lock/unlock when passed `this`
+        typedef void(*lockable_f)(void*);
 
         /// acquire the awaitable's lock
-        virtual void lock() = 0;
+        void lock() { lock_(this); }
+
+        /// set the lock function
+        void set_lock(lockable_f l) { lock_ = l; }
 
         /// release the awaitable's lock
-        virtual void unlock() = 0;
+        void unlock() { unlock_(this); }
+
+        /// set the unlock function
+        void set_unlock(lockable_f l) { unlock_ = l; }
 
         /**
          This is called during resume() with the suspended coroutine handle, and
@@ -146,7 +161,7 @@ struct awaitable : public printable {
 
          The lock is unlocked during this call.
          */
-        virtual void to_destination(std::coroutine_handle<>);
+        void to_destination(std::coroutine_handle<> h);
 
         /**
          @brief returns whether the operation can resume immediately or not 
@@ -195,6 +210,10 @@ struct awaitable : public printable {
 
     private:
         bool awaited_ = false;
+        await::policy await_policy_ = await::policy::defer;
+        resume::policy resume_policy_ = resume::policy::lock;
+        lockable_f lock_ = nullptr;
+        lockable_f unlock_ = nullptr; 
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;
@@ -219,36 +238,31 @@ struct awaitable : public printable {
             // construct INTERFACE with the remaining arguments
             INTERFACE(std::forward<As>(as)...),
             lk_(&lk),
-            await_policy_(ap),
-            resume_policy_(rp),
             locked_(ap == await::policy::adopt)
-        { }
+        { 
+            this->set_await_policy(ap);
+            this->set_resume_policy(rp);
+            this->set_lock(&lockable<Lock,INTERFACE>::lock_impl);
+            this->set_unlock(&lockable<Lock,INTERFACE>::unlock_impl);
+        }
 
         /// ensure lock is unlocked when we go out of scope
-        virtual ~lockable() { if(locked_){ unlock(); } }
-
-        inline await::policy await_policy() const { 
-            return await_policy_; 
-        }
-
-        inline resume::policy resume_policy() const { 
-            return resume_policy_; 
-        }
-
-        inline void lock() final { 
-            lk_->lock(); 
-            locked_ = true;
-        }
-
-        inline void unlock() final { 
-            locked_ = false;
-            lk_->unlock(); 
-        }
+        virtual ~lockable() { if(locked_){ this->unlock(); } }
 
     private:
+        static inline void lock_impl(void* p) { 
+            auto& self = *((lockable<Lock, INTERFACE>*)p);
+            self.lk_->lock(); 
+            self.locked_ = true;
+        }
+
+        static inline void unlock_impl(void* p) { 
+            auto& self = *((lockable<Lock, INTERFACE>*)p);
+            self.locked_ = false;
+            self.lk_->unlock(); 
+        }
+
         Lock* lk_;
-        const await::policy await_policy_;
-        const resume::policy resume_policy_;
         bool locked_; // track locked state
     };
 
@@ -429,7 +443,8 @@ struct awt : public awaitable {
      compiler as the result of the `co_await` keyword
      */
     inline T await_resume(){ 
-        return dynamic_cast<interface&>(this->implementation()).get_result();
+        // use static_cast for speed over dynamic_cast
+        return static_cast<interface&>(this->implementation()).get_result();
     }
 
     /**
