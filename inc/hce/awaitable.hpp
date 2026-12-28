@@ -164,6 +164,27 @@ struct awaitable : public printable {
         /// set the unlock function
         void set_unlock(lockable_f l) { unlock_ = l; }
 
+        /// function capable of sending a resumed coroutine to its destination 
+        /// when passed `this` and the coroutine
+        typedef void(*to_destination_f)(void*, std::coroutine_handle<>);
+
+        /**
+         This is called during resume() with the suspended coroutine handle, and
+         is responsible for scheduling the handle for execution. IE, the handle 
+         is ready to have its `resume()` method called.
+
+         The lock is unlocked during this call.
+         */
+        void to_destination(std::coroutine_handle<> h) { to_destination_(this, h); }
+
+        /**
+         This does *NOT* need to be called typically in production code. 
+
+         The default implementation is fully functional. It is provided via 
+         an interface for alternative implementations and testing.
+         */
+        void set_to_destination(to_destination_f td) { to_destination_ = td; }
+
         /**
          @brief returns whether the operation can resume immediately or not 
 
@@ -210,11 +231,14 @@ struct awaitable : public printable {
         bool detached();
 
     private:
+        static void to_destination_default(void*, std::coroutine_handle<> h);
+
         bool awaited_ = false;
         await::policy await_policy_ = await::policy::defer;
         resume::policy resume_policy_ = resume::policy::lock;
         lockable_f lock_ = nullptr;
         lockable_f unlock_ = nullptr; 
+        to_destination_f to_destination_ = &to_destination_default;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
         void* destination_ = nullptr;

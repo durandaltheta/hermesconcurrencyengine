@@ -139,7 +139,7 @@ void hce::awaitable::interface::resume(void* m) {
         if(rp != resume::policy::no_lock) { this->unlock(); }
 
         // resume the coroutine
-        ((hce::scheduler*)this->destination_)->schedule_(std::move(h));
+        this->to_destination(h);
     } else [[unlikely]] {
         if(this->tt_) [[unlikely]] { 
             HCE_TRACE_METHOD_BODY("resume","unblock");
@@ -216,6 +216,15 @@ bool hce::awaitable::interface::detached() {
     if(rp == resume::policy::lock){ this->unlock(); }
 
     return result;
+}
+
+/// pass a resumed coroutine to its destination
+void hce::awaitable::interface::to_destination_default(
+        void* v, 
+        std::coroutine_handle<> h) 
+{
+    auto& self = *((hce::awaitable::interface*)v);
+    ((hce::scheduler*)self.destination_)->schedule_(std::move(h));
 }
 
 hce::awaitable::awaitable() : impl_(nullptr) {

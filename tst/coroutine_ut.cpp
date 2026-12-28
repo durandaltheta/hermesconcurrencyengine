@@ -169,7 +169,9 @@ TEST(coroutine, co_await_void) {
                         hce::awaitable::resume::policy::lock),
                 hdl_(hdl),
                 ready_(ready)
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 for(auto& a : as) {
@@ -190,8 +192,9 @@ TEST(coroutine, co_await_void) {
 
             inline void on_resume(void* m) { }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }
@@ -258,7 +261,9 @@ TEST(coroutine, co_await_int) {
                 hdl_(hdl),
                 ready_(ready),
                 i_(i)
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 int i=0;
@@ -283,8 +288,9 @@ TEST(coroutine, co_await_int) {
             inline void on_resume(void* m) { }
             inline int get_result() { return i_; }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }
@@ -353,7 +359,9 @@ TEST(coroutine, co_await_string) {
                 hdl_(hdl),
                 ready_(ready),
                 s_(std::to_string(i))
-            { }
+            { 
+                this->set_to_destination(&ai::to_destination_test);
+            }
 
             static inline hce::co<void>op1(std::vector<ai*> as) {
                 int i=0;
@@ -378,8 +386,9 @@ TEST(coroutine, co_await_string) {
             inline void on_resume(void* m) { }
             inline std::string get_result() { return s_; }
 
-            inline void to_destination(std::coroutine_handle<> hdl) { 
-                *hdl_ = hdl; 
+            static inline void to_destination_test(void* v, std::coroutine_handle<> hdl) { 
+                auto& self = *((ai*)v);
+                *(self.hdl_) = hdl; 
             }
 
             inline void on_suspend() { }
