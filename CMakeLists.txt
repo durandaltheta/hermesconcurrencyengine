@@ -406,7 +406,7 @@ else()
     add_library(hcec-core STATIC ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
     add_library(hcec-module STATIC ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
     add_library(hcec-network STATIC ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
-    add_library(hcec-sharedmemory STATIC ${HCEC_STATICMEMORY_HEADER_FILES} ${HCEC_STATICMEMORY_SOURCE_FILES})
+    add_library(hcec-sharedmemory STATIC ${HCEC_SHAREDMEMORY_HEADER_FILES} ${HCEC_SHAREDMEMORY_SOURCE_FILES})
 endif()
 
 target_link_libraries(hcec-core PUBLIC hce-core)

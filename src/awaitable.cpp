@@ -184,6 +184,13 @@ void hce::awaitable::interface::on_suspend_default(void* v) {
     }
 }
 
+bool hce::awaitable::interface::on_ready_default(void*) {
+    return true;
+}
+
+void hce::awaitable::interface::on_resume_default(void*, void*) {
+}
+
 void hce::awaitable::interface::detach() {
     auto rp = this->resume_policy();
 

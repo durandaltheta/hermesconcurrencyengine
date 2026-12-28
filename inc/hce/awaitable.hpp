@@ -107,13 +107,13 @@ struct awaitable : public printable {
         std::string name() const;
 
         /// return true if this has been co_await/thread awaited, else false
-        virtual bool awaited() final;
+        bool awaited();
 
         /// called by the awaitable's await_ready()
-        virtual bool await_ready() final;
+        bool await_ready();
 
         /// called by awaitable's await_suspend()
-        virtual void await_suspend(std::coroutine_handle<> h) final;
+        void await_suspend(std::coroutine_handle<> h);
 
         /**
          @brief unblock and resume a suspended operation 
@@ -125,7 +125,7 @@ struct awaitable : public printable {
 
          @param m arbitary memory passed to on_resume()
          */
-        virtual void resume(void* m) final;
+        void resume(void* m);
 
         /**
          This value is necessary to introspect when determining how lock() needs
@@ -194,7 +194,18 @@ struct awaitable : public printable {
          This operation is where any code which needs to execute before suspend 
          should be called. The lock will be held while calling this method.
          */
-        virtual bool on_ready() = 0;
+        typedef bool(*on_ready_f)(void*);
+
+        bool on_ready() { return on_ready_(this); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required. Default returns true (ready).
+         */
+        void set_on_ready(on_ready_f f) { on_ready_ = f; }
+
+        /// the default on_ready_f implementation (returns true)
+        static bool on_ready_default(void*);
 
         /// a function which can do on-suspend operations when passed `this`
         typedef void(*on_suspend_f)(void*);
@@ -227,7 +238,18 @@ struct awaitable : public printable {
 
          @param m arbitrary memory
          */
-        virtual void on_resume(void* m) = 0;
+        typedef void(*on_resume_f)(void*, void*);
+
+        void on_resume(void* m) { on_resume_(this, m); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required. Default does nothing.
+         */
+        void set_on_resume(on_resume_f f) { on_resume_ = f; }
+
+        /// the default on_resume_f implementation (no-op)
+        static void on_resume_default(void*, void*);
 
         /**
          @brief set the awaitable as detached 
@@ -253,6 +275,8 @@ struct awaitable : public printable {
         lockable_f lock_ = nullptr;
         lockable_f unlock_ = nullptr; 
         on_suspend_f on_suspend_ = &on_suspend_default;
+        on_ready_f on_ready_ = &on_ready_default;
+        on_resume_f on_resume_ = &on_resume_default;
         to_destination_f to_destination_ = &to_destination_default;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
@@ -450,7 +474,14 @@ struct awt : public awaitable {
         inline std::string name() const { return interface::info_name(); }
 
         ///return the final result of the `awaitable<T>`
-        virtual T get_result() = 0;
+        typedef T(*get_result_f)(void*);
+
+        T get_result() { return get_result_(this); }
+
+        void set_get_result(get_result_f f) { get_result_ = f; }
+
+    private:
+        get_result_f get_result_ = nullptr;
     };
 
     awt(){}

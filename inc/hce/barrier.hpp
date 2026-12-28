@@ -183,11 +183,15 @@ private:
         token_ready(arrival_token&& t) :
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<arrival_token>>(
                 lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock),
-            token_(std::move(t)) {}
+            token_(std::move(t)) 
+        {
+            this->set_get_result(&token_ready::get_result_impl);
+        }
 
-        bool on_ready() { return true; }
-        void on_resume(void*) {}
-        arrival_token get_result() { return std::move(token_); }
+        static arrival_token get_result_impl(void* v) { 
+            auto self = (token_ready*)v;
+            return std::move(self->token_); 
+        }
 
         hce::lockfree lf_;
         arrival_token token_;
@@ -199,9 +203,6 @@ private:
         void_ready() :
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
                 lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
-
-        bool on_ready() { return true; }
-        void on_resume(void*) {}
 
         hce::lockfree lf_;
     };
@@ -215,17 +216,19 @@ private:
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
             parent_(parent),
-            token_(std::move(token)) {}
-
-        bool on_ready() {
-            if (parent_->phase_ > token_.phase) {
-                return true;
-            }
-            parent_->parked_.push_back(this);
-            return false;
+            token_(std::move(token)) 
+        {
+            this->set_on_ready(&wait_awt::on_ready_impl);
         }
 
-        void on_resume(void*) {}
+        static bool on_ready_impl(void* v) {
+            auto self = (wait_awt*)v;
+            if (self->parent_->phase_ > self->token_.phase) {
+                return true;
+            }
+            self->parent_->parked_.push_back(self);
+            return false;
+        }
 
         barrier* parent_;
         arrival_token token_;

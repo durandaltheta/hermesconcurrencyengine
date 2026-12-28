@@ -141,9 +141,6 @@ private:
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
                 lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
 
-        bool on_ready() { return true; }
-        void on_resume(void*) {}
-
         hce::lockfree lf_;
     };
 
@@ -155,21 +152,27 @@ private:
                 parent->lock_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
-            parent_(parent) {}
+            parent_(parent) 
+        {
+            this->set_on_ready(&acquire_awt::on_ready_impl);
+            this->set_on_resume(&acquire_awt::on_resume_impl);
+        }
 
-        bool on_ready() {
-            if (parent_->count_ > 0) {
-                --parent_->count_;
+        static bool on_ready_impl(void* v) {
+            auto self = (acquire_awt*)v;
+            if (self->parent_->count_ > 0) {
+                --self->parent_->count_;
                 return true;
             }
-            parent_->parked_.push_back(this);
+            self->parent_->parked_.push_back(self);
             return false;
         }
 
-        void on_resume(void*) {
+        static void on_resume_impl(void* v, void*) {
+            auto self = (acquire_awt*)v;
             // Resumed by release() (or destructor). Claim if a count is available.
-            if (parent_->count_ > 0) {
-                --parent_->count_;
+            if (self->parent_->count_ > 0) {
+                --self->parent_->count_;
             }
         }
 

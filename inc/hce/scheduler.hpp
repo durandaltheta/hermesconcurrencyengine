@@ -86,11 +86,16 @@ struct joiner_base :
         // install a cleanup handler to resume the returned awaitable when 
         // the coroutine goes out of scope 
         cln.install(op, this);
+        this->set_on_ready(&joiner_base::on_ready_impl);
     }
 
     virtual ~joiner_base(){}
-    inline bool on_ready() { return ready_; }
     inline void* address() const { return address_; }
+
+    static bool on_ready_impl(void* v) {
+        auto self = (joiner_base<T>*)v;
+        return self->ready_;
+    }
 
 private:
     spinlock lk_;
@@ -109,7 +114,10 @@ template <typename T>
 struct joiner : joiner_base<T> {
     joiner(hce::co<T>& co) :
         joiner_base<T>(co.address(), hce::get_promise(co), &joiner<T>::cleanup)
-    { }
+    { 
+        this->set_on_resume(&joiner::on_resume_impl);
+        this->set_get_result(&joiner::get_result_impl);
+    }
 
     virtual ~joiner(){}
 
@@ -119,39 +127,41 @@ struct joiner : joiner_base<T> {
 
     inline std::string name() const { return joiner<T>::info_name(); }
 
-    inline void on_resume(void* m) { 
-        this->ready_ = true;
+    static void on_resume_impl(void* v, void* m) { 
+        auto self = (joiner<T>*)v;
+        self->ready_ = true;
 
         if(m) [[likely]] { 
             if constexpr (detail::is_primitive_result_v<T>) {
-                t_ = *static_cast<T*>(m);
-                result_set_ = true;
+                self->t_ = *static_cast<T*>(m);
+                self->result_set_ = true;
             } else {
                 // move the unique pointer from the promise to this object
                 hce::unique_ptr<T>* result = static_cast<hce::unique_ptr<T>*>(m);
-                t_ = std::move(*result); 
+                self->t_ = std::move(*result); 
             }
-        } else if(this->detached()) [[unlikely]] {
+        } else if(self->detached()) [[unlikely]] {
             if constexpr (detail::is_primitive_result_v<T>) {
-                t_ = T{};
-                result_set_ = true;
+                self->t_ = T{};
+                self->result_set_ = true;
             } else {
-                t_.reset(new T{});
+                self->t_.reset(new T{});
             }
         }
     }
 
-    inline T get_result() { 
+    static T get_result_impl(void* v) { 
+        auto self = (joiner<T>*)v;
         if constexpr (detail::is_primitive_result_v<T>) {
-            if(!result_set_) [[unlikely]] { 
-                throw awaitable_destroyed_without_joining_result(this->address(), this); 
+            if(!self->result_set_) [[unlikely]] { 
+                throw awaitable_destroyed_without_joining_result(self->address(), self); 
             }
-            return std::move(t_);
+            return std::move(self->t_);
         } else {
-            if(!t_) [[unlikely]] { 
-                throw awaitable_destroyed_without_joining_result(this->address(), this); 
+            if(!self->t_) [[unlikely]] { 
+                throw awaitable_destroyed_without_joining_result(self->address(), self); 
             }
-            return std::move(*t_); 
+            return std::move(*self->t_); 
         }
     }
 
@@ -197,7 +207,9 @@ template <>
 struct joiner<void> : joiner_base<void> {
     joiner(hce::co<void>& co) :
         joiner_base<void>(co.address(), hce::get_promise(co), &joiner<void>::cleanup)
-    { }
+    { 
+        this->set_on_resume(&joiner::on_resume_impl);
+    }
 
     virtual ~joiner(){}
     
@@ -206,7 +218,11 @@ struct joiner<void> : joiner_base<void> {
     }
 
     inline std::string name() const { return joiner<void>::info_name(); }
-    inline void on_resume(void* m) { this->ready_ = true; }
+
+    static void on_resume_impl(void* v, void* m) { 
+        auto self = (joiner<void>*)v;
+        self->ready_ = true; 
+    }
 
 private:
     static inline void cleanup(hce::cleanup::data& data) { 

@@ -73,6 +73,9 @@ hce::timer::awaitable::awaitable() :
     result_(false)
 { 
     HCE_MED_CONSTRUCTOR();
+    this->set_on_ready(&awaitable::on_ready_impl);
+    this->set_on_resume(&awaitable::on_resume_impl);
+    this->set_get_result(&awaitable::get_result_impl);
 }
 
 hce::timer::awaitable::~awaitable(){
@@ -94,16 +97,18 @@ std::string hce::timer::awaitable::name() const {
     return awaitable::info_name(); 
 }
         
-bool hce::timer::awaitable::on_ready() { 
-    HCE_MED_METHOD_BODY("on_ready",ready_);
-    return ready_; 
+bool hce::timer::awaitable::on_ready_impl(void* v) { 
+    auto self = (awaitable*)v;
+    HCE_MED_METHOD_BODY("on_ready",self->ready_);
+    return self->ready_; 
 }
 
-void hce::timer::awaitable::on_resume(void* m) { 
+void hce::timer::awaitable::on_resume_impl(void* v, void* m) { 
+    auto self = (awaitable*)v;
     HCE_MED_METHOD_ENTER("on_resume",m);
     auto t = (timer_*)m;
-    ready_ = true;
-    result_ = t->timed_out;
+    self->ready_ = true;
+    self->result_ = t->timed_out;
 
     // Allow awaitable to delete the memory, ensuring it is unreferenceable by 
     // the timer service even if this object becomes unreadable memory (a la, 
@@ -111,9 +116,10 @@ void hce::timer::awaitable::on_resume(void* m) {
     delete t; 
 }
 
-bool hce::timer::awaitable::get_result() { 
-    HCE_MED_METHOD_BODY("get_result",result_);
-    return result_; 
+bool hce::timer::awaitable::get_result_impl(void* v) { 
+    auto self = (awaitable*)v;
+    HCE_MED_METHOD_BODY("get_result",self->result_);
+    return self->result_; 
 }
 
 hce::timer::timer_::timer_(const hce::sid& s, 

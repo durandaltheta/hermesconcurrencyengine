@@ -27,9 +27,6 @@ struct done :
 {
     done();
 
-    bool on_ready(); 
-    void on_resume(void* m);
-
 private:
     hce::lockfree lf_;
 };

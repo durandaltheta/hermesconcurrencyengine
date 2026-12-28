@@ -56,11 +56,14 @@ struct sync_partial :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         t_(std::forward<As>(as)...) 
-    { }
+    { 
+        this->set_get_result(&sync_partial::get_result_impl);
+    }
 
-    inline bool on_ready() { return true; }
-    inline void on_resume(void* m) { }
-    inline T get_result() { return std::move(t_); }
+    static T get_result_impl(void* v) { 
+        auto self = (sync_partial<T>*)v;
+        return std::move(self->t_); 
+    }
 
 private:
     hce::lockfree lf_;
@@ -82,9 +85,6 @@ struct sync_partial<void> : public
                 hce::awaitable::resume::policy::lock)
     { }
 
-    inline bool on_ready() { return true; }
-    inline void on_resume(void* m) { }
-
 private:
     hce::lockfree lf_;
 };
@@ -105,19 +105,30 @@ struct async_partial :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         ready_(false)
-    { }
+    { 
+        this->set_on_ready(&async_partial::on_ready_impl);
+        this->set_on_resume(&async_partial::on_resume_impl);
+        this->set_get_result(&async_partial::get_result_impl);
+    }
 
-    inline bool on_ready() { return ready_; }
+    static bool on_ready_impl(void* v) { 
+        auto self = (async_partial<T>*)v;
+        return self->ready_; 
+    }
 
     // this will never be called *except* in cases where m!=nullptr
-    inline void on_resume(void* m) { 
-        ready_ = true;
+    static void on_resume_impl(void* v, void* m) { 
+        auto self = (async_partial<T>*)v;
+        self->ready_ = true;
         auto t = (task*)m;
-        t_.reset((T*)(t->result));
+        self->t_.reset((T*)(t->result));
         delete t;
     }
 
-    inline T get_result() { return std::move(*t_); }
+    static T get_result_impl(void* v) { 
+        auto self = (async_partial<T>*)v;
+        return std::move(*self->t_); 
+    }
 
 private:
     hce::spinlock lk_;
@@ -139,12 +150,19 @@ struct async_partial<void> :
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock),
         ready_(false)
-    { }
+    { 
+        this->set_on_ready(&async_partial::on_ready_impl);
+        this->set_on_resume(&async_partial::on_resume_impl);
+    }
 
-    inline bool on_ready() { return ready_; }
+    static bool on_ready_impl(void* v) { 
+        auto self = (async_partial<void>*)v;
+        return self->ready_; 
+    }
 
-    inline void on_resume(void* m) { 
-        ready_ = true; 
+    static void on_resume_impl(void* v, void* m) { 
+        auto self = (async_partial<void>*)v;
+        self->ready_ = true; 
         auto t = (task*)m;
         delete t;
     }
