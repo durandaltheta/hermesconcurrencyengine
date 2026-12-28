@@ -71,9 +71,9 @@ int main() {
 }
 ```
 
-Usage and output (after building with `make hce_ex`):
+Usage and output (after building the example target):
 ```
-$ ./ex/example_001
+$ ./build/ex/example_001
 received: 1
 received: 2
 received: 3
@@ -184,7 +184,7 @@ This project utilizes the MIT license.
 
 This library is written and tested in Linux.
 
-Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform with `script/validate` is highly recommended to verify behavior. 
+Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform with `./validate` is highly recommended to verify behavior. 
 
 This library is currently untested on windows. That said, it's not closed off to potential support.
 
@@ -202,7 +202,7 @@ cmake --build build --parallel hce-network
 cmake --build build --parallel hce-sharedmemory
 ```
 
-`libhce.a` can be linked against by user software (it should be small, at time of writing it's sub 1 megabyte). The directories `inc/` and `loguru/` will need to be added as user code include directories.
+`hce-core` (and the optional module/network/shared-memory libraries) can be linked against by user software. The libraries are small; the directories `inc/` and `loguru/` must be added as include paths.
 
 ## Continuous Integration
 
@@ -214,7 +214,7 @@ cmake --build build --parallel hce-sharedmemory
 - **Matrix builds**: GCC + Clang × Debug + Release
 - **Unit tests**: Builds and runs `hce_ut` (GoogleTest)
 - **AddressSanitizer**: Separate job with ASan on Debug builds
-- **Validate script**: Runs the project's own `validate <compiler> basic`
+- **Validate script**: Runs the project's own `./validate <compiler> basic`
 - **Documentation**: Generates Doxygen and deploys to `gh-pages` on pushes to `main`
 - **Caching**: ccache for faster rebuilds
 - **Concurrency**: Cancels in-progress runs for the same ref
@@ -335,7 +335,7 @@ This framework employes a threadpool of `hce::scheduler`s in the `hce::threadpoo
 
 Parallel scheduling allows for potentially more usage of CPU resources, but has impared communication speed between coroutines scheduled on different threads.
 
-NOTE: The default count of threads in the `hce::threadpool` is 1, disabling parallelism. See below on how to configure the system to spawn more. Calls to `hce::threadpool::schedule()` will always function, but will only select the global scheduler if the threadpool size is `1`.
+NOTE: With the default configuration (`HCETHREADPOOLSCHEDULERCOUNT=0`) the framework chooses the thread-pool size (normally matching the number of CPU cores). Set the value to `1` at configure time or via `hce::lifecycle::config` to disable extra parallelism. Calls to `hce::threadpool::schedule()` always work; when the pool size is 1 they simply run on the global scheduler.
 
 `hce::co<T>`s can be scheduled for on some `hce::scheduler` managed by the `hce::threadpool` with `hce::threadpool::schedule()`:
 ```cpp
@@ -361,7 +361,7 @@ int main() {
 }
 ```
 
-The count of system threads managed by the `hce::threadpool` is controlled by the `hce::lifecycle::config` object optionally passed to `hce::initialize()`, in the `hce::lifecycle::config::threadpool::count` member. The default value of `hce::lifecycle::config::threadpool::count` is set by CMake configurable variable `HCETHREADPOOLSCHEDULERCOUNT` (propogating as a compiler define). The first scheduler in the `hce::threadpool` (index `0`) is always the global scheduler thread. The default value of `HCETHREADPOOLSCHEDULERCOUNT` is `1`, only spawning the global scheduler thread.
+The count of system threads managed by the `hce::threadpool` is controlled by the `hce::lifecycle::config` object optionally passed to `hce::initialize()`, in the `hce::lifecycle::config::threadpool::count` member. The default value of `hce::lifecycle::config::threadpool::count` is set by CMake configurable variable `HCETHREADPOOLSCHEDULERCOUNT` (propogating as a compiler define). The first scheduler in the `hce::threadpool` (index `0`) is always the global scheduler thread. The default value of `HCETHREADPOOLSCHEDULERCOUNT` is `0`, which causes the framework to choose a size (normally `std::thread::hardware_concurrency()`, minimum 1).
 
 If `hce::lifecycle::config::threadpool::count` is specified as `0`, the framework will decide how many threads to spawn (it enforces at least 1, and attempts to spawn an equal count of system threads as reported CPU count from `std::thread::hardware_concurrency()`), otherwise spawning exactly the number of threads as `count` specifies. Once threads are spawned during `hce::initialize()` they are never modified.
 
@@ -831,7 +831,7 @@ hello world
 $
 ```
 
-Compile examples with `make hce_ex` and execute `ex/example_002` to see a working module ([host](ex/src/example_002.cpp), [module](ex/src/example_002_shared.cpp)).
+Compile examples with `cmake --build build --target example_002` and execute `./build/ex/example_002` to see a working module ([host](ex/src/example_002.cpp), [module](ex/src/example_002_shared.cpp)).
 
 A more advanced implementation would define some shared interface between the host and module that gets initialized by the context pointer.  
 

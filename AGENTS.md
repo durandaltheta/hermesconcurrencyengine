@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project
-C++20 stackless coroutine concurrency engine (HCE). Linux-focused, CMake, MIT. Core is a small static library plus headers; optional modules for network, shared memory, and a C API (`hcec`).
+C++20 stackless coroutine concurrency engine (HCE). Linux-focused, CMake, MIT. Core is a small library (shared by default) plus headers; optional modules for network, shared memory, and a C API (`hcec`).
 
 ## Critical rules (do not violate)
 - Coroutines must return `hce::co<T>`, use only `co_await` / `co_return` (no `co_yield`).
