@@ -55,8 +55,8 @@ struct awaitable : public printable {
 
      This object is quite complex. The easiest way to understand it is to 
      realize that various blocking operations need to have an object which 
-     implement this interface, because this interface is responsible for 
-     implementating generic and safe coroutine blocking operations.
+     implement this interface, because this mechanism is responsible for 
+     implementating generic and safe coroutine AND thread blocking operations.
 
      The pure virtual functions are used within *other* functions which can be 
      considered this object's "true" API.
@@ -70,12 +70,19 @@ struct awaitable : public printable {
      it can unblock:
      - void resume()
 
+     Some mechanisms are not virtual, but still require an implementation. This 
+     is to lower the amount of virtual calls in the framework hot-path. Examples:
+     - lock() & set_lock()
+     - unlock() & set_unlock()
+     - await_policy() & set_await_policy()
+     - resume_policy() & set_resume_policy
+
      Typically, an implementation of interface doesn't need to directly 
-     implement every pure virtual function, it can inherit a sequence of partial 
-     sub-implementations. For example, implementations of `lock()`, `unlock()`
-     and the locking policies are provided by partial implementation 
-     `awaitable::lockable<INTERFACE,LOCK>`, which can be inheritted by other 
-     objects.
+     implement every pure virtual function or call every setter, it can inherit 
+     a sequence of partial sub-implementations. For example, implementations of 
+     `lock()`, `unlock()` and the locking policies are provided by partial 
+     implementation `awaitable::lockable<INTERFACE,LOCK>`, which can be 
+     inheritted by other objects.
      */
     struct interface : public printable {
         interface();
@@ -98,8 +105,11 @@ struct awaitable : public printable {
 
         static inline std::string info_name();
         std::string name() const;
+
+        /// return true if this has been co_await/thread awaited, else false
         virtual bool awaited() final;
 
+        /// called by the awaitable's await_ready()
         virtual bool await_ready() final;
 
         /// called by awaitable's await_suspend()
@@ -153,15 +163,6 @@ struct awaitable : public printable {
 
         /// set the unlock function
         void set_unlock(lockable_f l) { unlock_ = l; }
-
-        /**
-         This is called during resume() with the suspended coroutine handle, and
-         is responsible for scheduling the handle for execution. IE, the handle 
-         is ready to have its `resume()` method called.
-
-         The lock is unlocked during this call.
-         */
-        void to_destination(std::coroutine_handle<> h);
 
         /**
          @brief returns whether the operation can resume immediately or not 
