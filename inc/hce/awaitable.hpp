@@ -185,6 +185,9 @@ struct awaitable : public printable {
          */
         void set_to_destination(to_destination_f td) { to_destination_ = td; }
 
+        /// the default to_destination_f implementation
+        static void to_destination_default(void*, std::coroutine_handle<> h);
+
         /**
          @brief returns whether the operation can resume immediately or not 
 
@@ -193,6 +196,9 @@ struct awaitable : public printable {
          */
         virtual bool on_ready() = 0;
 
+        /// a function which can do on-suspend operations when passed `this`
+        typedef void(*on_suspend_f)(void*);
+
         /**
          @brief operation which needs to execute immediately prior to suspension
 
@@ -200,7 +206,16 @@ struct awaitable : public printable {
          return `false` because the awaitable has taken responsibility for 
          the coroutine handle.
          */
-        void on_suspend();
+        void on_suspend() { on_suspend_(this); }
+
+        /**
+         This typically does not need to be set in production code unless some 
+         alternative implementation is required.
+         */
+        void set_on_suspend(on_suspend_f f) { on_suspend_ = f; }
+       
+        /// the default on_suspend_f implementation
+        static void on_suspend_default(void*);
 
         /**
          @brief called when resume()ing the suspended operation.  
@@ -231,13 +246,13 @@ struct awaitable : public printable {
         bool detached();
 
     private:
-        static void to_destination_default(void*, std::coroutine_handle<> h);
 
         bool awaited_ = false;
         await::policy await_policy_ = await::policy::defer;
         resume::policy resume_policy_ = resume::policy::lock;
         lockable_f lock_ = nullptr;
         lockable_f unlock_ = nullptr; 
+        on_suspend_f on_suspend_ = &on_suspend_default;
         to_destination_f to_destination_ = &to_destination_default;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;

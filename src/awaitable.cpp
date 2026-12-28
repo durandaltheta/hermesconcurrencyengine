@@ -169,7 +169,7 @@ void hce::awaitable::interface::resume(void* m) {
     }
 }
 
-void hce::awaitable::interface::on_suspend() {
+void hce::awaitable::interface::on_suspend_default(void* v) {
     auto& tl_sch = detail::scheduler::tl_this_scheduler();
 
     /* 
@@ -179,7 +179,8 @@ void hce::awaitable::interface::on_suspend() {
      called.
      */
     if(tl_sch) {
-        this->destination_ = (void*)tl_sch;
+        auto self = (hce::awaitable::interface*)v;
+        self->destination_ = (void*)tl_sch;
     }
 }
 
