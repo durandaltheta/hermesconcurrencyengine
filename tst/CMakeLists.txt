@@ -30,6 +30,7 @@ set(HCE_UT_CORE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/latch_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/barrier_ut.cpp
     ${CMAKE_CURRENT_LIST_DIR}/counting_semaphore_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/test_comparison_helpers.hpp
     ${CMAKE_CURRENT_LIST_DIR}/comparison_ut.cpp
 )
 

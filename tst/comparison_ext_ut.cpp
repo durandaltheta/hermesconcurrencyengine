@@ -1,27 +1,11 @@
 //SPDX-License-Identifier: Apache-2.0
 //Author: Blayne Dennis 
-#include <thread>
-
-#include <chrono>
-#include <iostream>
-#include <iomanip>
-#include <cstring>
-#include <vector>
-#include <algorithm>
-#include <cmath>
-#include <array>
-#include <span>
-
-#include "hce/atomic.hpp"
-#include "hce/list.hpp"
-#include "hce/core.hpp"
-#include "hce/channel.hpp"
-#include "hce/threadpool.hpp"
 #include "hce/network.hpp"
 #include "hce/sharedmemory.hpp"
 
 #include <gtest/gtest.h>  
 #include "test_helpers.hpp"
+#include "test_comparison_helpers.hpp"
 
 //==============================================================================
 // New unified POD comparison suite
