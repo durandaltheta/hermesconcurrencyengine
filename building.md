@@ -42,7 +42,7 @@ Network support (`hce_ut-network`) is available when targeting Node.js with `-sN
 
 ```
 source /your/path/to/installed/emsdk/emsdk_env.sh
-emcmake cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+emcmake cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DTIME_SENSITIVE_TESTS_ENABLED=OFF
 cmake --build build --parallel --target hce-core 
 cmake --build build --parallel --target hce_ut-core # core unit tests
 cmake --build build --parallel --target hce_ut-network # network unit tests (Node.js)

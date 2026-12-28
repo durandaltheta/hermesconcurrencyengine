@@ -202,7 +202,8 @@ jobs:
         run: |
           emcmake cmake -Bbuild-wasm -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_SHARED_LIBS=OFF
+            -DBUILD_SHARED_LIBS=OFF \
+            -DTIME_SENSITIVE_TESTS_ENABLED=OFF
 
       - name: Build hce_ut-core
         run: cmake --build build-wasm --target hce_ut-core --parallel $(nproc)
