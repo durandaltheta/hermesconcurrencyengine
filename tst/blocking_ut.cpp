@@ -527,15 +527,6 @@ size_t block_worker_cache_size_T(const size_t cache_size) {
 }
 
 TEST(blocking, block_worker_and_block_worker_cache_size) {
-#ifdef __EMSCRIPTEN__
-    // Keep the worker count well within the Emscripten pthread pool
-    // (see -sPTHREAD_POOL_SIZE). Excess pthread_create leads to OOM.
-    const size_t expected = 2;
-    const size_t cache = 2;
-#else
-    const size_t expected = 10;
-    const size_t cache = 10;
-#endif
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<int>(cache));
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<unsigned int>(cache));
     EXPECT_EQ(expected, test::blocking::block_worker_cache_size_T<size_t>(cache));
