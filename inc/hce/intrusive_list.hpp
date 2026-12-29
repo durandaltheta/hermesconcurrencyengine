@@ -58,7 +58,7 @@ struct hook {
      This operation is O(n) in the length of the inserted chain.
      */
     void insert(self_type* other) {
-        if (!other || other == this) {
+        if(!other || other == this) {
             return;
         }
 
@@ -66,13 +66,13 @@ struct hook {
         // in a list (call erase() first if moving). Inserts the chain
         // starting at other after this hook.
         self_type* tail = other;
-        while (tail->next_) {
+        while(tail->next_) {
             tail = tail->next_;
         }
 
         other->prev_ = this;
         tail->next_ = next_;
-        if (next_) {
+        if(next_) {
             next_->prev_ = tail;
         }
         next_ = other;
@@ -84,10 +84,10 @@ struct hook {
      This operation is O(1).
      */
     void erase() {
-        if (prev_) {
+        if(prev_) {
             prev_->next_ = next_;
         }
-        if (next_) {
+        if(next_) {
             next_->prev_ = prev_;
         }
         prev_ = nullptr;
@@ -116,14 +116,14 @@ struct node : printable {
     using self_type = node<T,HOOK_COUNT>;
 
     node() {
-        for (std::size_t i = 0; i < hooks.size(); ++i) {
+        for(std::size_t i = 0; i < hooks.size(); ++i) {
             hooks[i].parent_ = this;
             hooks[i].index_ = i;
         }
     }
 
     explicit node(const T& v) : value(v) {
-        for (std::size_t i = 0; i < hooks.size(); ++i) {
+        for(std::size_t i = 0; i < hooks.size(); ++i) {
             hooks[i].parent_ = this;
             hooks[i].index_ = i;
         }
@@ -138,13 +138,18 @@ struct node : printable {
     self_type& operator=(self_type&& other) = delete;
 
     static std::string info_name() { 
-        return "hce::intrusive::node<" + type::name<T>() + "," + std::to_string(HOOK_COUNT) + ">"; 
+        return 
+            "hce::intrusive::node<" + 
+            type::name<T>() + 
+            "," + 
+            std::to_string(HOOK_COUNT) + 
+            ">"; 
     }
 
     std::string name() const { return info_name(); }
 
     void clear() {
-        for (auto& h : hooks) {
+        for(auto& h : hooks) {
             h.erase();
         }
     }
@@ -302,7 +307,7 @@ struct list : printable {
         auto it = begin();
         auto end_it = end();
 
-        while (it != end_it) {
+        while(it != end_it) {
             it = erase(it);
         }
     }
@@ -325,7 +330,8 @@ struct list : printable {
     /// push on the head of the list
     void push_front(node_type& n) {
         auto h = get_hook_(n);
-        if (head_) {
+
+        if(head_) {
             h->insert(head_);  // put old head after new hook
             head_ = h;
         } else {
@@ -336,7 +342,8 @@ struct list : printable {
     /// push on the tail of the list
     void push_back(node_type& n) {
         auto h = get_hook_(n);
-        if (tail_) {
+
+        if(tail_) {
             tail_->insert(h);  // put new hook after old tail
             tail_ = h;
         } else {
@@ -346,36 +353,41 @@ struct list : printable {
 
     /// pop from the front of the list
     void pop_front() {
-        if (empty()) return;
+        if(empty()) return;
         erase(begin());
     }
 
     /// pop from the tail of the list
     void pop_back() {
-        if (empty()) return;
+        if(empty()) return;
         erase(rbegin());
     }
 
     /// insert into the list before the given iterator
     iterator insert(const iterator& it, node_type& n) {
         auto h = get_hook_(n);
-        if (it == end()) {
+
+        if(it == end()) {
             push_back(n);
             return iterator(h);
         }
-        if (it == begin()) {
+
+        if(it == begin()) {
             push_front(n);
             return iterator(h);
         }
+
         // Insert before it by inserting after the previous hook
         auto target = it.hook();
         auto prev = target->prev();
-        if (prev) {
+
+        if(prev) {
             prev->insert(h);
         } else {
             // Should have been begin() case
             push_front(n);
         }
+
         return iterator(h);
     }
 
@@ -383,15 +395,19 @@ struct list : printable {
     reverse_iterator insert(const reverse_iterator& it, node_type& n) {
         // Simplified: convert to forward logic or implement similarly
         auto h = get_hook_(n);
-        if (it == rend()) {
+
+        if(it == rend()) {
             push_front(n);
             return reverse_iterator(h);
         }
-        if (it == rbegin()) {
+
+        if(it == rbegin()) {
             push_back(n);
             return reverse_iterator(h);
         }
+
         auto target = it.hook();
+
         // For reverse, insert after the previous in reverse sense is more complex;
         // for now support basic cases used by tests
         h->insert(target);
@@ -424,14 +440,17 @@ private:
     }
     
     hook_type* erase_(hook_type* h) {
-        if (!h) return nullptr;
+        if(!h) {
+            return nullptr;
+        }
 
         hook_type* ret = h->next();
 
-        if (head_ == h) {
+        if(head_ == h) {
             head_ = h->next();
         }
-        if (tail_ == h) {
+
+        if(tail_ == h) {
             tail_ = h->prev();
         }
 
