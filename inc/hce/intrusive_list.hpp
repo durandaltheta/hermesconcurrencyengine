@@ -39,8 +39,8 @@ struct hook {
         return type::templatize<T,HOOK_COUNT>("hce::intrusive::hook"); 
     }
 
-    std::string name() const { return hook<T>::info_name(); }
-    parent_type& parent() const { return *parent_; }
+    std::string name() const { return hook<T,HOOK_COUNT>::info_name(); }
+    parent_type* parent() const { return parent_; }
     std::size_t index() const { return index_; }
     self_type* prev() const { return prev_; }
     self_type* next() const { return next_; }
@@ -59,8 +59,8 @@ struct hook {
 
      This operation is O(n) if embedded() == true, otherwise it is O(1).
      */
-    void insert(parent_type* other) {
-        if(other != parent) {
+    void insert(self_type* other) {
+        if(other != parent_) {
             // update forwards 
             {
                 // need to find the other's tail 
@@ -145,7 +145,7 @@ struct node : printable {
         return type::templatize<T,HOOK_COUNT>("hce::intrusive::node"); 
     }
 
-    std::string name() const { return node<T>::info_name(); }
+    std::string name() const { return node<T,HOOK_COUNT>::info_name(); }
 
     void clear() {
         for(auto& h : hooks) {
@@ -173,8 +173,8 @@ struct node : printable {
  */
 template <typename T, std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
 struct list : printable {
-    using hook_type = hook<T,HOOK_COUNT>*;
-    using node_type = node<T,HOOK_COUNT>*;
+    using hook_type = hook<T,HOOK_COUNT>;
+    using node_type = node<T,HOOK_COUNT>;
 
     struct base_iterator {
         using parent_type = list<T,HOOK_COUNT,HOOK_INDEX>;
@@ -184,18 +184,18 @@ struct list : printable {
         using pointer = T*;
         using reference = T&;
 
-        reference operator*() const { return n_->parent().value; }
-        pointer operator->() const { return &n_->parent().value; }
+        reference operator*() const { return h_->parent()->value; }
+        pointer operator->() const { return &h_->parent()->value; }
 
-        bool operator==(const base_iterator& o) const { return n_ == o.n_; }
-        bool operator!=(const base_iterator& o) const { return n_ != o.n_; }
+        bool operator==(const base_iterator& o) const { return h_ == o.h_; }
+        bool operator!=(const base_iterator& o) const { return h_ != o.h_; }
 
-        hook_type hook() const { return n_; }
+        hook_type* hook() const { return h_; }
 
     protected:
-        hook_type n_ = nullptr;
+        hook_type* h_ = nullptr;
         friend struct list;
-        explicit base_iterator(node* n) : n_(n) {}
+        explicit base_iterator(hook_type* h) : h_(h) {}
     };
 
     // bi-directional iterator (node* under the hood)
@@ -210,7 +210,7 @@ struct list : printable {
         iterator() = default;
 
         iterator& operator++() {
-            n_ = n_->next();
+            h_ = h_->next();
             return *this;
         }
 
@@ -221,7 +221,7 @@ struct list : printable {
         }
 
         iterator& operator--() {
-            n_ = n_->prev();
+            h_ = h_->prev();
             return *this;
         }
 
@@ -247,7 +247,7 @@ struct list : printable {
         reverse_iterator() = default;
 
         reverse_iterator& operator++() {
-            n_ = n_->prev();
+            h_ = h_->prev();
             return *this;
         }
 
@@ -258,7 +258,7 @@ struct list : printable {
         }
 
         reverse_iterator& operator--() {
-            n_ = n_->next();
+            h_ = h_->next();
             return *this;
         }
 
@@ -270,7 +270,7 @@ struct list : printable {
 
     private:
         friend struct list;
-        explicit reverse_iterator(node* n) : base_iterator(n) {}
+        explicit reverse_iterator(hook_type* h) : base_iterator(h) {}
     };
     
     // values are typically pointers; no deep const needed
@@ -283,7 +283,9 @@ struct list : printable {
         return type::templatize<T,HOOK_COUNT,HOOK_INDEX>("hce::intrusive::list"); 
     }
 
-    std::string name() const { return list<T>::info_name(); }
+    std::string name() const { 
+        return list<T,HOOK_COUNT,HOOK_INDEX>::info_name(); 
+    }
 
     iterator begin() { return iterator(head_); }
     iterator end() { return iterator(nullptr); }
@@ -308,15 +310,23 @@ struct list : printable {
         }
     }
 
-    std::size_t size() {
+    /// return the size of the list
+    std::size_t size() const {
         return std::distance(begin(), end());
     }
 
-    bool empty() {
+    /// return the length of the list
+    std::size_t length() const {
+        return size();
+    }
+
+    /// return true if the list is empty, else false
+    bool empty() const {
         return begin() == end();
     }
 
-    void push_front(node_type n) {
+    /// push on the head of the list
+    void push_front(node_type* n) {
         if(n) {
             auto h = get_hook_(n);
 
@@ -332,7 +342,8 @@ struct list : printable {
         }
     }
 
-    void push_back(node_type n) {
+    /// push on the tail of the list
+    void push_back(node_type* n) {
         if(n) {
             auto h = get_hook_(n);
 
@@ -348,22 +359,32 @@ struct list : printable {
         }
     }
 
+    /// push on the front of the list
     void pop_front() {
         begin().hook().erase();
     }
 
+    /// push on the tail of the list
     void pop_back() {
         rbegin().hook().erase();
     }
 
-    void insert(const base_iterator& it, node_type n) {
-        it.hook().insert(get_hook_(n));
+    /// insert into the list
+    iterator insert(const iterator& it, node_type* n) {
+        insert_(it.hook(),get_hook_(n));
+        return ++it;
+    }
+
+    /// insert into the list
+    reverse_iterator insert(const reverse_iterator& it, node_type* n) {
+        insert_(it.hook(),get_hook_(n));
+        return --it;
     }
 
     /**
-     @brief erases the node from its hooked list at given index 
+     @brief erases the iterator from this list 
 
-     WARNING: if argument node_type is embedded in a different list whose index 
+     WARNING: if iterator.hook() is embedded in a different list whose index 
      collides with this one, it will be erased from *THAT* list, not this one.
      */
     iterator erase(const iterator& it) {
@@ -373,7 +394,7 @@ struct list : printable {
     /**
      @brief erases the node from its hooked list at given index 
 
-     WARNING: if argument node_type is embedded in a different list whose index 
+     WARNING: if iterator.hook() is embedded in a different list whose index 
      collides with this one, it will be erased from *THAT* list, not this one.
      */
     reverse_iterator erase(const reverse_iterator& it) {
@@ -381,11 +402,15 @@ struct list : printable {
     }
 
 private:
-    static hook_type get_hook_(node_type n) {
+    static hook_type* get_hook_(node_type* n) {
         return &n->hooks[HOOK_INDEX];
     }
+    
+    hook_type* insert_(hook_type* h, hook_type* other) {
+        h->insert(other);
+    }
 
-    hook_type erase_(hook_type h) {
+    hook_type* erase_(hook_type* h) {
         hook_type* ret = nullptr;
 
         if(h) {
@@ -405,8 +430,8 @@ private:
         return ret;
     }
 
-    hook_type head_ = nullptr;
-    hook_type tail_ = nullptr;
+    hook_type* head_ = nullptr;
+    hook_type* tail_ = nullptr;
 
     friend struct base_iterator;
     friend struct iterator;
