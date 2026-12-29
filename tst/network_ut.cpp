@@ -503,8 +503,8 @@ TEST(network, udp_connect_and_send_recv) {
            test::queue<std::string>& status) -> hce::co<void> 
         {
             auto& net = hce::service<hce::network>::get();
-            auto conn_exp = co_await net.connect(
-                {"127.0.0.1", port, hce::network::address::type_e::udp});
+            hce::network::address udp_addr{"127.0.0.1", port, hce::network::address::type_e::udp};
+            auto conn_exp = co_await net.connect(udp_addr);
 
             if(!conn_exp) {
                 status.push("connect failed: " + conn_exp.error().message());
