@@ -1,0 +1,236 @@
+#pragma once
+//SPDX-License-Identifier: MIT
+//Author: Blayne Dennis 
+
+#include <iterator>
+#include <array>
+#include <utility>
+#include <cstddef>
+
+#include "hce/utility.hpp"
+#include "hce/printable.hpp"
+#include "hce/type.hpp"
+#include "hce/alloc.hpp"
+namespace hce {
+namespace intrusive {
+namespace detail {
+
+template <typename T, std::size_t N, typename... Args, std::size_t... Is>
+constexpr std::array<T, N> make_filled_array_impl(
+        std::index_sequence<Is...>, Args&&... args) 
+{
+    // (void)Is expands the pack N times while forwarding the arguments to T's 
+    // constructor
+    return {{ ((void)Is, T(std::forward<Args>(args)...))... }};
+}
+
+template <typename T, std::size_t N, typename... Args>
+constexpr std::array<T, N> make_filled_array(Args&&... args) {
+    return make_filled_array_impl<T, N>(
+            std::make_index_sequence<N>{}, std::forward<Args>(args)...);
+}
+
+} // detail 
+
+/// forward declaration of the node
+template <typename T, std::size_t HOOK_COUNT>
+struct node;
+
+/// a hook inside the node
+template <typename T, std::size_t HOOK_COUNT>
+struct hook {
+    using parent_type = node<T,HOOK_COUNT>;
+
+    hook(parent_type& p) : parent(p) { }
+
+    /// append another node<T> to this hook
+    inline void append(parent_type* other) {
+        if(other != parent) {
+            next = other;
+
+            if(other) {
+                other->prev = parent;
+            }
+        }
+    }
+
+    /// erase from an intrusive::list<T> it is in
+    inline void erase() {
+        /// update forwards
+        if(prev) {
+            prev->next = next;
+        }
+           
+        /// update backwards
+        if(next) {
+            next->prev = prev;
+        } 
+
+        prev = nullptr;
+        next = nullptr;
+    }
+
+    parent_type& parent;
+    parent_type* prev = nullptr;
+    parent_type* next = nullptr;
+};
+
+/**
+ @brief an intrusive node 
+
+ This node can be inserted into HOOK_COUNT distinct 
+ intrusive::list<T,HOOK_INDEX>s.
+
+ Outside code must provide these objects (allocated or otherwise).
+ */
+template <typename T, std::size_t HOOK_COUNT=1>
+struct node {
+    ~node() { clear() }
+
+    inline void clear() {
+        for(auto& h : hooks) {
+            h.erase();
+        }
+    }
+
+    // this pointer can decay to T* for value, because it is the first element
+    T value = {};
+
+    // setup the std::array<hook,HOOK_COUNT>
+    constexpr auto hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
+};
+
+/**
+ @brief an intrusive list for O(1) insertion and removal 
+
+ Access all hooks in a node<T,HOOK_COUNT> by a given compile time index.
+
+ Provides no allocation, user code is completely responsible for providing memory
+ */
+template <typename T, std::size_t HOOK_COUNT, std::size_t HOOK_INDEX=0>
+intrusive_list {
+    using node_type = node<T,HOOK_COUNT>*;
+
+    // bi-directional iterator (node* under the hood)
+    struct iterator {
+        using iterator_category = std::forward_iterator_tag;
+        using value_type = T;
+        using difference_type = std::ptrdiff_t;
+        using pointer = T*;
+        using reference = T&;
+
+        iterator() = default;
+
+        reference operator*() const { return n_->value; }
+        pointer operator->() const { return &n_->value; }
+
+        iterator& operator++() {
+            n_ = n_->next;
+            return *this;
+        }
+
+        iterator operator++(int) {
+            auto tmp = *this;
+            ++*this;
+            return tmp;
+        }
+
+        iterator& operator--() {
+            n_ = n_->prev;
+            return *this;
+        }
+
+        iterator operator++(int) {
+            auto tmp = *this;
+            --*this;
+            return tmp;
+        }
+
+        bool operator==(const iterator& o) const { return n_ == o.n_; }
+        bool operator!=(const iterator& o) const { return n_ != o.n_; }
+
+        node_type node() { return n_; }
+
+    private:
+        node_type n_ = nullptr;
+        friend struct list;
+        explicit iterator(node* n) : n_(n) {}
+    };
+
+    ~list() { clear(); }
+
+    iterator begin() { return iterator(head_); }
+    iterator end() { return iterator(nullptr); }
+    const_iterator begin() const { return iterator(head_); }
+    const_iterator end() const { return iterator(nullptr); }
+    const_iterator cbegin() const { return begin(); }
+    const_iterator cend() const { return end(); }
+
+    node_type front() { return head; }
+    node_type back() { return tail; }
+
+    void push_front(node_type n) {
+        if(n) {
+            n->hooks[HOOK_INDEX].append(head);
+            head = n;
+
+            if(tail == nullptr) {
+                tail = n;
+            }
+        }
+    }
+
+    void push_back(node_type n) {
+        if(n) {
+            if(tail == nullptr) {
+                tail = n;
+            } else {
+                tail->hooks[HOOK_INDEX].append(n);
+            }
+
+            if(head == nullptr) {
+                head = n;
+            }
+        }
+    }
+
+    void clear() {
+        auto cur = head;
+
+        while(cur) {
+            auto next = cur->hooks[HOOK_INDEX].next;
+            erase(cur);
+            cur = next;
+        }
+
+        head = nullptr;
+        tail = nullptr;
+    }
+
+    /**
+     @brief erases the node from its hooked list at given index 
+
+     WARNING: if argument node_type is embedded in a different list whose index 
+     collides with this one, it will be erased from *THAT* list, not this one.
+     */
+    void erase(node_type n) {
+        if(n) {
+            if(head == n) {
+                head = n->next;
+            }
+
+            if(tail == n) {
+                tail = tail->prev;
+            }
+
+            n->hooks[HOOK_INDEX].erase();
+        }
+    }
+
+private:
+    node_type head = nullptr;
+    node_type tail = nullptr;
+};
+
+} // intrusive 
+} // hce
