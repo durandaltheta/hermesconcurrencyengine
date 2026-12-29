@@ -308,27 +308,30 @@ TEST(intrusive_list, NewAPI_MixedTypesIndependentHooks) {
 
 
 TEST(intrusive_list, ReverseInsertAtEndsAndMiddle) {
+    // Nodes must outlive the list. Intrusive list stores raw hooks;
+    // the list destructor walks them, so nodes cannot be destroyed first.
     node<int> nodes[4];
     for (int i = 0; i < 4; ++i) nodes[i].value = i + 1;
+
+    node<int> front_rev;
+    front_rev.value = 10;
+    node<int> back_rev;
+    back_rev.value = 20;
+    node<int> mid_rev;
+    mid_rev.value = 30;
 
     list<> l;
     for (int i = 0; i < 4; ++i) l.push_back(nodes[i]);
     // forward: 1 2 3 4
 
-    node<int> front_rev;
-    front_rev.value = 10;
     // insert before rend() -> front of list
     l.insert(l.rend(), front_rev);
     // forward: 10 1 2 3 4
 
-    node<int> back_rev;
-    back_rev.value = 20;
     // insert before rbegin() -> back of list
     l.insert(l.rbegin(), back_rev);
     // forward: 10 1 2 3 4 20
 
-    node<int> mid_rev;
-    mid_rev.value = 30;
     auto rit = l.rbegin();
     ++rit; // points at 4
     ++rit; // points at 3
