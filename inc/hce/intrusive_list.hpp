@@ -68,8 +68,8 @@ struct hook {
                 auto tail = cur;
 
                 while(cur) {
-                    cur = cur->next_;
                     tail = cur;
+                    cur = cur->next_;
                 }
 
                 if(tail) {
