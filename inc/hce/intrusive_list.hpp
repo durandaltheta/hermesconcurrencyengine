@@ -105,8 +105,8 @@ struct node {
     /// this pointer can decay to T* for value, because it is the first element
     T value = {};
 
-    /// setup the std::array<hook,HOOK_COUNT>
-    auto hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
+    /// array of hooks to insert/erase from intrusive::lists
+    std::array<hook,HOOK_COUNT> hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
 };
 
 /**
@@ -120,19 +120,38 @@ template <typename T, std::size_t HOOK_COUNT, std::size_t HOOK_INDEX=0>
 list {
     using node_type = node<T,HOOK_COUNT>*;
 
-    // bi-directional iterator (node* under the hood)
-    struct iterator {
+    struct base_iterator {
         using parent_type = list<T,HOOK_COUNT,HOOK_INDEX>;
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = std::bidirectional_iterator_tag;
         using value_type = T;
         using difference_type = std::ptrdiff_t;
         using pointer = T*;
         using reference = T&;
 
-        iterator() = default;
-
         reference operator*() const { return n_->value; }
         pointer operator->() const { return &n_->value; }
+
+        bool operator==(const iterator& o) const { return n_ == o.n_; }
+        bool operator!=(const iterator& o) const { return n_ != o.n_; }
+
+        node_type node() const { return n_; }
+
+    protected:
+        node_type n_ = nullptr;
+        friend struct list;
+        explicit base_iterator(node* n) : n_(n) {}
+    };
+
+    // bi-directional iterator (node* under the hood)
+    struct iterator : base_iterator {
+        using typename base_iterator::parent_type;
+        using typename base_iterator::iterator_category;
+        using typename base_iterator::value_type;
+        using typename base_iterator::difference_type;
+        using typename base_iterator::pointer;
+        using typename base_iterator::reference;
+
+        iterator() = default;
 
         iterator& operator++() {
             n_ = parent_type::get_hook_(n_)->next;
@@ -156,15 +175,46 @@ list {
             return tmp;
         }
 
-        bool operator==(const iterator& o) const { return n_ == o.n_; }
-        bool operator!=(const iterator& o) const { return n_ != o.n_; }
-
-        node_type node() { return n_; }
-
-    private:
-        node_type n_ = nullptr;
+    private
         friend struct list;
-        explicit iterator(node* n) : n_(n) {}
+        explicit iterator(node* n) : base_iterator(n) {}
+    };
+
+    struct reverse_iterator : base_iterator {
+        using typename base_iterator::parent_type;
+        using typename base_iterator::iterator_category;
+        using typename base_iterator::value_type;
+        using typename base_iterator::difference_type;
+        using typename base_iterator::pointer;
+        using typename base_iterator::reference;
+
+        reverse_iterator() = default;
+
+        reverse_iterator& operator++() {
+            n_ = parent_type::get_hook_(n_)->prev;
+            return *this;
+        }
+
+        reverse_iterator operator++(int) {
+            auto tmp = *this;
+            ++*this;
+            return tmp;
+        }
+
+        reverse_iterator& operator--() {
+            n_ = parent_type::get_hook_(n_)->next;
+            return *this;
+        }
+
+        reverse_iterator operator--(int) {
+            auto tmp = *this;
+            --*this;
+            return tmp;
+        }
+
+    private
+        friend struct list;
+        explicit reverse_iterator(node* n) : base_iterator(n) {}
     };
 
     ~list() { clear(); }
@@ -176,39 +226,18 @@ list {
     const_iterator cbegin() const { return begin(); }
     const_iterator cend() const { return end(); }
 
-    node_type front() { return head; }
-    node_type back() { return tail; }
-
-    void push_front(node_type n) {
-        if(n) {
-            n->hooks[HOOK_INDEX].append(head);
-            head = n;
-
-            if(tail == nullptr) {
-                tail = n;
-            }
-        }
-    }
-
-    void push_back(node_type n) {
-        if(n) {
-            if(tail == nullptr) {
-                tail = n;
-            } else {
-                tail->hooks[HOOK_INDEX].append(n);
-            }
-
-            if(head == nullptr) {
-                head = n;
-            }
-        }
-    }
+    reverse_iterator rbegin() { return reverse_iterator(tail_); }
+    reverse_iterator rend() { return reverse_iterator(nullptr); }
+    const_reverse_iterator begin() const { return reverse_iterator(tail_); }
+    const_reverse_iterator end() const { return reverse_iterator(nullptr); }
+    const_reverse_iterator cbegin() const { return begin(); }
+    const_reverse_iterator cend() const { return end(); }
 
     void clear() {
         auto cur = head;
 
         while(cur) {
-            auto next = get_hook_(cur).next;
+            auto next = get_hook_(cur)->next;
             erase(cur);
             cur = next;
         }
@@ -217,13 +246,43 @@ list {
         tail = nullptr;
     }
 
+    std::size_t size() {
+        return std::distance(begin(), end());
+    }
+
+    bool empty() {
+        return begin() == end();
+    }
+
+    void push_front(node_type n) {
+        get_hook_(n)->insert(begin().node());
+    }
+
+    void push_back(node_type n) {
+        get_hook_(rbegin().node())->insert(n);
+    }
+
+    void pop_front() {
+        get_hook_(begin().node())->erase();
+    }
+
+    void pop_back() {
+        get_hook_(rbegin().node())->erase();
+    }
+
+    void insert(const base_iterator& it, node_type n) {
+        get_hook_(it.node())->insert(n);
+    }
+
     /**
      @brief erases the node from its hooked list at given index 
 
      WARNING: if argument node_type is embedded in a different list whose index 
      collides with this one, it will be erased from *THAT* list, not this one.
      */
-    void erase(node_type n) {
+    void erase(const base_iterator& it) {
+        auto n = it.node();
+
         if(n) {
             if(head == n) {
                 head = n->next;
@@ -233,7 +292,7 @@ list {
                 tail = tail->prev;
             }
 
-            get_hook_(n).erase();
+            get_hook_(n)->erase();
         }
     }
 
@@ -246,6 +305,10 @@ private:
 
     node_type head = nullptr;
     node_type tail = nullptr;
+
+    friend struct base_iterator;
+    friend struct iterator;
+    friend struct reverse_iterator;
 };
 
 } // intrusive 
