@@ -43,9 +43,15 @@ struct hook {
 
     hook(parent_type& p) : parent(p) { }
 
-    /// append another node<T> to this hook
-    inline void append(parent_type* other) {
+    /// insert another node<T> after this hook
+    inline void insert(parent_type* other) {
         if(other != parent) {
+            /// update forwards
+            if(next) {
+                next->prev = other;
+            }
+
+            /// update backwards
             next = other;
 
             if(other) {
@@ -54,7 +60,7 @@ struct hook {
         }
     }
 
-    /// erase from an intrusive::list<T> it is in
+    /// erase from any intrusive::list<T> it is in
     inline void erase() {
         /// update forwards
         if(prev) {
@@ -85,19 +91,22 @@ struct hook {
  */
 template <typename T, std::size_t HOOK_COUNT=1>
 struct node {
-    ~node() { clear() }
+    ~node() { clear(); }
 
-    inline void clear() {
+    void clear() {
         for(auto& h : hooks) {
             h.erase();
         }
     }
 
-    // this pointer can decay to T* for value, because it is the first element
+    /// convenience
+    operator T() { return value; }
+
+    /// this pointer can decay to T* for value, because it is the first element
     T value = {};
 
-    // setup the std::array<hook,HOOK_COUNT>
-    constexpr auto hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
+    /// setup the std::array<hook,HOOK_COUNT>
+    auto hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
 };
 
 /**
@@ -108,11 +117,12 @@ struct node {
  Provides no allocation, user code is completely responsible for providing memory
  */
 template <typename T, std::size_t HOOK_COUNT, std::size_t HOOK_INDEX=0>
-intrusive_list {
+list {
     using node_type = node<T,HOOK_COUNT>*;
 
     // bi-directional iterator (node* under the hood)
     struct iterator {
+        using parent_type = list<T,HOOK_COUNT,HOOK_INDEX>;
         using iterator_category = std::forward_iterator_tag;
         using value_type = T;
         using difference_type = std::ptrdiff_t;
@@ -125,7 +135,7 @@ intrusive_list {
         pointer operator->() const { return &n_->value; }
 
         iterator& operator++() {
-            n_ = n_->next;
+            n_ = parent_type::get_hook_(n_)->next;
             return *this;
         }
 
@@ -136,11 +146,11 @@ intrusive_list {
         }
 
         iterator& operator--() {
-            n_ = n_->prev;
+            n_ = parent_type::get_hook_(n_)->prev;
             return *this;
         }
 
-        iterator operator++(int) {
+        iterator operator--(int) {
             auto tmp = *this;
             --*this;
             return tmp;
@@ -198,7 +208,7 @@ intrusive_list {
         auto cur = head;
 
         while(cur) {
-            auto next = cur->hooks[HOOK_INDEX].next;
+            auto next = get_hook_(cur).next;
             erase(cur);
             cur = next;
         }
@@ -223,11 +233,17 @@ intrusive_list {
                 tail = tail->prev;
             }
 
-            n->hooks[HOOK_INDEX].erase();
+            get_hook_(n).erase();
         }
     }
 
 private:
+    using hook_type = hook<T,HOOK_COUNT>*;
+
+    static hook_type get_hook_(node_type n) {
+        return n->hooks[HOOK_INDEX];
+    }
+
     node_type head = nullptr;
     node_type tail = nullptr;
 };
