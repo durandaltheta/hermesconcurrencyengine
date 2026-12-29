@@ -53,6 +53,7 @@ wasm_backend::wasm_backend(size_t thread_count)
             "wasm_backend is single-threaded; requested thread_count %zu is ignored",
             thread_count);
     }
+    pfds_.reserve(64);
 }
 
 wasm_backend::~wasm_backend() {
@@ -117,7 +118,17 @@ void wasm_backend::set_nonblocking(int fd) {
     }
 }
 
-std::unique_ptr<wasm_backend::op_node>
+wasm_backend::op_ptr
+wasm_backend::allocate_node() {
+    op_node* raw = node_pool_.allocate(1);
+    if (!raw) {
+        return nullptr;
+    }
+    new (raw) op_node();
+    return op_ptr(raw, op_deleter{&node_pool_});
+}
+
+wasm_backend::op_ptr
 wasm_backend::extract_op(op_node* node) {
     if (!node) {
         return nullptr;
@@ -136,13 +147,8 @@ wasm_backend::extract_op(op_node* node) {
             ops_by_fd_.erase(fd_it);
         }
     }
-    // Unlink from the active intrusive list before transferring ownership
-    for (auto lit = active_.begin(); lit != active_.end(); ++lit) {
-        if (&(*lit) == node) {
-            active_.erase(lit);
-            break;
-        }
-    }
+    // O(1) unlink via the intrusive hook
+    active_.erase(*node);
     auto owned = std::move(it->second);
     owned_ops_.erase(it);
     dirty_ = true;
@@ -161,7 +167,10 @@ wasm_backend::register_op(int fd,
 
     set_nonblocking(fd);
 
-    auto node = std::make_unique<op_node>();
+    auto node = allocate_node();
+    if (!node) {
+        return 0;
+    }
     node->value.id = next_id_.fetch_add(1, std::memory_order_relaxed);
     node->value.fd = fd;
     node->value.interest_ = i;
@@ -196,7 +205,7 @@ bool wasm_backend::cancel(op_id id) {
         return false;
     }
 
-    std::unique_ptr<op_node> owned;
+    op_ptr owned;
     {
         std::lock_guard<std::mutex> lk(mutex_);
         auto it = owned_ops_.find(id);
@@ -222,64 +231,68 @@ bool wasm_backend::cancel(op_id id) {
     return owned != nullptr;
 }
 
-void wasm_backend::io_thread_main() {
-    std::vector<pollfd> pfds;
-    pfds.reserve(64);
+void wasm_backend::rebuild_pfds() {
+    // Called with mutex held.
+    pfds_.clear();
 
-    while (running_) {
-        pfds.clear();
+    if (wake_pipe_[0] >= 0) {
+        pollfd pfd{};
+        pfd.fd = wake_pipe_[0];
+        pfd.events = POLLIN;
+        pfds_.push_back(pfd);
+    }
 
-        if (wake_pipe_[0] >= 0) {
-            pollfd pfd{};
-            pfd.fd = wake_pipe_[0];
-            pfd.events = POLLIN;
-            pfds.push_back(pfd);
+    for (auto it = active_.begin(); it != active_.end(); ++it) {
+        auto& data = static_cast<op_node&>(*it).value;
+        if (data.cancelled) {
+            continue;
         }
+        short events = 0;
+        auto fd_it = ops_by_fd_.find(data.fd);
+        if (fd_it != ops_by_fd_.end()) {
+            if (fd_it->second.read_op && !fd_it->second.read_op->value.cancelled)
+                events |= POLLIN;
+            if (fd_it->second.write_op && !fd_it->second.write_op->value.cancelled)
+                events |= POLLOUT;
+        }
+        if (events) {
+            pollfd pfd{};
+            pfd.fd = data.fd;
+            pfd.events = events;
+            pfds_.push_back(pfd);
+        }
+    }
+    dirty_ = false;
+}
 
+void wasm_backend::io_thread_main() {
+    while (running_) {
         {
             std::lock_guard<std::mutex> lk(mutex_);
-            for (auto it = active_.begin(); it != active_.end(); ++it) {
-                auto& data = static_cast<op_node&>(*it).value;
-                if (data.cancelled) {
-                    continue;
-                }
-                short events = 0;
-                auto fd_it = ops_by_fd_.find(data.fd);
-                if (fd_it != ops_by_fd_.end()) {
-                    if (fd_it->second.read_op && !fd_it->second.read_op->value.cancelled)
-                        events |= POLLIN;
-                    if (fd_it->second.write_op && !fd_it->second.write_op->value.cancelled)
-                        events |= POLLOUT;
-                }
-                if (events) {
-                    pollfd pfd{};
-                    pfd.fd = data.fd;
-                    pfd.events = events;
-                    pfds.push_back(pfd);
-                }
+            if (dirty_) {
+                rebuild_pfds();
             }
-            dirty_ = false;
         }
 
-        if (pfds.empty()) {
+        if (pfds_.empty()) {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
             continue;
         }
 
-        int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()),
+        int n = ::poll(pfds_.data(), static_cast<nfds_t>(pfds_.size()),
                        running_ ? -1 : 0);
         if (n < 0) {
             if (errno == EINTR) {
                 continue;
             }
-            std::vector<std::unique_ptr<op_node>> remaining;
+            std::vector<op_ptr> remaining;
             {
                 std::lock_guard<std::mutex> lk(mutex_);
                 for (auto it = owned_ops_.begin(); it != owned_ops_.end(); ) {
                     remaining.push_back(std::move(it->second));
                     it = owned_ops_.erase(it);
                 }
-                active_.clear();  // ensure unlinked before nodes are destroyed
+                active_.clear();
                 ops_by_fd_.clear();
                 dirty_ = true;
             }
@@ -296,18 +309,18 @@ void wasm_backend::io_thread_main() {
             continue;
         }
 
-        if (!pfds.empty() && pfds[0].fd == wake_pipe_[0] &&
-            (pfds[0].revents & POLLIN)) {
+        if (!pfds_.empty() && pfds_[0].fd == wake_pipe_[0] &&
+            (pfds_[0].revents & POLLIN)) {
             char buf[64];
             while (::read(wake_pipe_[0], buf, sizeof(buf)) > 0) {}
         }
 
-        std::vector<std::pair<std::unique_ptr<op_node>, short>> ready;
+        std::vector<std::pair<op_ptr, short>> ready;
 
         {
             std::lock_guard<std::mutex> lk(mutex_);
-            for (size_t i = (wake_pipe_[0] >= 0 ? 1 : 0); i < pfds.size(); ++i) {
-                const auto& pfd = pfds[i];
+            for (size_t i = (wake_pipe_[0] >= 0 ? 1 : 0); i < pfds_.size(); ++i) {
+                const auto& pfd = pfds_[i];
                 if (!pfd.revents) {
                     continue;
                 }

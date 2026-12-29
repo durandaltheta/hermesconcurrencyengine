@@ -18,6 +18,7 @@
 
 #include "hce/network/interface.hpp"
 #include "hce/intrusive_list.hpp"
+#include "hce/alloc.hpp"
 
 namespace hce {
 namespace impl {
@@ -73,6 +74,19 @@ private:
         op_node* write_op = nullptr;
     };
 
+    // Custom deleter that returns the node to the owning thread's pool.
+    struct op_deleter {
+        hce::pool_allocator<op_node>* pool = nullptr;
+        void operator()(op_node* p) const noexcept {
+            if (p && pool) {
+                p->~op_node();
+                pool->deallocate(p, 1);
+            }
+        }
+    };
+
+    using op_ptr = std::unique_ptr<op_node, op_deleter>;
+
     struct thread_state {
         int epoll_fd = -1;
         int wake_fd = -1;
@@ -80,10 +94,11 @@ private:
         std::atomic<bool> running{false};
 
         std::mutex mutex;
-        // Owns the nodes. Erasing from this map deletes the node,
-        // which automatically unlinks it from the active list.
-        std::unordered_map<hce::interface::network::backend::op_id,
-                           std::unique_ptr<op_node>> owned_ops;
+        hce::pool_allocator<op_node> node_pool{256};
+        // Owns the nodes. Erasing from this map deletes the node
+        // (via the pool deleter), which automatically unlinks it
+        // from the active list via the hook destructor.
+        std::unordered_map<hce::interface::network::backend::op_id, op_ptr> owned_ops;
         std::unordered_map<int, fd_ops> ops_by_fd;
         hce::intrusive::list<> active;
     };
@@ -96,7 +111,8 @@ private:
     // Helper: unlink and transfer ownership of a ready op out of the maps.
     // Caller must hold the mutex. The returned unique_ptr keeps the node
     // alive until the caller is done with it; destruction unlinks from active.
-    std::unique_ptr<op_node> extract_op(thread_state& ts, op_node* node);
+    op_ptr extract_op(thread_state& ts, op_node* node);
+    op_ptr allocate_node(thread_state& ts);
 
     const size_t thread_count_;
     std::vector<std::unique_ptr<thread_state>> threads_;

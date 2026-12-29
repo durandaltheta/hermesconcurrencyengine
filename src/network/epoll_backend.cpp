@@ -137,7 +137,18 @@ void epoll_backend::set_nonblocking(int fd) {
     ::fcntl(fd, F_SETFL, flags | O_NONBLOCK);
 }
 
-std::unique_ptr<epoll_backend::op_node>
+
+epoll_backend::op_ptr
+epoll_backend::allocate_node(thread_state& ts) {
+    op_node* raw = ts.node_pool.allocate(1);
+    if (!raw) {
+        return nullptr;
+    }
+    new (raw) op_node();
+    return op_ptr(raw, op_deleter{&ts.node_pool});
+}
+
+epoll_backend::op_ptr
 epoll_backend::extract_op(thread_state& ts, op_node* node) {
     if(!node) {
         return nullptr;
@@ -178,7 +189,10 @@ epoll_backend::register_op(int fd,
     set_nonblocking(fd);
 
     auto& ts = thread_for(fd);
-    auto node = std::make_unique<op_node>();
+    auto node = allocate_node(ts);
+    if (!node) {
+        return 0;
+    }
     node->value.id = next_id_.fetch_add(1, std::memory_order_relaxed);
     node->value.fd = fd;
     node->value.interest_ = i;
@@ -227,7 +241,7 @@ bool epoll_backend::cancel(hce::interface::network::backend::op_id id) {
 
     for(auto& ts_ptr : threads_) {
         auto& ts = *ts_ptr;
-        std::unique_ptr<op_node> owned;
+        op_ptr owned;
         int fd = -1;
 
         {
@@ -304,8 +318,8 @@ void epoll_backend::io_thread_main(size_t index) {
                 continue;
             }
 
-            std::unique_ptr<op_node> read_owned;
-            std::unique_ptr<op_node> write_owned;
+            op_ptr read_owned;
+            op_ptr write_owned;
             bool has_remaining = false;
 
             {
