@@ -138,7 +138,7 @@ struct node : base_node<HOOK_COUNT> {
     node(const self_type& other) = delete;
     node(self_type&& other) = delete;
 
-    virtual ~node() { }
+    ~node() { }
 
     /// static type check: true if the base_node is actually a node<T>
     static bool is(const base_node<HOOK_COUNT>& n) {
@@ -327,7 +327,7 @@ struct list {
     }
 
     /// push on the head of the list
-    void push_front(node_type& n) {
+    iterator push_front(node_type& n) {
         auto h = get_hook_(n);
         if(h->embedded()) { return; }
 
@@ -344,10 +344,11 @@ struct list {
 
         h->list_ = this;
         ++size_;
+        return iterator(h);
     }
 
     /// push on the tail of the list
-    void push_back(node_type& n) {
+    iterator push_back(node_type& n) {
         auto h = get_hook_(n);
         if(h->embedded()) { return; }
 
@@ -364,6 +365,7 @@ struct list {
 
         h->list_ = this;
         ++size_;
+        return iterator(h);
     }
 
     /// pop from the front of the list
