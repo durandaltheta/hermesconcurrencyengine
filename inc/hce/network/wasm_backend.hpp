@@ -14,6 +14,7 @@
 
 #include "hce/network/interface.hpp"
 #include "hce/thread.hpp"
+#include "hce/intrusive_list.hpp"
 
 namespace hce {
 namespace impl {
@@ -33,9 +34,13 @@ namespace network {
  Callers must cancel an operation before closing the corresponding file
  descriptor. The kernel may reuse that fd number, and a pending registration
  could otherwise complete against the wrong socket.
+
+ Operations are owned via unique_ptr and linked into an intrusive list.
+ The pollfd vector is rebuilt from the active list only when the set of
+ registrations changes (dirty flag).
  */
 struct wasm_backend : hce::interface::network::backend {
-    explicit wasm_backend(size_t thread_count = 1); // thread_count accepted for API compatibility; always 1 thread
+    explicit wasm_backend(size_t thread_count = 1);
     virtual ~wasm_backend();
 
     wasm_backend(const wasm_backend&) = delete;
@@ -50,13 +55,11 @@ struct wasm_backend : hce::interface::network::backend {
                       completion_fn complete) override;
 
     bool cancel(op_id id) override;
-
     void assign(int fd) override;
-
     size_t thread_count() const override;
 
 private:
-    struct op {
+    struct op_data {
         op_id id = 0;
         int fd = -1;
         interest interest_ = interest::read;
@@ -65,13 +68,17 @@ private:
         bool cancelled = false;
     };
 
+    using op_node = hce::intrusive::node<op_data>;
+
     struct fd_ops {
-        std::shared_ptr<op> read_op;
-        std::shared_ptr<op> write_op;
+        op_node* read_op = nullptr;
+        op_node* write_op = nullptr;
     };
 
     void io_thread_main();
     void set_nonblocking(int fd);
+
+    std::unique_ptr<op_node> extract_op(op_node* node);
 
     const size_t thread_count_;
     hce::thread thread_;
@@ -81,10 +88,11 @@ private:
     std::atomic<op_id> next_id_{1};
 
     std::mutex mutex_;
-    std::unordered_map<op_id, std::shared_ptr<op>> ops_by_id_;
+    std::unordered_map<op_id, std::unique_ptr<op_node>> owned_ops_;
     std::unordered_map<int, fd_ops> ops_by_fd_;
+    hce::intrusive::list<op_data> active_;
+    bool dirty_ = true;
 
-    // Pipe used to wake the poll loop on stop / new registration.
     int wake_pipe_[2] = {-1, -1};
 };
 
