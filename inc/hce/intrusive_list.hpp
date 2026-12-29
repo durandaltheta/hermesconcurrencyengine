@@ -341,6 +341,7 @@ struct list {
             h->prev_ = nullptr;
             h->next_ = nullptr;
         }
+
         h->list_ = this;
         ++size_;
     }
@@ -360,6 +361,7 @@ struct list {
             h->prev_ = nullptr;
             h->next_ = nullptr;
         }
+
         h->list_ = this;
         ++size_;
     }
@@ -408,7 +410,7 @@ struct list {
             h->prev_ = prev;
             h->next_ = target;
             prev->next_ = h;
-            if(target) target->prev_ = h;
+            if(target) { target->prev_ = h; }
             h->list_ = this;
             ++size_;
         } else {
@@ -453,10 +455,13 @@ struct list {
             h->prev_ = target;
             h->next_ = next;
             target->next_ = h;
-            if(next) next->prev_ = h;
+
+            if(next) { next->prev_ = h; }
+
             if(tail_ == target) {
                 tail_ = h;
             }
+
             h->list_ = this;
             ++size_;
         } else {
