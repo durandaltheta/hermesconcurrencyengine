@@ -155,8 +155,8 @@ TEST(intrusive_list, MultipleHooksIndependentLists) {
     node<int, 2> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
-    list<2, 0> list0;
-    list<2, 1> list1;
+    list<2> list0(0);
+    list<2> list1(1);
 
     for (int i = 0; i < 5; ++i) {
         list0.push_back(nodes[i]);
@@ -196,19 +196,20 @@ TEST(intrusive_list, IteratorEraseAll) {
 }
 
 TEST(intrusive_list, NodeDestructorErasesHooks) {
-    // Note: destroying a node unlinks its hooks (O(1) erase) but does not
-    // automatically update any list's head/tail pointers. Callers must
-    // erase from lists before destroying nodes, or clear the list first.
+    // Destroying a node properly unlinks its hooks from any lists
+    // (updating head/tail and size via the coupled erase path).
     list<> l;
-    node<int> n;
-    n.value = 42;
-    l.push_back(n);
-    EXPECT_EQ(l.size(), 1u);
-    EXPECT_EQ(node<int>::to(*l.begin()).value, 42);
-
-    // Explicit erase before destroy
-    l.erase(l.begin());
+    {
+        node<int> n;
+        n.value = 42;
+        l.push_back(n);
+        EXPECT_EQ(l.size(), 1u);
+        EXPECT_EQ(node<int>::to(*l.begin()).value, 42);
+        // n goes out of scope here; dtor must clean the list
+    }
     EXPECT_TRUE(l.empty());
+    EXPECT_EQ(l.size(), 0u);
+    EXPECT_EQ(l.begin(), l.end());
 }
 
 TEST(intrusive_list, InsertAtBeginAndEnd) {
@@ -282,8 +283,8 @@ TEST(intrusive_list, NewAPI_MixedTypesIndependentHooks) {
     node<double, 2> nd;
     nd.value = 3.14;
 
-    list<2, 0> l0;
-    list<2, 1> l1;
+    list<2> l0(0);
+    list<2> l1(1);
 
     l0.push_back(ni);
     l0.push_back(nd);

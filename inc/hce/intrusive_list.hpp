@@ -45,7 +45,7 @@ struct hook {
 
     std::size_t index() const { return index_; }
     parent_type* parent() const { return parent_; }
-    list_type* list() const { return list_; }
+    list_type* owning_list() const { return list_; }
     self_type* prev() const { return prev_; }
     self_type* next() const { return next_; }
 
@@ -98,10 +98,8 @@ struct base_node {
 
     void clear() {
         for(auto& h : hooks) {
-            auto l = h.list();
-
-            if(l != nullptr) {
-                l->erase(l->find(*this));
+            if(h.list_ != nullptr) {
+                h.list_->erase_(&h);
             }
         }
     }
@@ -126,15 +124,15 @@ struct node : base_node<HOOK_COUNT> {
     using self_type = node<T,HOOK_COUNT>;
 
     node() {
-        set_type_info(type_id(self_type));
+        this->set_type_info(typeid(self_type));
     }
 
     explicit node(const T& v) : value(v) { 
-        set_type_info(type_id(self_type));
+        this->set_type_info(typeid(self_type));
     }
 
     explicit node(T&& v) : value(std::move(v)) { 
-        set_type_info(type_id(self_type));
+        this->set_type_info(typeid(self_type));
     }
 
     node(const self_type& other) = delete;
@@ -144,7 +142,7 @@ struct node : base_node<HOOK_COUNT> {
 
     /// static type check: true if the base_node is actually a node<T>
     static bool is(const base_node<HOOK_COUNT>& n) {
-        return &typeid(node<T,HOOK_COUNT>) == n.type_info();
+        return typeid(node<T,HOOK_COUNT>) == n.type_info();
     }
 
     /// static cast to node<T> (unchecked; use is() first if needed)
@@ -285,8 +283,11 @@ struct list {
 
     /// construct the list with the index it will use when operating on hooks 
     /// in a node
-    list(std::size_t index = 0) : index_(index) { 
-        static_assert(index_ < HOOK_COUNT, "invalid index in hce::intrusive::list");
+    explicit list(std::size_t index = 0) : index_(index) { 
+        if(index_ >= HOOK_COUNT) {
+            // invalid; leave as 0 for safety in debug, or could abort
+            index_ = 0;
+        }
     }
 
     ~list() { clear(); }
@@ -328,25 +329,39 @@ struct list {
     /// push on the head of the list
     void push_front(node_type& n) {
         auto h = get_hook_(n);
+        if(h->embedded()) { return; }
 
         if(head_) {
-            insert_(h, head_);
+            h->next_ = head_;
+            h->prev_ = nullptr;
+            head_->prev_ = h;
             head_ = h;
         } else {
             head_ = tail_ = h;
+            h->prev_ = nullptr;
+            h->next_ = nullptr;
         }
+        h->list_ = this;
+        ++size_;
     }
 
     /// push on the tail of the list
     void push_back(node_type& n) {
         auto h = get_hook_(n);
+        if(h->embedded()) { return; }
 
         if(tail_) {
-            insert_(tail_, h);
+            h->prev_ = tail_;
+            h->next_ = nullptr;
+            tail_->next_ = h;
             tail_ = h;
         } else {
             head_ = tail_ = h;
+            h->prev_ = nullptr;
+            h->next_ = nullptr;
         }
+        h->list_ = this;
+        ++size_;
     }
 
     /// pop from the front of the list
@@ -362,14 +377,12 @@ struct list {
     }
 
     /**
-     @brief Insert the chain starting at this node after the iterator
+     @brief Insert the node before the iterator
 
-     Steals the chain from any list it may currently be in.
-     This operation is O(n) in the length of the inserted chain. 
+     If the node is already embedded in a list (same hook index), does nothing
+     and returns end().
 
-     This operation is O(1) if the user first calls erase(
-
-     Return the number of inserted nodes
+     Return iterator to the inserted node, or end() on failure.
      */
     iterator insert(const iterator& it, node_type& n) {
         auto h = get_hook_(n);
@@ -386,14 +399,19 @@ struct list {
             return iterator(h);
         }
 
-        // Insert before it by inserting after the previous hook
+        // Insert before it (after its prev)
         auto target = it.hook();
-        auto prev = target->prev();
+        auto prev = target ? target->prev() : nullptr;
 
         if(prev) {
-            insert_(prev, h);
+            // link h after prev, before target
+            h->prev_ = prev;
+            h->next_ = target;
+            prev->next_ = h;
+            if(target) target->prev_ = h;
+            h->list_ = this;
+            ++size_;
         } else {
-            // Should have been begin() case
             push_front(n);
         }
 
@@ -410,7 +428,7 @@ struct list {
      @param it  Reverse iterator before which the node is inserted.
                 rend() inserts at the front; rbegin() inserts at the back.
      @param n   Node to insert. Must not already be embedded in a list
-                that uses the same hook index (call erase_() first if moving).
+                that uses the same hook index.
      @return    Reverse iterator pointing at the newly inserted node.
      */
     reverse_iterator insert(const reverse_iterator& it, node_type& n) {
@@ -419,28 +437,28 @@ struct list {
         if(h->embedded()) { return reverse_iterator(nullptr); }
 
         if(it == rend()) {
-            // Insert before rend() == insert at front of forward list
             push_front(n);
             return reverse_iterator(h);
         }
 
         if(it == rbegin()) {
-            // Insert before rbegin() == insert at back of forward list
             push_back(n);
             return reverse_iterator(h);
         }
 
-        // Middle case: reverse order is opposite of forward order, so
-        // inserting before the reverse iterator is an insert after the
-        // pointed-to hook in the forward list.
+        // Middle: insert after the pointed-to hook in forward list
         auto target = it.hook();
         if(target) {
-            insert_(target, h);
-
-            // If we inserted after the current tail, update tail_
+            auto next = target->next();
+            h->prev_ = target;
+            h->next_ = next;
+            target->next_ = h;
+            if(next) next->prev_ = h;
             if(tail_ == target) {
                 tail_ = h;
             }
+            h->list_ = this;
+            ++size_;
         } else {
             push_front(n);
         }
@@ -448,23 +466,21 @@ struct list {
         return reverse_iterator(h);
     }
 
-    /// return a valid iterator if the node is found, else end()
+    /// return a valid iterator if the node is in this list, else end()
     iterator find(node_type& n) {
         auto h = get_hook_(n);
-
-        if(h->parent() == this) {
-            return iterator(get_hook_(n));
+        if(h->owning_list() == this) {
+            return iterator(h);
         } else {
             return iterator(nullptr);
         }
     }
 
-    /// return a valid reverse_iterator if the node is found, else end()
+    /// return a valid reverse_iterator if the node is in this list, else rend()
     reverse_iterator rfind(node_type& n) {
         auto h = get_hook_(n);
-
-        if(h->parent() == this) {
-            return reverse_iterator(get_hook_(n));
+        if(h->owning_list() == this) {
+            return reverse_iterator(h);
         } else {
             return reverse_iterator(nullptr);
         }
@@ -473,90 +489,53 @@ struct list {
     /**
      @brief erases the iterator from this list 
 
-     WARNING: if iterator.hook() is embedded in a different list whose index 
-     collides with this one, it will be erased from *THAT* list, not this one.
+     Returns the next iterator in forward order, or end().
      */
     iterator erase(const iterator& it) {
         auto h = it.hook();
-        if(!h) { return iterator(nullptr); }
+        if(!h || h->owning_list() != this) { return iterator(nullptr); }
 
-        if(h->parent() == this) {
-            return iterator(erase_(it.hook()));
-        } else {
-            return iterator(nullptr);
-        }
+        return iterator(erase_(h));
     }
     
-    /**
-     @brief erases the node from its hooked list at given index 
-
-     WARNING: if iterator.hook() is embedded in a different list whose index 
-     collides with this one, it will be erased from *THAT* list, not this one.
-     */
     /**
      @brief erases the reverse iterator from this list
 
      The returned reverse iterator points at the element that follows the
      erased one in reverse order (i.e. the previous node in forward order).
-
-     WARNING: if iterator.hook() is embedded in a different list whose index
-     collides with this one, it will be erased from *THAT* list, not this one.
      */
     reverse_iterator erase(const reverse_iterator& it) {
         auto h = it.hook();
-        if(!h) { return reverse_iterator(nullptr); }
+        if(!h || h->owning_list() != this) { return reverse_iterator(nullptr); }
 
-        if(h->parent() == this) {
-            // Next in reverse order is the previous hook in forward order
-            hook_type* next_rev = h->prev();
+        // Next in reverse order is the previous hook in forward order
+        hook_type* next_rev = h->prev();
 
-            erase_(h);
-            return reverse_iterator(next_rev);
-        } else {
-            return reverse_iterator(nullptr); 
-        }
+        erase_(h);
+        return reverse_iterator(next_rev);
+    }
+
+    /// O(1) erase of a node from this list (must be embedded via the correct hook index)
+    void erase(node_type& n) {
+        erase_(get_hook_(n));
     }
 
 private:
-    static hook_type* get_hook_(node_type& n) {
+    hook_type* get_hook_(node_type& n) {
         return &n.hooks[index_];
     }
 
-    void insert_(hook_type* lhs, hook_type* rhs) {
-        if(!rhs || rhs == lhs) {
-            return;
-        }
-            
-        ++size_;
-
-        self_type* tail = rhs;
-
-        while(tail->next_) {
-            ++size_;
-            tail = tail->next_;
-        }
-
-        rhs->prev_ = lhs;
-        tail->next_ = next_;
-
-        if(next_) {
-            next_->prev_ = tail;
-        }
-
-        lhs->next_ = rhs;
-    }
-    
     hook_type* erase_(hook_type* h) {
-        if(!h) { return nullptr; }
+        if(!h || h->list_ != this) { return nullptr; }
 
-        hook_type* ret = h->next();
+        hook_type* ret = h->next_;
 
         if(head_ == h) {
-            head_ = h->next();
+            head_ = h->next_;
         }
 
         if(tail_ == h) {
-            tail_ = h->prev();
+            tail_ = h->prev_;
         }
 
         if(h->prev_) {
@@ -569,6 +548,7 @@ private:
 
         h->prev_ = nullptr;
         h->next_ = nullptr;
+        h->list_ = nullptr;
 
         --size_;
         return ret;
@@ -579,6 +559,8 @@ private:
     hook_type* head_ = nullptr;
     hook_type* tail_ = nullptr;
 
+    template <std::size_t HC>
+    friend struct base_node;
     friend struct base_iterator;
     friend struct iterator;
     friend struct reverse_iterator;
