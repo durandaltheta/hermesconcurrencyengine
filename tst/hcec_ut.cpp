@@ -10,6 +10,7 @@
 #include "hcec/hcec-sharedmemory.h"
 #include <hce/core.hpp>
 #include <hce/lifecycle.hpp>
+#include <hce/network/epoll_backend.hpp>
 #include <hce/network.hpp>
 
 #include <atomic>
