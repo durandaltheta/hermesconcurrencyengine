@@ -8,24 +8,24 @@
 #include <cstddef>
 #include <string>
 #include <sstream>
+#include <type_info>
 
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/alloc.hpp"
 
 namespace hce {
 namespace intrusive {
 
 /// forward declaration of the node
-template <typename T, std::size_t HOOK_COUNT>
-struct node;
+template <std::size_t HOOK_COUNT>
+struct base_node;
 
 /// a hook inside the node
-template <typename T, std::size_t HOOK_COUNT>
+template <std::size_t HOOK_COUNT>
 struct hook {
-    using self_type = hook<T,HOOK_COUNT>;
-    using parent_type = node<T,HOOK_COUNT>;
+    using self_type = hook<HOOK_COUNT>;
+    using parent_type = node<HOOK_COUNT>;
 
     hook() = default;
     explicit hook(parent_type* p) : parent_(p) { }
@@ -39,12 +39,18 @@ struct hook {
     self_type& operator=(self_type&& other) = delete;
 
     static std::string info_name() { 
-        return 
-            "hce::intrusive::hook<" + 
-            type::name<T>() + 
-            "," + 
-            std::to_string(HOOK_COUNT) + 
-            ">"; 
+        struct initializer {
+            initializer() {
+                std::stringstream ss;
+                ss << "hce::intrusive::hook<" << std::to_string(HOOK_COUNT) << ">"; 
+                s = ss.str();
+            }
+
+            std::string s;
+        };
+
+        static init i;
+        return i.s;
     }
 
     std::string name() const { return info_name(); }
@@ -108,6 +114,46 @@ private:
     friend struct node<T, HOOK_COUNT>;
 };
 
+template <typename T, std::size_t HOOK_COUNT>
+struct node;
+
+/// forward declaration of the node
+template <std::size_t HOOK_COUNT>
+struct base_node : printable {
+    using self_type = base_node<HOOK_COUNT>;
+
+    base_node(const self_type& other) = delete;
+    base_node(self_type&& other) = delete;
+
+    virtual ~base_node() { clear(); }
+
+    self_type& operator=(const self_type& other) = delete;
+    self_type& operator=(self_type&& other) = delete;
+
+    virtual const std::type_info& type_info() { 
+        return typeid(base_node<HOOK_COUNT>); 
+    }
+
+    template <typename T>
+    bool is() { 
+        return typeid(node<T,HOOK_COUNT>) == this->type_info(); 
+    }
+
+    template <typename T>
+    node<T,HOOK_COUNT>& to() {
+        return static_cast<node<T,HOOK_COUNT>>(*this);
+    }
+
+    void clear() {
+        for(auto& h : hooks) {
+            h.erase();
+        }
+    }
+
+    /// array of hooks to insert/erase from intrusive::lists
+    std::array<hook<HOOK_COUNT>,HOOK_COUNT> hooks;
+};
+
 /**
  @brief an intrusive node 
 
@@ -117,7 +163,7 @@ private:
  Outside code must provide these objects (allocated or otherwise).
  */
 template <typename T, std::size_t HOOK_COUNT=1>
-struct node : printable {
+struct node : base_node<HOOK_COUNT> {
     using self_type = node<T,HOOK_COUNT>;
 
     node() {
@@ -137,33 +183,35 @@ struct node : printable {
     node(const self_type& other) = delete;
     node(self_type&& other) = delete;
 
-    virtual ~node() { clear(); }
+    virtual ~node() { }
 
     self_type& operator=(const self_type& other) = delete;
     self_type& operator=(self_type&& other) = delete;
 
     static std::string info_name() { 
         return 
-            "hce::intrusive::node<" + 
-            type::name<T>() + 
-            "," + 
-            std::to_string(HOOK_COUNT) + 
-            ">"; 
+        struct initializer {
+            initializer() {
+                std::stringstream ss;
+                ss << "hce::intrusive::node<" 
+                   << type::name<T>()
+                   << ","
+                   << std::to_string(HOOK_COUNT)
+                   << ">"; 
+                s = ss.str();
+            }
+
+            std::string s;
+        };
+
+        static init i;
+        return i.s;
     }
 
     std::string name() const { return info_name(); }
 
-    void clear() {
-        for(auto& h : hooks) {
-            h.erase();
-        }
-    }
-
-    /// this pointer can decay to T* for value, because it is the first element
+    // the underlying value
     T value = {};
-
-    /// array of hooks to insert/erase from intrusive::lists
-    std::array<hook<T,HOOK_COUNT>,HOOK_COUNT> hooks;
 };
 
 /**
@@ -177,21 +225,21 @@ struct node : printable {
  Provides no allocation, user code is completely responsible for providing 
  and maintaining the lifecycle for valid memory.
  */
-template <typename T, std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
+template <std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
 struct list : printable {
-    using hook_type = hook<T,HOOK_COUNT>;
-    using node_type = node<T,HOOK_COUNT>;
+    using hook_type = hook<HOOK_COUNT>;
+    using node_type = base_node<HOOK_COUNT>;
 
     struct base_iterator {
-        using parent_type = list<T,HOOK_COUNT,HOOK_INDEX>;
+        using parent_type = list<HOOK_COUNT,HOOK_INDEX>;
         using iterator_category = std::bidirectional_iterator_tag;
-        using value_type = T;
+        using value_type = node_type;
         using difference_type = std::ptrdiff_t;
-        using pointer = T*;
-        using reference = T&;
+        using pointer = node_type*;
+        using reference = node_type&;
 
-        reference operator*() const { return this->h_->parent()->value; }
-        pointer operator->() const { return &this->h_->parent()->value; }
+        reference operator*() const { return *(this->h_->parent()); }
+        pointer operator->() const { return this->h_->parent(); }
 
         bool operator==(const base_iterator& o) const { return this->h_ == o.h_; }
         bool operator!=(const base_iterator& o) const { return this->h_ != o.h_; }
@@ -286,8 +334,21 @@ struct list : printable {
     virtual ~list() { clear(); }
 
     static std::string info_name() { 
-        return "hce::intrusive::list<" + type::name<T>() + "," + 
-               std::to_string(HOOK_COUNT) + "," + std::to_string(HOOK_INDEX) + ">"; 
+        struct initializer {
+            initializer() {
+                std::stringstream ss;
+                ss << "hce::intrusive::list<" 
+                   << std::to_string(HOOK_COUNT) 
+                   << "," 
+                   << std::to_string(HOOK_INDEX) + ">"; 
+                s = ss.str();
+            }
+
+            std::string s;
+        };
+
+        static init i;
+        return i.s;
     }
 
     std::string name() const { 
