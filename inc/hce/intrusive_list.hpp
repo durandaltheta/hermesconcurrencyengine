@@ -39,7 +39,12 @@ struct hook {
     self_type& operator=(self_type&& other) = delete;
 
     static std::string info_name() { 
-        return "hce::intrusive::hook<" + type::name<T>() + "," + std::to_string(HOOK_COUNT) + ">"; 
+        return 
+            "hce::intrusive::hook<" + 
+            type::name<T>() + 
+            "," + 
+            std::to_string(HOOK_COUNT) + 
+            ">"; 
     }
 
     std::string name() const { return info_name(); }
