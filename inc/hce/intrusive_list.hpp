@@ -329,7 +329,7 @@ struct list {
     /// push on the head of the list
     iterator push_front(node_type& n) {
         auto h = get_hook_(n);
-        if(h->embedded()) { return; }
+        if(h->embedded()) { return iterator(nullptr); }
 
         if(head_) {
             h->next_ = head_;
@@ -350,7 +350,7 @@ struct list {
     /// push on the tail of the list
     iterator push_back(node_type& n) {
         auto h = get_hook_(n);
-        if(h->embedded()) { return; }
+        if(h->embedded()) { return iterator(nullptr); }
 
         if(tail_) {
             h->prev_ = tail_;
