@@ -144,14 +144,8 @@ struct base_node : printable {
         return typeid(base_node<HOOK_COUNT>); 
     }
 
-    template <typename T>
-    bool is() { 
-        return typeid(node<T,HOOK_COUNT>) == this->type_info(); 
-    }
-
-    template <typename T>
-    node<T,HOOK_COUNT>& to() {
-        return static_cast<node<T,HOOK_COUNT>&>(*this);
+    virtual const std::type_info& type_info() const { 
+        return typeid(base_node<HOOK_COUNT>); 
     }
 
     void clear() {
@@ -199,6 +193,24 @@ struct node : base_node<HOOK_COUNT> {
         return typeid(node<T,HOOK_COUNT>); 
     }
 
+    const std::type_info& type_info() const override { 
+        return typeid(node<T,HOOK_COUNT>); 
+    }
+
+    /// static type check: true if the base_node is actually a node<T>
+    static bool is(const base_node<HOOK_COUNT>& n) {
+        return typeid(node<T,HOOK_COUNT>) == n.type_info();
+    }
+
+    /// static cast to node<T> (unchecked; use is() first if needed)
+    static node<T,HOOK_COUNT>& to(base_node<HOOK_COUNT>& n) {
+        return static_cast<node<T,HOOK_COUNT>&>(n);
+    }
+
+    static const node<T,HOOK_COUNT>& to(const base_node<HOOK_COUNT>& n) {
+        return static_cast<const node<T,HOOK_COUNT>&>(n);
+    }
+
     self_type& operator=(const self_type& other) = delete;
     self_type& operator=(self_type&& other) = delete;
 
@@ -239,7 +251,7 @@ struct node : base_node<HOOK_COUNT> {
  and maintaining the lifecycle for valid memory.
 
  The list is untyped with respect to the value; it operates on base_node.
- Use node<T> for typed values and cast via to<T>() when needed.
+ Use node<T>::is() / node<T>::to() for typed access.
  */
 template <std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
 struct list : printable {

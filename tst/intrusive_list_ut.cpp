@@ -28,7 +28,7 @@ TEST(intrusive_list, PushBackFiveElements) {
     EXPECT_EQ(l.size(), 5u);
 
     std::vector<int> got;
-    for (auto& v : l) got.push_back(v.to<int>().value);
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
     EXPECT_EQ(got, (std::vector<int>{1, 2, 3, 4, 5}));
 }
 
@@ -43,7 +43,7 @@ TEST(intrusive_list, PushFrontFiveElements) {
 
     EXPECT_EQ(l.size(), 5u);
     std::vector<int> got;
-    for (auto& v : l) got.push_back(v.to<int>().value);
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
     EXPECT_EQ(got, (std::vector<int>{1, 2, 3, 4, 5}));
 }
 
@@ -56,7 +56,7 @@ TEST(intrusive_list, ReverseIterationFiveElements) {
 
     std::vector<int> got;
     for (auto it = l.rbegin(); it != l.rend(); ++it) {
-        got.push_back(it->to<int>().value);
+        got.push_back(node<int>::to(*it).value);
     }
     EXPECT_EQ(got, (std::vector<int>{5, 4, 3, 2, 1}));
 }
@@ -70,16 +70,16 @@ TEST(intrusive_list, PopFrontAndPopBack) {
 
     l.pop_front();
     EXPECT_EQ(l.size(), 4u);
-    EXPECT_EQ(l.begin()->to<int>().value, 2);
+    EXPECT_EQ(node<int>::to(*l.begin()).value, 2);
 
     l.pop_back();
     EXPECT_EQ(l.size(), 3u);
-    EXPECT_EQ(l.rbegin()->to<int>().value, 4);
+    EXPECT_EQ(node<int>::to(*l.rbegin()).value, 4);
 
     l.pop_front();
     l.pop_back();
     EXPECT_EQ(l.size(), 1u);
-    EXPECT_EQ(l.begin()->to<int>().value, 3);
+    EXPECT_EQ(node<int>::to(*l.begin()).value, 3);
 
     l.pop_front();
     EXPECT_TRUE(l.empty());
@@ -101,7 +101,7 @@ TEST(intrusive_list, InsertInMiddle) {
 
     EXPECT_EQ(l.size(), 5u);
     std::vector<int> got;
-    for (auto& v : l) got.push_back(v.to<int>().value);
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
     EXPECT_EQ(got, (std::vector<int>{1, 2, 99, 3, 4}));
 }
 
@@ -116,12 +116,12 @@ TEST(intrusive_list, EraseMiddleAndEnds) {
     auto it = l.begin();
     ++it; ++it;
     it = l.erase(it);
-    EXPECT_EQ(it->to<int>().value, 4);
+    EXPECT_EQ(node<int>::to(*it).value, 4);
     EXPECT_EQ(l.size(), 4u);
 
     // Erase front
     it = l.erase(l.begin());
-    EXPECT_EQ(it->to<int>().value, 2);
+    EXPECT_EQ(node<int>::to(*it).value, 2);
     EXPECT_EQ(l.size(), 3u);
 
     // Erase back via reverse
@@ -130,7 +130,7 @@ TEST(intrusive_list, EraseMiddleAndEnds) {
     EXPECT_EQ(l.size(), 2u);
 
     std::vector<int> got;
-    for (auto& v : l) got.push_back(v.to<int>().value);
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
     EXPECT_EQ(got, (std::vector<int>{2, 4}));
 }
 
@@ -167,8 +167,8 @@ TEST(intrusive_list, MultipleHooksIndependentLists) {
     EXPECT_EQ(list1.size(), 5u);
 
     std::vector<int> got0, got1;
-    for (auto& v : list0) got0.push_back(v.to<int>().value);
-    for (auto& v : list1) got1.push_back(v.to<int>().value);
+    for (auto& v : list0) got0.push_back(node<int, 2>::to(v).value);
+    for (auto& v : list1) got1.push_back(node<int, 2>::to(v).value);
 
     EXPECT_EQ(got0, (std::vector<int>{1, 2, 3, 4, 5}));
     EXPECT_EQ(got1, (std::vector<int>{5, 4, 3, 2, 1}));
@@ -177,7 +177,7 @@ TEST(intrusive_list, MultipleHooksIndependentLists) {
     list0.pop_front();
     EXPECT_EQ(list0.size(), 4u);
     EXPECT_EQ(list1.size(), 5u);
-    EXPECT_EQ(list1.begin()->to<int>().value, 5);
+    EXPECT_EQ((node<int, 2>::to(*list1.begin()).value), 5);
 }
 
 TEST(intrusive_list, IteratorEraseAll) {
@@ -204,7 +204,7 @@ TEST(intrusive_list, NodeDestructorErasesHooks) {
     n.value = 42;
     l.push_back(n);
     EXPECT_EQ(l.size(), 1u);
-    EXPECT_EQ(l.begin()->to<int>().value, 42);
+    EXPECT_EQ(node<int>::to(*l.begin()).value, 42);
 
     // Explicit erase before destroy
     l.erase(l.begin());
@@ -226,7 +226,7 @@ TEST(intrusive_list, InsertAtBeginAndEnd) {
 
     EXPECT_EQ(l.size(), 5u);
     std::vector<int> got;
-    for (auto& v : l) got.push_back(v.to<int>().value);
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
     EXPECT_EQ(got, (std::vector<int>{0, 1, 2, 3, 4}));
 }
 
@@ -250,13 +250,13 @@ TEST(intrusive_list, NewAPI_TypedAccessAndIs) {
     EXPECT_EQ(l.size(), 2u);
 
     auto it = l.begin();
-    EXPECT_TRUE(it->is<int>());
-    EXPECT_FALSE(it->is<std::string>());
-    EXPECT_EQ(it->to<int>().value, 7);
+    EXPECT_TRUE(node<int>::is(*it));
+    EXPECT_FALSE(node<std::string>::is(*it));
+    EXPECT_EQ(node<int>::to(*it).value, 7);
 
     ++it;
-    EXPECT_TRUE(it->is<std::string>());
-    EXPECT_EQ(it->to<std::string>().value, "hello");
+    EXPECT_TRUE(node<std::string>::is(*it));
+    EXPECT_EQ(node<std::string>::to(*it).value, "hello");
 }
 
 TEST(intrusive_list, NewAPI_EraseByNodeReference) {
@@ -270,7 +270,7 @@ TEST(intrusive_list, NewAPI_EraseByNodeReference) {
 
     l.erase(n1);  // O(1) erase by node ref
     EXPECT_EQ(l.size(), 1u);
-    EXPECT_EQ(l.begin()->to<int>().value, 2);
+    EXPECT_EQ(node<int>::to(*l.begin()).value, 2);
 
     l.erase(n2);
     EXPECT_TRUE(l.empty());
@@ -295,14 +295,14 @@ TEST(intrusive_list, NewAPI_MixedTypesIndependentHooks) {
 
     // l0: int then double
     auto it0 = l0.begin();
-    EXPECT_EQ(it0->to<int>().value, 42);
+    EXPECT_EQ((node<int, 2>::to(*it0).value), 42);
     ++it0;
-    EXPECT_EQ(it0->to<double>().value, 3.14);
+    EXPECT_EQ((node<double, 2>::to(*it0).value), 3.14);
 
     // erase from one list doesn't affect the other
     l0.erase(ni);
     EXPECT_EQ(l0.size(), 1u);
     EXPECT_EQ(l1.size(), 2u);
-    EXPECT_EQ(l1.begin()->to<int>().value, 42);
+    EXPECT_EQ((node<int, 2>::to(*l1.begin()).value), 42);
 }
 
