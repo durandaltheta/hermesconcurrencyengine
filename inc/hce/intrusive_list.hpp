@@ -11,6 +11,7 @@
 #include "hce/printable.hpp"
 #include "hce/type.hpp"
 #include "hce/alloc.hpp"
+
 namespace hce {
 namespace intrusive {
 
@@ -29,15 +30,20 @@ struct hook {
     hook(const self_type& other) = delete;
     hook(self_type&& other) = delete;
 
-    ~hook() { erase(); }
+    virtual ~hook() { erase(); }
 
     self_type& operator=(const self_type& other) = delete;
     self_type& operator=(self_type&& other) = delete;
 
-    parent_type& parent() { return *parent_; }
-    std::size_t index() { return index_; }
-    self_type* prev() { return prev_; }
-    self_type* next() { return next_; }
+    static std::string info_name() { 
+        return type::templatize<T,HOOK_COUNT>("hce::intrusive::hook"); 
+    }
+
+    std::string name() const { return hook<T>::info_name(); }
+    parent_type& parent() const { return *parent_; }
+    std::size_t index() const { return index_; }
+    self_type* prev() const { return prev_; }
+    self_type* next() const { return next_; }
 
     /// return true if embedded in a list, else false
     bool embedded() { return prev_ || next_; }
@@ -46,14 +52,16 @@ struct hook {
      @brief insert another list of node<T,HOOK_COUNT>s after this hook 
 
      This will steal any other nodes at a given hook index that this hook is in 
-     a list with. This operation is O(n).
+     a list with. 
 
      If this stealing behavior is not desired, first erase() this hook before 
-     insert()ing it somewhere.
+     insert()ing it somewhere. 
+
+     This operation is O(n) if embedded() == true, otherwise it is O(1).
      */
-    inline void insert(parent_type* other) {
+    void insert(parent_type* other) {
         if(other != parent) {
-            // update backwards
+            // update forwards 
             {
                 // need to find the other's tail 
                 auto cur = other;
@@ -72,20 +80,25 @@ struct hook {
                 next_ = other;
             }
 
+            // update backwards
             if(other) {
                 other->prev_ = parent_;
             }
         }
     }
 
-    /// erase from any intrusive::list<T> it is in
-    inline void erase() {
-        // update forwards
+    /**
+     @brief erase from any intrusive::list<T> it is embedded in 
+
+     This operation is O(1)
+     */
+    void erase() {
+        // update backwards 
         if(prev_) {
             prev_->next_ = next_;
         }
            
-        // update backwards
+        // update forwards 
         if(next_) {
             next_->prev_ = prev_;
         } 
@@ -110,7 +123,7 @@ private:
  Outside code must provide these objects (allocated or otherwise).
  */
 template <typename T, std::size_t HOOK_COUNT=1>
-struct node {
+struct node : printable {
     using self_type = node<T,HOOK_COUNT>;
 
     node() {
@@ -123,10 +136,16 @@ struct node {
     node(const self_type& other) = delete;
     node(self_type&& other) = delete;
 
-    ~node() { clear(); }
+    virtual ~node() { clear(); }
 
     self_type& operator=(const self_type& other) = delete;
     self_type& operator=(self_type&& other) = delete;
+
+    static std::string info_name() { 
+        return type::templatize<T,HOOK_COUNT>("hce::intrusive::node"); 
+    }
+
+    std::string name() const { return node<T>::info_name(); }
 
     void clear() {
         for(auto& h : hooks) {
@@ -144,12 +163,16 @@ struct node {
 /**
  @brief an intrusive list for O(1) insertion and removal 
 
- Access all hooks in a node<T,HOOK_COUNT> by a given compile time index.
+ hce::intrusive::lists allow for embedding hce::intrusive::nodes with an 
+ arbitrary count of hooks that lists can be built out of. Each 
+ hce::intrusive::list is assigned a particular hook index it will use on 
+ argument nodes.
 
- Provides no allocation, user code is completely responsible for providing memory
+ Provides no allocation, user code is completely responsible for providing 
+ and maintaining the lifecycle for valid memory.
  */
 template <typename T, std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
-struct list {
+struct list : printable {
     using hook_type = hook<T,HOOK_COUNT>*;
     using node_type = node<T,HOOK_COUNT>*;
 
@@ -254,7 +277,13 @@ struct list {
     using const_iterator = iterator; 
     using const_reverse_iterator = reverse_iterator; 
 
-    ~list() { clear(); }
+    virtual ~list() { clear(); }
+
+    static std::string info_name() { 
+        return type::templatize<T,HOOK_COUNT,HOOK_INDEX>("hce::intrusive::list"); 
+    }
+
+    std::string name() const { return list<T>::info_name(); }
 
     iterator begin() { return iterator(head_); }
     iterator end() { return iterator(nullptr); }
@@ -352,13 +381,11 @@ struct list {
     }
 
 private:
-    using hook_type = hook<T,HOOK_COUNT>;
-
-    static hook_type* get_hook_(node_type n) {
+    static hook_type get_hook_(node_type n) {
         return &n->hooks[HOOK_INDEX];
     }
 
-    hook_type* erase_(hook_type* h) {
+    hook_type erase_(hook_type h) {
         hook_type* ret = nullptr;
 
         if(h) {

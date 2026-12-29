@@ -46,7 +46,7 @@ namespace hce {
  synchronization cost of frequent allocations/deallocations. 
  */
 template <typename T, typename Allocator = hce::pool_allocator<T>>
-struct list : public printable {
+struct list : printable {
     using value_type = T;
 
     // element in the list
@@ -65,7 +65,6 @@ struct list : public printable {
         T value;
         node* next;
     };
-
 
     // forward iterator (node* under the hood)
     struct iterator {
