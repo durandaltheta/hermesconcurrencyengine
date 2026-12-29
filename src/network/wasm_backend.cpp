@@ -136,6 +136,13 @@ wasm_backend::extract_op(op_node* node) {
             ops_by_fd_.erase(fd_it);
         }
     }
+    // Unlink from the active intrusive list before transferring ownership
+    for (auto lit = active_.begin(); lit != active_.end(); ++lit) {
+        if (&(*lit) == &node->value) {
+            active_.erase(lit);
+            break;
+        }
+    }
     auto owned = std::move(it->second);
     owned_ops_.erase(it);
     dirty_ = true;
