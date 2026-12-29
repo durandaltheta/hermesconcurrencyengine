@@ -439,6 +439,11 @@ struct list : printable {
         return reverse_iterator(erase_(it.hook()));
     }
 
+    /// O(1) erase of a node from this list (must be embedded via the correct hook index)
+    void erase(node_type& n) {
+        erase_(get_hook_(n));
+    }
+
 private:
     static hook_type* get_hook_(node_type& n) {
         return &n.hooks[HOOK_INDEX];

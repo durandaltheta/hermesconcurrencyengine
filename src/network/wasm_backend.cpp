@@ -279,6 +279,7 @@ void wasm_backend::io_thread_main() {
                     remaining.push_back(std::move(it->second));
                     it = owned_ops_.erase(it);
                 }
+                active_.clear();  // ensure unlinked before nodes are destroyed
                 ops_by_fd_.clear();
                 dirty_ = true;
             }

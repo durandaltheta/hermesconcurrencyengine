@@ -156,6 +156,10 @@ epoll_backend::extract_op(thread_state& ts, op_node* node) {
             ts.ops_by_fd.erase(fd_it);
         }
     }
+    // Unlink from active list while mutex is held, before transferring ownership.
+    // Otherwise the node can be destroyed on another path while still linked,
+    // racing with concurrent push_back/insert.
+    ts.active.erase(*node);
     auto owned = std::move(it->second);
     ts.owned_ops.erase(it);
     return owned;
