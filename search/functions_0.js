@@ -9,7 +9,7 @@ var searchData=
   ['arrive_6',['arrive',['../structhce_1_1barrier.html#ad25aef12e685b0aec8a3de2058f3a6fa',1,'hce::barrier']]],
   ['arrive_5fand_5fdrop_7',['arrive_and_drop',['../structhce_1_1barrier.html#ab51dc0138f7788c80f102c87488fafb3',1,'hce::barrier']]],
   ['arrive_5fand_5fwait_8',['arrive_and_wait',['../structhce_1_1barrier.html#a1c932ca8cd3bbca3c99dde86b74d83df',1,'hce::barrier::arrive_and_wait()'],['../structhce_1_1latch.html#a62af10efd7d15e24d7973a138300bf76',1,'hce::latch::arrive_and_wait()']]],
-  ['assign_9',['assign',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e',1,'hce::impl::network::epoll_backend::assign()'],['../structhce_1_1interface_1_1network_1_1backend.html#a9377e92f2dcebac85f89642868526f38',1,'hce::interface::network::backend::assign()']]],
+  ['assign_9',['assign',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e',1,'hce::impl::network::epoll_backend::assign()'],['../structhce_1_1interface_1_1network_1_1backend.html#a9377e92f2dcebac85f89642868526f38',1,'hce::interface::network::backend::assign()'],['../structhce_1_1impl_1_1network_1_1wasm__backend.html#af7d4594092f9d475793526e51dbff7da',1,'hce::impl::network::wasm_backend::assign()']]],
   ['audit_5fpaused_10',['audit_paused',['../structhce_1_1threadpool.html#a4392e37f0f0ab72eae18f0633f6ef228',1,'hce::threadpool']]],
   ['available_11',['available',['../structhce_1_1pool__allocator.html#a553a029731024c88c782440976e46d3d',1,'hce::pool_allocator::available()'],['../structhce_1_1slab__allocator.html#ac5d9d1ea01dd07d07260dc7f4187e85a',1,'hce::slab_allocator::available()']]],
   ['await_12',['await',['../structhce_1_1scope.html#ae1d4e11484443b729527bb3ab8a35bf5',1,'hce::scope']]],

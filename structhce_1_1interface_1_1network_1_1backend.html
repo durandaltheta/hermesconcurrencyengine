@@ -87,17 +87,20 @@ Inheritance diagram for hce::interface::network::backend:</div>
 <div class="dyncontent">
 <div class="center"><img src="structhce_1_1interface_1_1network_1_1backend__inherit__graph.png" border="0" usemap="#ahce_1_1interface_1_1network_1_1backend_inherit__map" loading="lazy" alt="Inheritance graph"/></div>
 <map name="ahce_1_1interface_1_1network_1_1backend_inherit__map" id="ahce_1_1interface_1_1network_1_1backend_inherit__map">
-<area shape="rect" title=" " alt="" coords="5,5,177,50"/>
-<area shape="rect" href="structhce_1_1impl_1_1network_1_1epoll__backend.html" title="Multi&#45;threaded edge&#45;triggered epoll backend." alt="" coords="20,98,162,143"/>
-<area shape="poly" title=" " alt="" coords="93,64,94,99,88,97,89,68"/>
+<area shape="rect" title=" " alt="" coords="74,5,245,50"/>
+<area shape="rect" href="structhce_1_1impl_1_1network_1_1epoll__backend.html" title="Multi&#45;threaded edge&#45;triggered epoll backend." alt="" coords="5,98,148,143"/>
+<area shape="poly" title=" " alt="" coords="132,60,98,100,94,96,127,63"/>
+<area shape="rect" href="structhce_1_1impl_1_1network_1_1wasm__backend.html" title="Single&#45;threaded poll&#45;based network backend for WASM / Emscripten." alt="" coords="172,98,314,143"/>
+<area shape="poly" title=" " alt="" coords="190,59,226,98,221,98,188,64"/>
 </map>
 <center><span class="legend">[<a href="graph_legend.html">legend</a>]</span></center></div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
-<tr class="memitem:a46502000ced700b583a8d19ea79b8716" id="r_a46502000ced700b583a8d19ea79b8716"><td class="memItemLeft" align="right" valign="top"><a id="a46502000ced700b583a8d19ea79b8716" name="a46502000ced700b583a8d19ea79b8716"></a>enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a46502000ced700b583a8d19ea79b8716">interest</a> : uint32_t { <b>read</b> = EPOLLIN
-, <b>write</b> = EPOLLOUT
-, <b>both</b> = EPOLLIN | EPOLLOUT
+<tr class="memitem:a46502000ced700b583a8d19ea79b8716" id="r_a46502000ced700b583a8d19ea79b8716"><td class="memItemLeft" align="right" valign="top"><a id="a46502000ced700b583a8d19ea79b8716" name="a46502000ced700b583a8d19ea79b8716"></a>enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a46502000ced700b583a8d19ea79b8716">interest</a> : uint32_t { <b>none</b> = 0
+, <b>read</b> = 1
+, <b>write</b> = 2
+, <b>both</b> = 3
  }</td></tr>
 <tr class="memdesc:a46502000ced700b583a8d19ea79b8716"><td class="mdescLeft">&#160;</td><td class="mdescRight">Interest mask for a registered operation. <br /></td></tr>
 <tr class="memitem:af7fb4be120a2edf2abd19e2e59af8c94" id="r_af7fb4be120a2edf2abd19e2e59af8c94"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af7fb4be120a2edf2abd19e2e59af8c94">completion_fn</a></td></tr>
@@ -143,7 +146,7 @@ Public Member Functions</h2></td></tr>
   <table class="params">
     <tr><td class="paramname">fd</td><td>The file descriptor that became ready. </td></tr>
     <tr><td class="paramname">ec</td><td>Error code (success if empty). </td></tr>
-    <tr><td class="paramname">events</td><td>Raw epoll events that fired. </td></tr>
+    <tr><td class="paramname">events</td><td>Raw readiness events that fired (backend-specific bitflags). </td></tr>
     <tr><td class="paramname">user</td><td>User data supplied at registration. </td></tr>
   </table>
   </dd>
@@ -178,7 +181,7 @@ Public Member Functions</h2></td></tr>
 <p>Assign a file descriptor to an IO thread (for affinity). </p>
 <p>Normally called automatically on first registration. Exposed so the caller can force affinity before the first operation if desired. </p>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae9757149a9ac9bdf09631bd646bf012e">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#af7d4594092f9d475793526e51dbff7da">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>
@@ -208,7 +211,7 @@ Public Member Functions</h2></td></tr>
 <p>Cancel a previously registered operation. </p>
 <p>If the operation has not yet completed, its completion will be invoked with an operation_canceled error. </p>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a1e9452f9539315acd5f90e30132baa76">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>
@@ -262,7 +265,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Operation id that can be used for cancellation, or 0 on failure. </dd></dl>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad4605eec535edba6a0d33e4210431f19">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a16595b091407b88b938918ddbd91ba70">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>
@@ -291,7 +294,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Start the IO threads. Safe to call once. </p>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ae4a16a296895f0f968e9ec5e8d1d8056">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a690d0758360818e192f4dede5d3e99da">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>
@@ -320,7 +323,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Stop the IO threads and wait for them to exit. </p>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#ad9a9fe22884d84a603a21e77544ec9b5">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a4d433a5dae6765e075ff233a88aa1391">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>
@@ -348,7 +351,7 @@ Public Member Functions</h2></td></tr>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>Number of IO threads. </dd></dl>
 
-<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">hce::impl::network::epoll_backend</a>.</p>
+<p>Implemented in <a class="el" href="structhce_1_1impl_1_1network_1_1epoll__backend.html#a2c2559f08891a7b6ff3fed80dbefa46d">hce::impl::network::epoll_backend</a>, and <a class="el" href="structhce_1_1impl_1_1network_1_1wasm__backend.html#ae90f763f304ea00c621c57833775b022">hce::impl::network::wasm_backend</a>.</p>
 
 </div>
 </div>

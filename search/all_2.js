@@ -2,7 +2,7 @@ var searchData=
 [
   ['callable_5fto_5fstring_0',['callable_to_string',['../structhce_1_1logger.html#a2cfe1761a19d3e3cd7a62326837eec5b',1,'hce::logger']]],
   ['calls_1',['Calls',['../index.html#autotoc_md22',1,'Thread Blocking Calls'],['../index.html#autotoc_md23',1,'Thread Non-Blocking Calls']]],
-  ['cancel_2',['cancel',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d',1,'hce::impl::network::epoll_backend::cancel()'],['../structhce_1_1interface_1_1network_1_1backend.html#a7021c18a44498eebf1c6dc63233f3539',1,'hce::interface::network::backend::cancel()'],['../structhce_1_1timer.html#ae19d0af7f58793c7dae3ac55e7c5229b',1,'hce::timer::cancel()']]],
+  ['cancel_2',['cancel',['../structhce_1_1impl_1_1network_1_1epoll__backend.html#a69346ad0df3b7274116740fc88b63e4d',1,'hce::impl::network::epoll_backend::cancel()'],['../structhce_1_1interface_1_1network_1_1backend.html#a7021c18a44498eebf1c6dc63233f3539',1,'hce::interface::network::backend::cancel()'],['../structhce_1_1impl_1_1network_1_1wasm__backend.html#a1e9452f9539315acd5f90e30132baa76',1,'hce::impl::network::wasm_backend::cancel()'],['../structhce_1_1timer.html#ae19d0af7f58793c7dae3ac55e7c5229b',1,'hce::timer::cancel()']]],
   ['cannot_5fcall_5fop_5ftwice_3',['cannot_call_op_twice',['../structhce_1_1transfer_1_1cannot__call__op__twice.html',1,'hce::transfer']]],
   ['chan_4',['chan',['../structhce_1_1chan.html',1,'hce']]],
   ['chan_3c_20result_20_3e_5',['chan&lt; result &gt;',['../structhce_1_1chan.html',1,'hce']]],

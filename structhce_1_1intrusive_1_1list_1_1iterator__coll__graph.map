@@ -1,0 +1,7 @@
+<map id="hce::intrusive::list&lt; HOOK_COUNT &gt;::iterator" name="hce::intrusive::list&lt; HOOK_COUNT &gt;::iterator">
+<area shape="rect" id="Node000001" title=" " alt="" coords="5,234,206,279"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1intrusive_1_1list_1_1base__iterator.html" title=" " alt="" coords="14,123,197,185"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="107,198,108,235,103,233,104,202"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1intrusive_1_1hook.html" title="a hook inside the node" alt="" coords="31,5,180,50"/>
+<area shape="poly" id="edge2_Node000002_Node000003" title=" " alt="" coords="107,63,108,123,103,122,104,68"/>
+</map>

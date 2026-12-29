@@ -130,9 +130,10 @@ epoll_backend &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operat
 <tr class="heading"><td colspan="2"><h2 id="header-inherited" class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
 <tr class="inherit_header pub_types_structhce_1_1interface_1_1network_1_1backend"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_types_structhce_1_1interface_1_1network_1_1backend')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Types inherited from <a class="el" href="structhce_1_1interface_1_1network_1_1backend.html">hce::interface::network::backend</a></td></tr>
-<tr class="memitem:a46502000ced700b583a8d19ea79b8716 inherit pub_types_structhce_1_1interface_1_1network_1_1backend" id="r_a46502000ced700b583a8d19ea79b8716"><td class="memItemLeft" align="right" valign="top"><a id="a46502000ced700b583a8d19ea79b8716" name="a46502000ced700b583a8d19ea79b8716"></a>enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">interest</a> : uint32_t { <b>read</b> = EPOLLIN
-, <b>write</b> = EPOLLOUT
-, <b>both</b> = EPOLLIN | EPOLLOUT
+<tr class="memitem:a46502000ced700b583a8d19ea79b8716 inherit pub_types_structhce_1_1interface_1_1network_1_1backend" id="r_a46502000ced700b583a8d19ea79b8716"><td class="memItemLeft" align="right" valign="top"><a id="a46502000ced700b583a8d19ea79b8716" name="a46502000ced700b583a8d19ea79b8716"></a>enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">interest</a> : uint32_t { <b>none</b> = 0
+, <b>read</b> = 1
+, <b>write</b> = 2
+, <b>both</b> = 3
  }</td></tr>
 <tr class="memdesc:a46502000ced700b583a8d19ea79b8716"><td class="mdescLeft">&#160;</td><td class="mdescRight">Interest mask for a registered operation. <br /></td></tr>
 <tr class="memitem:af7fb4be120a2edf2abd19e2e59af8c94 inherit pub_types_structhce_1_1interface_1_1network_1_1backend" id="r_af7fb4be120a2edf2abd19e2e59af8c94"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">completion_fn</a></td></tr>
@@ -144,7 +145,8 @@ using&#160;</td><td class="memItemRight" valign="bottom"><b>op_id</b> = uint64_t
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Multi-threaded edge-triggered epoll backend. </p>
 <p>Each IO thread owns its own epoll instance. Sockets are assigned to a thread via a simple hash so that all operations on a given fd stay on the same thread (no cross-thread locking on the hot path).</p>
-<p>Completions are delivered on the IO thread that owns the socket. The caller is expected to post the resume of any waiting coroutine onto a Hermes scheduler from inside the completion function. </p>
+<p>Completions are delivered on the IO thread that owns the socket. The caller is expected to post the resume of any waiting coroutine onto a Hermes scheduler from inside the completion function.</p>
+<p>Operations are owned via unique_ptr and linked into an intrusive list for O(1) unlinking (via node destructor) and efficient shutdown traversal. </p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ae9757149a9ac9bdf09631bd646bf012e" name="ae9757149a9ac9bdf09631bd646bf012e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae9757149a9ac9bdf09631bd646bf012e">&#9670;&#160;</a></span>assign()</h2>
