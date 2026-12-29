@@ -5,7 +5,7 @@
 
 using namespace hce::intrusive;
 
-TEST(IntrusiveList, EmptyList) {
+TEST(intrusive_list, EmptyList) {
     list<int> l;
     EXPECT_TRUE(l.empty());
     EXPECT_EQ(l.size(), 0u);
@@ -14,7 +14,7 @@ TEST(IntrusiveList, EmptyList) {
     EXPECT_EQ(l.rbegin(), l.rend());
 }
 
-TEST(IntrusiveList, PushBackFiveElements) {
+TEST(intrusive_list, PushBackFiveElements) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -31,7 +31,7 @@ TEST(IntrusiveList, PushBackFiveElements) {
     EXPECT_EQ(got, (std::vector<int>{1, 2, 3, 4, 5}));
 }
 
-TEST(IntrusiveList, PushFrontFiveElements) {
+TEST(intrusive_list, PushFrontFiveElements) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -46,7 +46,7 @@ TEST(IntrusiveList, PushFrontFiveElements) {
     EXPECT_EQ(got, (std::vector<int>{1, 2, 3, 4, 5}));
 }
 
-TEST(IntrusiveList, ReverseIterationFiveElements) {
+TEST(intrusive_list, ReverseIterationFiveElements) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -60,7 +60,7 @@ TEST(IntrusiveList, ReverseIterationFiveElements) {
     EXPECT_EQ(got, (std::vector<int>{5, 4, 3, 2, 1}));
 }
 
-TEST(IntrusiveList, PopFrontAndPopBack) {
+TEST(intrusive_list, PopFrontAndPopBack) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -84,7 +84,7 @@ TEST(IntrusiveList, PopFrontAndPopBack) {
     EXPECT_TRUE(l.empty());
 }
 
-TEST(IntrusiveList, InsertInMiddle) {
+TEST(intrusive_list, InsertInMiddle) {
     node<int> nodes[4];
     for (int i = 0; i < 4; ++i) nodes[i].value = i + 1;
     node<int> extra;
@@ -104,7 +104,7 @@ TEST(IntrusiveList, InsertInMiddle) {
     EXPECT_EQ(got, (std::vector<int>{1, 2, 99, 3, 4}));
 }
 
-TEST(IntrusiveList, EraseMiddleAndEnds) {
+TEST(intrusive_list, EraseMiddleAndEnds) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -133,7 +133,7 @@ TEST(IntrusiveList, EraseMiddleAndEnds) {
     EXPECT_EQ(got, (std::vector<int>{2, 4}));
 }
 
-TEST(IntrusiveList, ClearAndReuse) {
+TEST(intrusive_list, ClearAndReuse) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -150,7 +150,7 @@ TEST(IntrusiveList, ClearAndReuse) {
     EXPECT_EQ(l.size(), 5u);
 }
 
-TEST(IntrusiveList, MultipleHooksIndependentLists) {
+TEST(intrusive_list, MultipleHooksIndependentLists) {
     node<int, 2> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -179,7 +179,7 @@ TEST(IntrusiveList, MultipleHooksIndependentLists) {
     EXPECT_EQ(*list1.begin(), 5);
 }
 
-TEST(IntrusiveList, IteratorEraseAll) {
+TEST(intrusive_list, IteratorEraseAll) {
     node<int> nodes[5];
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
@@ -194,7 +194,7 @@ TEST(IntrusiveList, IteratorEraseAll) {
     EXPECT_EQ(l.size(), 0u);
 }
 
-TEST(IntrusiveList, NodeDestructorErasesHooks) {
+TEST(intrusive_list, NodeDestructorErasesHooks) {
     // Note: destroying a node unlinks its hooks (O(1) erase) but does not
     // automatically update any list's head/tail pointers. Callers must
     // erase from lists before destroying nodes, or clear the list first.
@@ -211,7 +211,7 @@ TEST(IntrusiveList, NodeDestructorErasesHooks) {
     EXPECT_TRUE(l.empty());
 }
 
-TEST(IntrusiveList, InsertAtBeginAndEnd) {
+TEST(intrusive_list, InsertAtBeginAndEnd) {
     node<int> nodes[3];
     for (int i = 0; i < 3; ++i) nodes[i].value = i + 1;
     node<int> front_extra, back_extra;
@@ -230,7 +230,7 @@ TEST(IntrusiveList, InsertAtBeginAndEnd) {
     EXPECT_EQ(got, (std::vector<int>{0, 1, 2, 3, 4}));
 }
 
-TEST(IntrusiveList, EmptyPopIsSafe) {
+TEST(intrusive_list, EmptyPopIsSafe) {
     list<int> l;
     l.pop_front();
     l.pop_back();
