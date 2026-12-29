@@ -10,7 +10,11 @@
 #include "hcec/hcec-sharedmemory.h"
 #include <hce/core.hpp>
 #include <hce/lifecycle.hpp>
+#ifdef __EMSCRIPTEN__
+#include <hce/network/wasm_backend.hpp>
+#else
 #include <hce/network/epoll_backend.hpp>
+#endif
 #include <hce/network.hpp>
 
 #include <atomic>
@@ -132,7 +136,11 @@ int main() {
     auto lifecycle = hce::initialize();
     hce::service<hce::network>::get().install_backend(
         std::unique_ptr<hce::interface::network::backend>(
+#ifdef __EMSCRIPTEN__
+            new hce::impl::network::wasm_backend));
+#else
             new hce::impl::network::epoll_backend));
+#endif
     CHECK(lifecycle);
 
     test_net_tcp_listen_and_errors();

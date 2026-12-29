@@ -16,6 +16,52 @@ option(BUILD_SHARED_LIBS "Build hce as a shared library" ON)
 
 project(libhce)
 
+# Target environment filtering.
+#
+# HCE_TARGET_ENVIRONMENT selects which library components are configured:
+#   linux   - core, network, module and sharedmemory
+#   wasm    - core and network only
+#   unknown - nothing (a warning is emitted)
+#
+# It is detected from the build environment unless overridden with
+# -DHCE_TARGET_ENVIRONMENT=<linux|wasm|unknown>. The detected value and the
+# component flags below are plain (non-cache) variables that are recomputed on
+# every configure, so they cannot go stale when the build environment changes.
+if(DEFINED HCE_TARGET_ENVIRONMENT AND NOT "${HCE_TARGET_ENVIRONMENT}" STREQUAL "")
+    if(NOT HCE_TARGET_ENVIRONMENT MATCHES "^(linux|wasm|unknown)$")
+        message(FATAL_ERROR
+            "Invalid HCE_TARGET_ENVIRONMENT '${HCE_TARGET_ENVIRONMENT}'. "
+            "Valid values are: linux, wasm, unknown")
+    endif()
+elseif(EMSCRIPTEN)
+    set(HCE_TARGET_ENVIRONMENT wasm)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(HCE_TARGET_ENVIRONMENT linux)
+else()
+    set(HCE_TARGET_ENVIRONMENT unknown)
+endif()
+
+# Component flags, default disabled
+set(HCE_CORE_ENABLED OFF)
+set(HCE_NETWORK_ENABLED OFF)
+set(HCE_MODULE_ENABLED OFF)
+set(HCE_SHAREDMEMORY_ENABLED OFF)
+
+if(HCE_TARGET_ENVIRONMENT STREQUAL "linux")
+    set(HCE_CORE_ENABLED ON)
+    set(HCE_NETWORK_ENABLED ON)
+    set(HCE_MODULE_ENABLED ON)
+    set(HCE_SHAREDMEMORY_ENABLED ON)
+elseif(HCE_TARGET_ENVIRONMENT STREQUAL "wasm")
+    set(HCE_CORE_ENABLED ON)
+    set(HCE_NETWORK_ENABLED ON)
+else()
+    message(WARNING
+        "HCE_TARGET_ENVIRONMENT is 'unknown' (system: '${CMAKE_SYSTEM_NAME}'): "
+        "no HCE library components are enabled. Pass "
+        "-DHCE_TARGET_ENVIRONMENT=linux or -DHCE_TARGET_ENVIRONMENT=wasm to select one.")
+endif()
+
 function(SplitOnWhitespace input result_var)
     string(STRIP "${input}" trimmed_input)  # Trim leading and trailing whitespace
     string(REGEX REPLACE "[ \t\n\r]+" ";" split_list "${trimmed_input}")  # Split on whitespace
@@ -112,7 +158,7 @@ set(HCE_MODULE_SOURCE_FILES
     ${HCE_SOURCE_DIR}/module.cpp
 )
 
-if(EMSCRIPTEN)
+if(HCE_TARGET_ENVIRONMENT STREQUAL "wasm")
 set(HCE_NETWORK_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/network/wasm_backend.hpp
 )
@@ -249,39 +295,68 @@ while(i LESS len)
 endwhile()
 
 if(BUILD_SHARED_LIBS)
-    add_library(hce-core SHARED ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
-    add_library(hce-module SHARED ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
-    add_library(hce-network SHARED ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
-    add_library(hce-sharedmemory SHARED ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
+    set(HCE_LIB_TYPE SHARED)
 else()
-    add_library(hce-core STATIC ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
-    add_library(hce-module STATIC ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
-    add_library(hce-network STATIC ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
-    add_library(hce-sharedmemory STATIC ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
+    set(HCE_LIB_TYPE STATIC)
 endif()
 
-target_link_libraries(hce-module PUBLIC hce-core)
-target_link_libraries(hce-network PUBLIC hce-core)
-target_link_libraries(hce-sharedmemory PUBLIC hce-core hce-network)
+if(HCE_CORE_ENABLED)
+add_library(hce-core ${HCE_LIB_TYPE} ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
+endif()
+if(HCE_MODULE_ENABLED)
+add_library(hce-module ${HCE_LIB_TYPE} ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
+endif()
+if(HCE_NETWORK_ENABLED)
+add_library(hce-network ${HCE_LIB_TYPE} ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
+endif()
+if(HCE_SHAREDMEMORY_ENABLED)
+add_library(hce-sharedmemory ${HCE_LIB_TYPE} ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
+endif()
+
+if(HCE_MODULE_ENABLED AND HCE_CORE_ENABLED)
+    target_link_libraries(hce-module PUBLIC hce-core)
+endif()
+if(HCE_NETWORK_ENABLED AND HCE_CORE_ENABLED)
+    target_link_libraries(hce-network PUBLIC hce-core)
+endif()
+if(HCE_SHAREDMEMORY_ENABLED AND HCE_CORE_ENABLED AND HCE_NETWORK_ENABLED)
+    target_link_libraries(hce-sharedmemory PUBLIC hce-core hce-network)
+endif()
 
 # Apply the shared/static setting
+if(HCE_CORE_ENABLED)
 set_target_properties(hce-core PROPERTIES
     POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
 )
+endif()
+if(HCE_MODULE_ENABLED)
 set_target_properties(hce-module PROPERTIES
     POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
 )
+endif()
+if(HCE_NETWORK_ENABLED)
 set_target_properties(hce-network PROPERTIES
     POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
 )
+endif()
+if(HCE_SHAREDMEMORY_ENABLED)
 set_target_properties(hce-sharedmemory PROPERTIES
     POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
 )
+endif()
 
+if(HCE_CORE_ENABLED)
 add_library(hce::core ALIAS hce-core)
+endif()
+if(HCE_MODULE_ENABLED)
 add_library(hce::module ALIAS hce-module)
+endif()
+if(HCE_NETWORK_ENABLED)
 add_library(hce::network ALIAS hce-network)
+endif()
+if(HCE_SHAREDMEMORY_ENABLED)
 add_library(hce::sharedmemory ALIAS hce-sharedmemory)
+endif()
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     set(STD_LIB "stdc++")
@@ -289,18 +364,26 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(STD_LIB "stdc++")
 endif()
 
+if(HCE_CORE_ENABLED)
 target_link_libraries(hce-core PRIVATE ${STD_LIB})
-target_link_libraries(hce-module PRIVATE ${STD_LIB})
-target_link_libraries(hce-network PRIVATE ${STD_LIB})
-target_link_libraries(hce-sharedmemory PRIVATE ${STD_LIB})
 target_include_directories(hce-core PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_include_directories(hce-module PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_include_directories(hce-network PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_include_directories(hce-sharedmemory PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
 target_compile_definitions(hce-core PRIVATE ${HCE_COMPILE_DEFINES})
+endif()
+if(HCE_MODULE_ENABLED)
+target_link_libraries(hce-module PRIVATE ${STD_LIB})
+target_include_directories(hce-module PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
 target_compile_definitions(hce-module PRIVATE ${HCE_COMPILE_DEFINES})
+endif()
+if(HCE_NETWORK_ENABLED)
+target_link_libraries(hce-network PRIVATE ${STD_LIB})
+target_include_directories(hce-network PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
 target_compile_definitions(hce-network PRIVATE ${HCE_COMPILE_DEFINES})
+endif()
+if(HCE_SHAREDMEMORY_ENABLED)
+target_link_libraries(hce-sharedmemory PRIVATE ${STD_LIB})
+target_include_directories(hce-sharedmemory PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
 target_compile_definitions(hce-sharedmemory PRIVATE ${HCE_COMPILE_DEFINES})
+endif()
 
 SplitOnWhitespace("${HCE_CORE_HEADER_FILES}" PRETTY_HCE_CORE_HEADER_FILES)
 SplitOnWhitespace("${HCE_MODULE_HEADER_FILES}" PRETTY_HCE_MODULE_HEADER_FILES)
@@ -317,7 +400,13 @@ message("CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
 message("CMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
 message("BUILD_SHARED_LIBS=${BUILD_SHARED_LIBS}")
 message("TIME_SENSITIVE_TESTS_ENABLED=${TIME_SENSITIVE_TESTS_ENABLED}")
+message("HCE_TARGET_ENVIRONMENT=${HCE_TARGET_ENVIRONMENT}")
+message("HCE_CORE_ENABLED=${HCE_CORE_ENABLED}")
+message("HCE_NETWORK_ENABLED=${HCE_NETWORK_ENABLED}")
+message("HCE_MODULE_ENABLED=${HCE_MODULE_ENABLED}")
+message("HCE_SHAREDMEMORY_ENABLED=${HCE_SHAREDMEMORY_ENABLED}")
 
+if(HCE_CORE_ENABLED)
 message("-- HCE CORE LIBRARY HEADERS -- ")
 
 foreach(item IN LISTS PRETTY_HCE_CORE_HEADER_FILES)
@@ -329,7 +418,9 @@ message("-- HCE CORE LIBRARY SOURCES -- ")
 foreach(item IN LISTS PRETTY_HCE_CORE_SOURCE_FILES)
     message("${item}")
 endforeach()
+endif()
 
+if(HCE_MODULE_ENABLED)
 message("-- HCE MODULE LIBRARY HEADERS -- ")
 
 foreach(item IN LISTS PRETTY_HCE_MODULE_HEADER_FILES)
@@ -341,7 +432,9 @@ message("-- HCE MODULE LIBRARY SOURCES -- ")
 foreach(item IN LISTS PRETTY_HCE_MODULE_SOURCE_FILES)
     message("${item}")
 endforeach()
+endif()
 
+if(HCE_NETWORK_ENABLED)
 message("-- HCE NETWORK LIBRARY HEADERS -- ")
 
 foreach(item IN LISTS PRETTY_HCE_NETWORK_HEADER_FILES)
@@ -353,7 +446,9 @@ message("-- HCE NETWORK LIBRARY SOURCES -- ")
 foreach(item IN LISTS PRETTY_HCE_NETWORK_SOURCE_FILES)
     message("${item}")
 endforeach()
+endif()
 
+if(HCE_SHAREDMEMORY_ENABLED)
 message("-- HCE SHAREDMEMORY LIBRARY HEADERS -- ")
 
 foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_HEADER_FILES)
@@ -365,6 +460,7 @@ message("-- HCE SHAREDMEMORY LIBRARY SOURCES -- ")
 foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_SOURCE_FILES)
     message("${item}")
 endforeach()
+endif()
 
 message("-- HCE LIBRARY COMPILE DEFINES -- ")
 
@@ -407,27 +503,26 @@ set(HCEC_SHAREDMEMORY_SOURCE_FILES
     ${HCE_SOURCE_DIR}/hcec/hcec-sharedmemory.cpp 
 )
 
-if(BUILD_SHARED_LIBS)
-    add_library(hcec-core SHARED ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
-    add_library(hcec-module SHARED ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
-    add_library(hcec-network SHARED ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
-    add_library(hcec-sharedmemory SHARED ${HCEC_SHAREDMEMORY_HEADER_FILES} ${HCEC_SHAREDMEMORY_SOURCE_FILES})
-else()
-    add_library(hcec-core STATIC ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
-    add_library(hcec-module STATIC ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
-    add_library(hcec-network STATIC ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
-    add_library(hcec-sharedmemory STATIC ${HCEC_SHAREDMEMORY_HEADER_FILES} ${HCEC_SHAREDMEMORY_SOURCE_FILES})
-endif()
-
+if(HCE_CORE_ENABLED)
+add_library(hcec-core ${HCE_LIB_TYPE} ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
 target_link_libraries(hcec-core PUBLIC hce-core)
-target_link_libraries(hcec-module PUBLIC hcec-core hce-module)
-target_link_libraries(hcec-network PUBLIC hcec-core hce-network)
-target_link_libraries(hcec-sharedmemory PUBLIC hcec-network hce-sharedmemory)
-
 add_library(hcec::core ALIAS hcec-core)
-add_library(hcec::module ALIAS hcec-module)
-add_library(hcec::network ALIAS hcec-network)
-add_library(hcec::sharedmemory ALIAS hcec-sharedmemory)
+endif()
+if(HCE_MODULE_ENABLED AND HCE_CORE_ENABLED)
+    add_library(hcec-module ${HCE_LIB_TYPE} ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
+    target_link_libraries(hcec-module PUBLIC hcec-core hce-module)
+    add_library(hcec::module ALIAS hcec-module)
+endif()
+if(HCE_NETWORK_ENABLED AND HCE_CORE_ENABLED)
+    add_library(hcec-network ${HCE_LIB_TYPE} ${HCEC_CORE_NETWORK_FILES} ${HCEC_NETWORK_SOURCE_FILES})
+    target_link_libraries(hcec-network PUBLIC hcec-core hce-network)
+    add_library(hcec::network ALIAS hcec-network)
+endif()
+if(HCE_SHAREDMEMORY_ENABLED AND HCE_NETWORK_ENABLED AND HCE_CORE_ENABLED)
+    add_library(hcec-sharedmemory ${HCE_LIB_TYPE} ${HCEC_SHAREDMEMORY_HEADER_FILES} ${HCEC_SHAREDMEMORY_SOURCE_FILES})
+    target_link_libraries(hcec-sharedmemory PUBLIC hcec-network hce-sharedmemory)
+    add_library(hcec::sharedmemory ALIAS hcec-sharedmemory)
+endif()
 
 add_subdirectory(tst EXCLUDE_FROM_ALL)
 add_subdirectory(ex EXCLUDE_FROM_ALL) 
@@ -435,6 +530,7 @@ add_subdirectory(util EXCLUDE_FROM_ALL)
 
 # Override defaults for WASM (Emscripten)
 if(EMSCRIPTEN)
+    if(HCE_CORE_ENABLED)
     target_compile_options(hce-core PUBLIC -pthread)
     target_link_options(hce-core INTERFACE
         -pthread
@@ -442,14 +538,11 @@ if(EMSCRIPTEN)
         "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
         "SHELL:-sPROXY_TO_PTHREAD=1"
     )
+    endif()
+    if(HCE_NETWORK_ENABLED)
     target_link_options(hce-network INTERFACE
         "SHELL:-sNODERAWSOCKETS=1"
     )
-    target_link_options(hce_ut-core PRIVATE
-        "SHELL:-sEXIT_RUNTIME=1"
-    )
-    target_link_options(hce_ut-network PRIVATE
-        "SHELL:-sEXIT_RUNTIME=1"
-    )
+    endif()
     message(STATUS "Emscripten WASM build with pthreads enabled")
 endif()

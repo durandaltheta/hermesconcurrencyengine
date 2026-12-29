@@ -1,11 +1,50 @@
 project(hce_ut) 
 
+# Unit test target filtering, based on HCE_TARGET_ENVIRONMENT set by the
+# top-level CMakeLists.txt (linux, wasm or unknown).
+#   linux   - core, network, module and sharedmemory tests
+#   wasm    - core and network tests only
+#   unknown - no tests
+# Plain (non-cache) variables, recomputed on every configure.
+set(HCE_UT_CORE_ENABLED OFF)
+set(HCE_UT_NETWORK_ENABLED OFF)
+set(HCE_UT_MODULE_ENABLED OFF)
+set(HCE_UT_SHAREDMEMORY_ENABLED OFF)
+
+if(HCE_TARGET_ENVIRONMENT STREQUAL "linux")
+    set(HCE_UT_CORE_ENABLED ON)
+    set(HCE_UT_NETWORK_ENABLED ON)
+    set(HCE_UT_MODULE_ENABLED ON)
+    set(HCE_UT_SHAREDMEMORY_ENABLED ON)
+elseif(HCE_TARGET_ENVIRONMENT STREQUAL "wasm")
+    set(HCE_UT_CORE_ENABLED ON)
+    set(HCE_UT_NETWORK_ENABLED ON)
+endif()
+
+# Tests of a component also need that component's library, and every hce_ut
+# binary links the core test library.
+if(NOT HCE_CORE_ENABLED)
+    set(HCE_UT_CORE_ENABLED OFF)
+endif()
+if(NOT HCE_NETWORK_ENABLED OR NOT HCE_UT_CORE_ENABLED)
+    set(HCE_UT_NETWORK_ENABLED OFF)
+endif()
+if(NOT HCE_MODULE_ENABLED OR NOT HCE_NETWORK_ENABLED OR NOT HCE_UT_CORE_ENABLED)
+    set(HCE_UT_MODULE_ENABLED OFF)
+endif()
+if(NOT HCE_SHAREDMEMORY_ENABLED OR NOT HCE_NETWORK_ENABLED OR NOT HCE_UT_CORE_ENABLED)
+    set(HCE_UT_SHAREDMEMORY_ENABLED OFF)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(HCE_UT_BIN_DIR "${CMAKE_CURRENT_LIST_DIR}/ut_bin")
 
+if(HCE_UT_CORE_ENABLED)
 add_subdirectory(googletest)
+endif()
 
+if(HCE_UT_CORE_ENABLED)
 # Core unit test sources (safe for WASM / browser)
 set(HCE_UT_CORE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/test_helpers.hpp
@@ -62,8 +101,10 @@ target_link_libraries(hce_ut-core PRIVATE
     hce_ut-core-lib 
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-core PRIVATE ${HCE_UT_COMPILE_DEFINES})
+endif()
 
 
+if(HCE_UT_NETWORK_ENABLED)
 # Network-only unit test library
 set(HCE_UT_NETWORK_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/network_ut.cpp
@@ -81,7 +122,9 @@ target_link_libraries(hce_ut-network PRIVATE
     hce_ut-network-lib
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-network PRIVATE ${HCE_UT_COMPILE_DEFINES})
+endif()
 
+if(HCE_UT_MODULE_ENABLED)
 # module unit test shared library
 add_library(module_ut_shared SHARED
             ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
@@ -107,7 +150,9 @@ target_link_libraries(hce_ut-module PRIVATE
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-module PRIVATE ${HCE_UT_COMPILE_DEFINES})
 add_dependencies(hce_ut-module module_ut_shared)
+endif()
 
+if(HCE_UT_SHAREDMEMORY_ENABLED)
 # Shared-memory unit test library
 set(HCE_UT_SHAREDMEMORY_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
@@ -126,6 +171,7 @@ target_link_libraries(hce_ut-sharedmemory PRIVATE
     hce_ut-sharedmemory-lib
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-sharedmemory PRIVATE ${HCE_UT_COMPILE_DEFINES})
+endif()
 
 
 SplitOnWhitespace("${HCE_UT_CORE_SOURCES}" PRETTY_HCE_UT_CORE_SOURCES)
@@ -134,11 +180,13 @@ SplitOnWhitespace("${HCE_UT_COMPILE_DEFINES}" PRETTY_HCE_UT_COMPILE_DEFINES)
 message("-- HCE UNIT TESTS -- ")
 message("CMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}")
 message("CMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
+if(HCE_UT_CORE_ENABLED)
 message("-- HCE UNIT TEST CORE SOURCES -- ")
 
 foreach(item IN LISTS PRETTY_HCE_UT_CORE_SOURCES)
     message("${item}")
 endforeach()
+endif()
 
 message("-- HCE UNIT TEST COMPILE DEFINES -- ")
 
@@ -147,14 +195,47 @@ foreach(item IN LISTS PRETTY_HCE_UT_COMPILE_DEFINES)
 endforeach()
 
 # Isolated hcec unit test binaries
+if(HCE_UT_CORE_ENABLED)
 add_executable(hcec_ut-core ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-core.cpp)
 target_link_libraries(hcec_ut-core hcec::core)
+endif()
 
+if(HCE_UT_NETWORK_ENABLED)
 add_executable(hcec_ut-network ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-network.cpp)
 target_link_libraries(hcec_ut-network hcec::core hcec::network)
+endif()
 
+if(HCE_UT_MODULE_ENABLED)
 add_executable(hcec_ut-module ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-module.cpp)
 target_link_libraries(hcec_ut-module hcec::core hcec::module)
+endif()
 
+if(HCE_UT_SHAREDMEMORY_ENABLED)
 add_executable(hcec_ut-sharedmemory ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-sharedmemory.cpp)
 target_link_libraries(hcec_ut-sharedmemory hcec::core hcec::network hcec::sharedmemory)
+endif()
+
+# Emscripten: make the test binaries exit the runtime when main returns
+if(EMSCRIPTEN)
+    if(HCE_UT_CORE_ENABLED)
+    target_link_options(hce_ut-core PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    endif()
+    if(HCE_UT_NETWORK_ENABLED)
+    target_link_options(hce_ut-network PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    endif()
+    # The hcec test binaries need the same so that node exits when main returns
+    if(HCE_UT_CORE_ENABLED)
+    target_link_options(hcec_ut-core PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    endif()
+    if(HCE_UT_NETWORK_ENABLED)
+    target_link_options(hcec_ut-network PRIVATE
+        "SHELL:-sEXIT_RUNTIME=1"
+    )
+    endif()
+endif()
