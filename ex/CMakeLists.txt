@@ -1,5 +1,9 @@
 project(hce_ex) 
 
+# The examples link hce-core and hce-module, so they are only configured when
+# both components are enabled for HCE_TARGET_ENVIRONMENT (linux).
+if(HCE_CORE_ENABLED AND HCE_MODULE_ENABLED)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -67,3 +71,4 @@ endforeach()
 
 add_custom_target(hce_ex)
 add_dependencies(hce_ex ${EXAMPLES} example_002_shared)
+endif()

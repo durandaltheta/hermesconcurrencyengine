@@ -219,7 +219,7 @@ struct send_all_awaitable :
     static void on_suspend_impl(void* v) {
         hce::awaitable::interface::on_suspend_default(v);
 
-        auto self = (send_awaitable*)v;
+        auto self = (send_all_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
             self->sock.fd(),
@@ -303,7 +303,7 @@ struct recv_awaitable :
     static void on_suspend_impl(void* v) {
         hce::awaitable::interface::on_suspend_default(v);
 
-        auto self = (send_awaitable*)v;
+        auto self = (recv_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
             self->sock.fd(),
@@ -414,7 +414,7 @@ struct recv_all_awaitable :
     static void on_suspend_impl(void* v) {
         hce::awaitable::interface::on_suspend_default(v);
 
-        auto self = (send_awaitable*)v;
+        auto self = (recv_all_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
             self->sock.fd(),
@@ -525,7 +525,7 @@ struct accept_awaitable :
     static void on_suspend_impl(void* v) {
         hce::awaitable::interface::on_suspend_default(v);
 
-        auto self = (send_awaitable*)v;
+        auto self = (accept_awaitable*)v;
         auto& backend = hce::service<network>::get().get_backend();
         backend.register_op(
             self->sock.fd(),

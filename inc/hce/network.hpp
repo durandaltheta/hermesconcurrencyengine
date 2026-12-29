@@ -8,7 +8,6 @@
 #include "hce/transmit.hpp"
 #include "hce/network/config.hpp"
 #include "hce/network/interface.hpp"
-#include "hce/network/epoll_backend.hpp"
 #include "hce/network/socket.hpp"
 #include "hce/atomic.hpp"
 #include "hce/coroutine.hpp"

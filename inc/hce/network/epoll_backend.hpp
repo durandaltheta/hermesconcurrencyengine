@@ -7,7 +7,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <span>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -18,6 +17,8 @@
 #include <sys/epoll.h>
 
 #include "hce/network/interface.hpp"
+#include "hce/intrusive_list.hpp"
+#include "hce/alloc.hpp"
 
 namespace hce {
 namespace impl {
@@ -33,6 +34,9 @@ namespace network {
  Completions are delivered on the IO thread that owns the socket. The
  caller is expected to post the resume of any waiting coroutine onto a
  Hermes scheduler from inside the completion function.
+
+ Operations are owned via unique_ptr and linked into an intrusive list
+ for O(1) unlinking (via node destructor) and efficient shutdown traversal.
  */
 struct epoll_backend : hce::interface::network::backend {
     explicit epoll_backend(size_t thread_count = 1);
@@ -41,57 +45,20 @@ struct epoll_backend : hce::interface::network::backend {
     epoll_backend(const epoll_backend&) = delete;
     epoll_backend& operator=(const epoll_backend&) = delete;
 
-    /**
-     @brief Start the IO threads. Safe to call once.
-     */
     void start();
-
-    /**
-     @brief Stop the IO threads and wait for them to exit.
-     */
     void stop();
 
-    /**
-     @brief Register interest on a non-blocking socket.
-
-     The completion is invoked exactly once when the interest becomes
-     ready (or an error occurs). The caller must re-register if more
-     data is expected (edge-triggered).
-
-     @param fd       Non-blocking file descriptor.
-     @param i        Interest mask.
-     @param user     Opaque user pointer passed to the completion.
-     @param complete Completion function (called from the owning IO thread).
-     @return         Operation id that can be used for cancellation, or 0 on failure.
-     */
     hce::interface::network::backend::op_id register_op(int fd,
                       hce::interface::network::backend::interest i,
                       void* user,
                       hce::interface::network::backend::completion_fn complete);
 
-    /**
-     @brief Cancel a previously registered operation.
-
-     If the operation has not yet completed, its completion will be
-     invoked with an operation_canceled error.
-     */
     bool cancel(hce::interface::network::backend::op_id id);
-
-    /**
-     @brief Assign a file descriptor to an IO thread (for affinity).
-
-     Normally called automatically on first registration. Exposed so
-     the caller can force affinity before the first operation if desired.
-     */
     void assign(int fd);
-
-    /**
-     @return Number of IO threads.
-     */
     size_t thread_count() const;
 
 private:
-    struct op {
+    struct op_data {
         hce::interface::network::backend::op_id id = 0;
         int fd = -1;
         hce::interface::network::backend::interest interest_ = interest::read;
@@ -100,28 +67,56 @@ private:
         bool cancelled = false;
     };
 
+    using op_node = hce::intrusive::node<op_data>;
+
     struct fd_ops {
-        std::shared_ptr<op> read_op;
-        std::shared_ptr<op> write_op;
+        op_node* read_op = nullptr;
+        op_node* write_op = nullptr;
     };
+
+    // Custom deleter that returns the node to the owning thread's pool.
+    // The mutex protects the pool (which is not thread-safe) because
+    // allocate/deallocate can race between the scheduler thread and the IO thread.
+    struct op_deleter {
+        hce::pool_allocator<op_node>* pool = nullptr;
+        std::mutex* mutex = nullptr;
+        void operator()(op_node* p) const noexcept {
+            if (p && pool && mutex) {
+                std::lock_guard<std::mutex> lk(*mutex);
+                p->~op_node();
+                pool->deallocate(p, 1);
+            }
+        }
+    };
+
+    using op_ptr = std::unique_ptr<op_node, op_deleter>;
 
     struct thread_state {
         int epoll_fd = -1;
-        int wake_fd = -1;               // eventfd for stopping / waking
+        int wake_fd = -1;
         hce::thread thread;
         std::atomic<bool> running{false};
 
-        // Protected by mutex only during registration / cancellation.
-        // The IO thread itself never takes the mutex while in epoll_wait.
         std::mutex mutex;
-        std::unordered_map<hce::interface::network::backend::op_id, std::shared_ptr<op>> ops_by_id;
+        hce::pool_allocator<op_node> node_pool{256};
+        // Owns the nodes. Erasing from this map deletes the node
+        // (via the pool deleter), which automatically unlinks it
+        // from the active list via the hook destructor.
+        std::unordered_map<hce::interface::network::backend::op_id, op_ptr> owned_ops;
         std::unordered_map<int, fd_ops> ops_by_fd;
+        hce::intrusive::list<> active;
     };
 
     void io_thread_main(size_t index);
     thread_state& thread_for(int fd);
     ssize_t wake(thread_state& ts);
     static void set_nonblocking(int fd);
+
+    // Helper: unlink and transfer ownership of a ready op out of the maps.
+    // Caller must hold the mutex. The returned unique_ptr keeps the node
+    // alive until the caller is done with it; destruction unlinks from active.
+    op_ptr extract_op(thread_state& ts, op_node* node);
+    op_ptr allocate_node(thread_state& ts);
 
     const size_t thread_count_;
     std::vector<std::unique_ptr<thread_state>> threads_;

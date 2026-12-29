@@ -30,19 +30,36 @@ Key targets:
 Example:
 ```bash
 cmake --build build --parallel --target hce-core 
-cmake --build build --parallel --target hce_ut # if unit tests are desired
-./build/tst/hce_ut --gtest_color=yes
+cmake --build build --parallel --target hce_ut-core  # example
+./build/tst/hce_ut-core --gtest_color=yes
 ```
 
 Include directories needed by user code: `inc/` and `loguru/`.
 
 ## Building for Emscripten WASM 
-Only `hce-core` (and `hce_ut-core` unit tests) are supported for browser `WASM`:
+`hce-core` (and `hce_ut-core` unit tests) are supported for browser `WASM`.
+Network support (`hce-network` / `hce_ut-network`) is available when targeting Node.js with `-sNODERAWSOCKETS` (real host TCP/UDP sockets). A pure browser environment does not support the network backend.
+
+Install the appropriate backend after `hce::initialize()`:
+```cpp
+#ifdef __EMSCRIPTEN__
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::wasm_backend));
+#else
+    net.install_backend(
+        std::unique_ptr<hce::interface::network::backend>(
+            new hce::impl::network::epoll_backend));
+#endif
+```
+
 ```
 source /your/path/to/installed/emsdk/emsdk_env.sh
-emcmake cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DTIME_SENSITIVE_TESTS_ENABLED=OFF
+emcmake cmake -Bbuild -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DTIME_SENSITIVE_TESTS_ENABLED=OFF
 cmake --build build --parallel --target hce-core 
-cmake --build build --parallel --target hce_ut-core # if unit tests are desired
+cmake --build build --parallel --target hce_ut-core # core unit tests
+cmake --build build --parallel --target hce_ut-network # network unit tests (Node.js)
+node build/tst/hce_ut-network.js
 ```
 
 ### Thread creation on WASM

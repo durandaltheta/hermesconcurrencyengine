@@ -86,7 +86,7 @@ $
 
 Coroutines are very, very fast. Here's a comparison of POD (plain old data) transfer comparisons taken from a run of this project's unit tests between coroutines, system threads, shared memory and tcp/ip:
 ```
-$ ./build/tst/hce_ut --gtest_filter="*pod*"
+$ ./build/tst/hce_ut-sharedmemory --gtest_filter="*pod*"
 Note: Google Test filter = *pod*
 [==========] Running 3 tests from 1 test suite.
 [----------] Global test environment set-up.
@@ -188,7 +188,7 @@ See [building.md](building.md) for full details.
 
 This library is written and tested in Linux.
 
-Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform (build and run `hce_ut` / `hcec_ut`) is highly recommended to verify behavior. 
+Because usage of this library depends only on the `c++` language, in theory, it should be usable on different POSIX operating systems. Actual testing on the target platform (build and run the isolated `hce_ut-*` / `hcec_ut-*` binaries) is highly recommended to verify behavior. 
 
 This library is currently untested on windows. That said, it's not closed off to potential support.
 
@@ -216,7 +216,7 @@ cmake --build build --parallel hce-sharedmemory
 
 ### What the CI covers
 - **Matrix builds**: GCC + Clang × Debug + Release
-- **Unit tests**: Builds and runs `hce_ut` and `hcec_ut` (GoogleTest)
+- **Unit tests**: Builds and runs the isolated `hce_ut-*` and `hcec_ut-*` binaries
 - **AddressSanitizer**: Separate job with ASan on Debug builds
 - **Examples**: Builds and smoke-tests the example programs
 - **Documentation**: Generates Doxygen and deploys to `gh-pages` on pushes to `main`
@@ -676,7 +676,7 @@ The framework includes an asynchronous TCP/UDP networking service in `hce/networ
 
 The `hce::network` implementation requires an implementation of `hce::interface::network::backend` to be provided and installed with `hce::service<hce::network>::get().install_backend(std::unique_ptr<hce::interface::network::backend>)`.
 
-The extended feature library `hce-network` provides an epoll-based backend. 
+The extended feature library `hce-network` provides an epoll-based backend for native platforms and a poll-based `wasm_backend` for Emscripten/Node.js builds (requires `-sNODERAWSOCKETS` for real host sockets). 
 
 The service is registered automatically with the `lifecycle`. Access it with:
 ```cpp 
@@ -697,7 +697,7 @@ int foo() {
 
 See the networking header [inc/hce/network.hpp](inc/hce/network.hpp);
 
-Worker thread count is controlled by `hce::config::network::thread_count()`. A value of `0` defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity.
+Worker thread count is controlled by `hce::config::network::thread_count()`. A value of `0` defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity. On the WASM/Emscripten backend the IO path is single-threaded regardless of the configured count.
 
 The `hce::network` service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in [inc/hce/interprocess.hpp](inc/hce/interprocess.hpp).
 
@@ -865,18 +865,18 @@ Configure and build the unit-test targets:
 
 ```bash
 cmake -B build
-cmake --build build --target hce_ut --parallel
-cmake --build build --target hcec_ut --parallel
+cmake --build build --target hce_ut-core --parallel
+cmake --build build --target hcec_ut-core --parallel
 ```
 
 Run them:
 
 ```bash
-./build/tst/hce_ut --gtest_color=yes
-./build/tst/hcec_ut --gtest_color=yes
+./build/tst/hce_ut-core --gtest_color=yes
+./build/tst/hcec_ut-core
 ```
 
-The GitHub Actions CI workflow already runs these targets across a GCC/Clang × Debug/Release matrix plus an AddressSanitizer job. Local runs of `hce_ut` and `hcec_ut` are the normal day-to-day workflow.
+The GitHub Actions CI workflow already runs these targets across a GCC/Clang × Debug/Release matrix plus an AddressSanitizer job. Local runs of the isolated `hce_ut-*` and `hcec_ut-*` binaries are the normal day-to-day workflow.
 
 ## Memory Options 
 
