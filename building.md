@@ -30,8 +30,8 @@ Key targets:
 Example:
 ```bash
 cmake --build build --parallel --target hce-core 
-cmake --build build --parallel --target hce_ut # if unit tests are desired
-./build/tst/hce_ut --gtest_color=yes
+cmake --build build --parallel --target hce_ut-core  # example
+./build/tst/hce_ut-core --gtest_color=yes
 ```
 
 Include directories needed by user code: `inc/` and `loguru/`.

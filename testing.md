@@ -1,50 +1,66 @@
 # Unit Tests
 
-Unit tests for the C++ core live in the `hce_ut` CMake target. Tests for the optional C API shim live in the `hcec_ut` target. Both are GoogleTest binaries and are intended to be built and run manually (or by CI).
+Unit tests are split into isolated binaries by component so that each area can be built and run independently. This keeps the test surface clear and allows subsets (for example WASM-safe core and network tests) to be exercised without pulling in unrelated components.
+
+## C++ (hce) unit tests
+
+| Target | What it covers |
+|--------|----------------|
+| `hce_ut-core` | Core concurrency primitives (lifecycle, coroutines, channels, synchronization, timers, …) |
+| `hce_ut-network` | Network (epoll / WASM) backend and socket tests |
+| `hce_ut-module` | Dynamic module loading tests |
+| `hce_ut-sharedmemory` | Shared-memory IPC tests (and the extended POD comparison suite) |
+
+## C API (hcec) unit tests
+
+| Target | What it covers |
+|--------|----------------|
+| `hcec_ut-core` | Core C API (schedule, join, channels, timers, scopes, …) |
+| `hcec_ut-network` | Network C API |
+| `hcec_ut-module` | Module import C API (invalid-argument and basic error cases) |
+| `hcec_ut-sharedmemory` | Shared-memory IPC C API |
+
+All `hce_ut-*` binaries are GoogleTest executables. The `hcec_ut-*` binaries use a lightweight CHECK-based runner.
 
 ## Prerequisites
+
 - C++20 compiler (GCC or Clang)
 - CMake 3.5+
 - Python 3 (only needed by some test helpers / CI)
 
 ## Build and Run
 
-Configure and build the tests from the repository root:
+Configure from the repository root:
 
 ```bash
 cmake -B build
-cmake --build build --target hce_ut --parallel
-cmake --build build --target hcec_ut --parallel
 ```
 
-Run them:
+Build and run any isolated binary:
 
 ```bash
-./build/tst/hce_ut --gtest_color=yes
-./build/tst/hcec_ut --gtest_color=yes
+cmake --build build --target hce_ut-core --parallel
+./build/tst/hce_ut-core --gtest_color=yes
+
+cmake --build build --target hcec_ut-network --parallel
+./build/tst/hcec_ut-network
 ```
 
-Useful filters and options:
+The same pattern works for every target listed above.
+
+Useful GoogleTest filters (hce_ut-* only):
 
 ```bash
-./build/tst/hce_ut --gtest_filter="*channel*"
-./build/tst/hce_ut --gtest_list_tests
-./build/tst/hce_ut --help
+./build/tst/hce_ut-core --gtest_filter="*channel*"
+./build/tst/hce_ut-core --gtest_list_tests
 ```
-
-The same commands work for `hcec_ut`.
 
 ## Continuous Integration
 
-The GitHub Actions workflow (`.github/workflows/ci.yml`) already performs the bulk of the validation that the old `validate` script used to attempt:
-
-- Matrix of GCC + Clang × Debug + Release
-- Builds and runs both `hce_ut` and `hcec_ut`
-- Separate AddressSanitizer job
-- Builds and smoke-tests the example programs
-
-A successful CI run on a pull request therefore covers multi-compiler, multi-configuration, and sanitizer checking. Local manual runs of `hce_ut` / `hcec_ut` are sufficient for day-to-day development.
+The GitHub Actions workflow (`.github/workflows/ci.yml`) builds and runs every isolated binary across a GCC + Clang × Debug + Release matrix, plus an AddressSanitizer job. A WASM job builds and runs the browser-safe `hce_ut-core` and `hce_ut-network` targets under Node.
 
 ## Notes
+
 - Time-sensitive tests can be controlled with the CMake option `TIME_SENSITIVE_TESTS_ENABLED` (on by default).
-- The legacy `./validate` script is no longer actively maintained or recommended. Prefer the CMake targets above and the CI pipeline.
+- The legacy `./validate` script is no longer actively maintained. Prefer the CMake targets above and the CI pipeline.
+- The previous combined `hce_ut` / `hcec_ut` binaries have been removed in favor of the isolated targets.

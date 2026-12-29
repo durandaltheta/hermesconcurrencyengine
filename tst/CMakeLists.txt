@@ -63,18 +63,6 @@ target_link_libraries(hce_ut-core PRIVATE
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-core PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
-# Extended unit test sources (shared memory, modules, etc. — network is separate)
-set(HCE_UT_EXTENDED_SOURCES
-    ${CMAKE_CURRENT_LIST_DIR}/comparison_ext_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
-)
-
-# Extended unit test library (depends on core lib)
-add_library(hce_ut-lib STATIC ${HCE_UT_EXTENDED_SOURCES})
-target_include_directories(hce_ut-lib PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
-target_link_libraries(hce_ut-lib PUBLIC hce_ut-core-lib hce::module hce::network hce::sharedmemory)
-target_compile_definitions(hce_ut-lib PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 # Network-only unit test library
 set(HCE_UT_NETWORK_SOURCES
@@ -94,7 +82,6 @@ target_link_libraries(hce_ut-network PRIVATE
     -Wl,--no-whole-archive)
 target_compile_definitions(hce_ut-network PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
-
 # module unit test shared library
 add_library(module_ut_shared SHARED
             ${CMAKE_CURRENT_LIST_DIR}/test_module_helpers.hpp
@@ -102,19 +89,43 @@ add_library(module_ut_shared SHARED
 target_link_libraries(module_ut_shared PRIVATE hce-core hce-module)
 target_compile_definitions(module_ut_shared PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
-# Full unit test executable (uses original main.cpp)
-add_executable(hce_ut ${CMAKE_CURRENT_LIST_DIR}/main.cpp)
-# Force inclusion of all test objects (gtest registration is via static initializers).
-# Both the extended lib and the core lib it depends on must be whole-archived.
-target_link_libraries(hce_ut PRIVATE 
-    -Wl,--whole-archive 
-    hce_ut-lib 
-    hce_ut-network-lib
-    hce_ut-core-lib 
+# Module unit test library
+set(HCE_UT_MODULE_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/module_ut.cpp
+)
+
+add_library(hce_ut-module-lib STATIC ${HCE_UT_MODULE_SOURCES})
+target_include_directories(hce_ut-module-lib PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
+target_link_libraries(hce_ut-module-lib PUBLIC hce_ut-core-lib hce::module hce::network)
+target_compile_definitions(hce_ut-module-lib PRIVATE ${HCE_UT_COMPILE_DEFINES})
+
+# Module unit test executable
+add_executable(hce_ut-module ${CMAKE_CURRENT_LIST_DIR}/main-module.cpp)
+target_link_libraries(hce_ut-module PRIVATE
+    -Wl,--whole-archive
+    hce_ut-module-lib
     -Wl,--no-whole-archive)
-target_compile_definitions(hce_ut PRIVATE ${HCE_UT_COMPILE_DEFINES})
-target_compile_definitions(hce_ut PRIVATE MODULE_UT_SHARED_PATH="$<TARGET_FILE:module_ut_shared>")
-add_dependencies(hce_ut module_ut_shared)
+target_compile_definitions(hce_ut-module PRIVATE ${HCE_UT_COMPILE_DEFINES})
+add_dependencies(hce_ut-module module_ut_shared)
+
+# Shared-memory unit test library
+set(HCE_UT_SHAREDMEMORY_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/sharedmemory_ut.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/comparison_ext_ut.cpp
+)
+
+add_library(hce_ut-sharedmemory-lib STATIC ${HCE_UT_SHAREDMEMORY_SOURCES})
+target_include_directories(hce_ut-sharedmemory-lib PUBLIC ${HCE_INCLUDE_DIR} PRIVATE ${LOG_SOURCE_DIR})
+target_link_libraries(hce_ut-sharedmemory-lib PUBLIC hce_ut-core-lib hce::sharedmemory hce::network)
+target_compile_definitions(hce_ut-sharedmemory-lib PRIVATE ${HCE_UT_COMPILE_DEFINES})
+
+# Shared-memory unit test executable
+add_executable(hce_ut-sharedmemory ${CMAKE_CURRENT_LIST_DIR}/main-sharedmemory.cpp)
+target_link_libraries(hce_ut-sharedmemory PRIVATE
+    -Wl,--whole-archive
+    hce_ut-sharedmemory-lib
+    -Wl,--no-whole-archive)
+target_compile_definitions(hce_ut-sharedmemory PRIVATE ${HCE_UT_COMPILE_DEFINES})
 
 
 SplitOnWhitespace("${HCE_UT_CORE_SOURCES}" PRETTY_HCE_UT_CORE_SOURCES)
@@ -135,9 +146,15 @@ foreach(item IN LISTS PRETTY_HCE_UT_COMPILE_DEFINES)
     message("${item}")
 endforeach()
 
-set(HCEC_UT_SOURCES
-    ${CMAKE_CURRENT_LIST_DIR}/hcec_ut.cpp 
-)
+# Isolated hcec unit test binaries
+add_executable(hcec_ut-core ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-core.cpp)
+target_link_libraries(hcec_ut-core hcec::core)
 
-add_executable(hcec_ut ${HCEC_UT_SOURCES})
-target_link_libraries(hcec_ut hcec::core hcec::module hcec::network hcec::sharedmemory)
+add_executable(hcec_ut-network ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-network.cpp)
+target_link_libraries(hcec_ut-network hcec::core hcec::network)
+
+add_executable(hcec_ut-module ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-module.cpp)
+target_link_libraries(hcec_ut-module hcec::core hcec::module)
+
+add_executable(hcec_ut-sharedmemory ${CMAKE_CURRENT_LIST_DIR}/hcec_ut-sharedmemory.cpp)
+target_link_libraries(hcec_ut-sharedmemory hcec::core hcec::network hcec::sharedmemory)
