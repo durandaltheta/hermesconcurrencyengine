@@ -120,12 +120,13 @@ void wasm_backend::set_nonblocking(int fd) {
 
 wasm_backend::op_ptr
 wasm_backend::allocate_node() {
+    std::lock_guard<std::mutex> lk(mutex_);
     op_node* raw = node_pool_.allocate(1);
     if (!raw) {
         return nullptr;
     }
     new (raw) op_node();
-    return op_ptr(raw, op_deleter{&node_pool_});
+    return op_ptr(raw, op_deleter{&node_pool_, &mutex_});
 }
 
 wasm_backend::op_ptr

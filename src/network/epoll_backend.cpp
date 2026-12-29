@@ -140,12 +140,13 @@ void epoll_backend::set_nonblocking(int fd) {
 
 epoll_backend::op_ptr
 epoll_backend::allocate_node(thread_state& ts) {
+    std::lock_guard<std::mutex> lk(ts.mutex);
     op_node* raw = ts.node_pool.allocate(1);
     if (!raw) {
         return nullptr;
     }
     new (raw) op_node();
-    return op_ptr(raw, op_deleter{&ts.node_pool});
+    return op_ptr(raw, op_deleter{&ts.node_pool, &ts.mutex});
 }
 
 epoll_backend::op_ptr

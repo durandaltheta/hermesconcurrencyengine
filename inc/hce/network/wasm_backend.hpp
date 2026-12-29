@@ -78,10 +78,13 @@ private:
     };
 
     // Custom deleter that returns the node to the pool instead of delete.
+    // Mutex protects the non-thread-safe pool.
     struct op_deleter {
         hce::pool_allocator<op_node>* pool = nullptr;
+        std::mutex* mutex = nullptr;
         void operator()(op_node* p) const noexcept {
-            if (p && pool) {
+            if (p && pool && mutex) {
+                std::lock_guard<std::mutex> lk(*mutex);
                 p->~op_node();
                 pool->deallocate(p, 1);
             }
