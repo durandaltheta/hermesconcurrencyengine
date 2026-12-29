@@ -233,7 +233,7 @@ struct list : printable {
 
     private:
         friend struct list;
-        explicit iterator(node* n) : base_iterator(n) {}
+        explicit iterator(hook_type* h) : base_iterator(h) {}
     };
 
     struct reverse_iterator : base_iterator {
@@ -361,12 +361,12 @@ struct list : printable {
 
     /// push on the front of the list
     void pop_front() {
-        begin().hook().erase();
+        begin().hook()->erase();
     }
 
     /// push on the tail of the list
     void pop_back() {
-        rbegin().hook().erase();
+        rbegin().hook()->erase();
     }
 
     /// insert into the list
@@ -406,7 +406,7 @@ private:
         return &n->hooks[HOOK_INDEX];
     }
     
-    hook_type* insert_(hook_type* h, hook_type* other) {
+    void insert_(hook_type* h, hook_type* other) {
         h->insert(other);
     }
 
