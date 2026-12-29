@@ -306,3 +306,62 @@ TEST(intrusive_list, NewAPI_MixedTypesIndependentHooks) {
     EXPECT_EQ((node<int, 2>::to(*l1.begin()).value), 42);
 }
 
+
+TEST(intrusive_list, ReverseInsertAtEndsAndMiddle) {
+    node<int> nodes[4];
+    for (int i = 0; i < 4; ++i) nodes[i].value = i + 1;
+
+    list<> l;
+    for (int i = 0; i < 4; ++i) l.push_back(nodes[i]);
+    // forward: 1 2 3 4
+
+    node<int> front_rev;
+    front_rev.value = 10;
+    // insert before rend() -> front of list
+    l.insert(l.rend(), front_rev);
+    // forward: 10 1 2 3 4
+
+    node<int> back_rev;
+    back_rev.value = 20;
+    // insert before rbegin() -> back of list
+    l.insert(l.rbegin(), back_rev);
+    // forward: 10 1 2 3 4 20
+
+    node<int> mid_rev;
+    mid_rev.value = 30;
+    auto rit = l.rbegin();
+    ++rit; // points at 4
+    ++rit; // points at 3
+    l.insert(rit, mid_rev);
+    // reverse insert before 3 => after 3 in forward: 10 1 2 3 30 4 20
+
+    std::vector<int> got;
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
+    EXPECT_EQ(got, (std::vector<int>{10, 1, 2, 3, 30, 4, 20}));
+
+    // reverse order should be 20 4 30 3 2 1 10
+    std::vector<int> rgot;
+    for (auto it = l.rbegin(); it != l.rend(); ++it) {
+        rgot.push_back(node<int>::to(*it).value);
+    }
+    EXPECT_EQ(rgot, (std::vector<int>{20, 4, 30, 3, 2, 1, 10}));
+}
+
+TEST(intrusive_list, ReverseEraseReturnsNextInReverse) {
+    node<int> nodes[5];
+    for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
+
+    list<> l;
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
+    // forward: 1 2 3 4 5
+    // reverse: 5 4 3 2 1
+
+    auto rit = l.rbegin();
+    ++rit; // points at 4
+    rit = l.erase(rit); // erase 4, next reverse should be 3
+    EXPECT_EQ(node<int>::to(*rit).value, 3);
+
+    std::vector<int> got;
+    for (auto& v : l) got.push_back(node<int>::to(v).value);
+    EXPECT_EQ(got, (std::vector<int>{1, 2, 3, 5}));
+}

@@ -485,26 +485,46 @@ struct list : printable {
         return iterator(h);
     }
 
-    /// insert into the list (reverse)
+    /// insert into the list before the given reverse iterator
+    ///
+    /// reverse_iterator walks toward the front of the list. Inserting before
+    /// a reverse iterator therefore places the new node after the pointed-to
+    /// node in forward order (or at the corresponding end for rbegin/rend).
+    ///
+    /// @param it  Reverse iterator before which the node is inserted.
+    ///            rend() inserts at the front; rbegin() inserts at the back.
+    /// @param n   Node to insert. Must not already be embedded in a list
+    ///            that uses the same hook index (call erase() first if moving).
+    /// @return    Reverse iterator pointing at the newly inserted node.
     reverse_iterator insert(const reverse_iterator& it, node_type& n) {
-        // Simplified: convert to forward logic or implement similarly
         auto h = get_hook_(n);
 
         if(it == rend()) {
+            // Insert before rend() == insert at front of forward list
             push_front(n);
             return reverse_iterator(h);
         }
 
         if(it == rbegin()) {
+            // Insert before rbegin() == insert at back of forward list
             push_back(n);
             return reverse_iterator(h);
         }
 
+        // Middle case: reverse order is opposite of forward order, so
+        // inserting before the reverse iterator is an insert after the
+        // pointed-to hook in the forward list.
         auto target = it.hook();
+        if(target) {
+            target->insert(h);
+            // If we inserted after the current tail, update tail_
+            if(tail_ == target) {
+                tail_ = h;
+            }
+        } else {
+            push_front(n);
+        }
 
-        // For reverse, insert after the previous in reverse sense is more complex;
-        // for now support basic cases used by tests
-        h->insert(target);
         return reverse_iterator(h);
     }
 
@@ -524,8 +544,24 @@ struct list : printable {
      WARNING: if iterator.hook() is embedded in a different list whose index 
      collides with this one, it will be erased from *THAT* list, not this one.
      */
+    /**
+     @brief erases the reverse iterator from this list
+
+     The returned reverse iterator points at the element that follows the
+     erased one in reverse order (i.e. the previous node in forward order).
+
+     WARNING: if iterator.hook() is embedded in a different list whose index
+     collides with this one, it will be erased from *THAT* list, not this one.
+     */
     reverse_iterator erase(const reverse_iterator& it) {
-        return reverse_iterator(erase_(it.hook()));
+        auto h = it.hook();
+        if(!h) { return reverse_iterator(nullptr); }
+
+        // Next in reverse order is the previous hook in forward order
+        hook_type* next_rev = h->prev();
+
+        erase_(h);
+        return reverse_iterator(next_rev);
     }
 
     /// O(1) erase of a node from this list (must be embedded via the correct hook index)
