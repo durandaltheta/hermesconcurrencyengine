@@ -90,7 +90,7 @@ private:
     std::mutex mutex_;
     std::unordered_map<op_id, std::unique_ptr<op_node>> owned_ops_;
     std::unordered_map<int, fd_ops> ops_by_fd_;
-    hce::intrusive::list<op_data> active_;
+    hce::intrusive::list<> active_;
     bool dirty_ = true;
 
     int wake_pipe_[2] = {-1, -1};

@@ -85,7 +85,7 @@ private:
         std::unordered_map<hce::interface::network::backend::op_id,
                            std::unique_ptr<op_node>> owned_ops;
         std::unordered_map<int, fd_ops> ops_by_fd;
-        hce::intrusive::list<op_data> active;
+        hce::intrusive::list<> active;
     };
 
     void io_thread_main(size_t index);

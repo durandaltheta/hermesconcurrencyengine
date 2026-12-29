@@ -138,7 +138,7 @@ wasm_backend::extract_op(op_node* node) {
     }
     // Unlink from the active intrusive list before transferring ownership
     for (auto lit = active_.begin(); lit != active_.end(); ++lit) {
-        if (&(*lit) == &node->value) {
+        if (&(*lit) == node) {
             active_.erase(lit);
             break;
         }
@@ -239,7 +239,7 @@ void wasm_backend::io_thread_main() {
         {
             std::lock_guard<std::mutex> lk(mutex_);
             for (auto it = active_.begin(); it != active_.end(); ++it) {
-                auto& data = *it;
+                auto& data = static_cast<op_node&>(*it).value;
                 if (data.cancelled) {
                     continue;
                 }

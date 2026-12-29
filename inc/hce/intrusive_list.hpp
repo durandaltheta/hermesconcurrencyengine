@@ -8,10 +8,11 @@
 #include <cstddef>
 #include <string>
 #include <sstream>
-#include <type_info>
+#include <typeinfo>
 
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
+#include "hce/type.hpp"
 #include "hce/alloc.hpp"
 
 namespace hce {
@@ -25,7 +26,7 @@ struct base_node;
 template <std::size_t HOOK_COUNT>
 struct hook {
     using self_type = hook<HOOK_COUNT>;
-    using parent_type = node<HOOK_COUNT>;
+    using parent_type = base_node<HOOK_COUNT>;
 
     hook() = default;
     explicit hook(parent_type* p) : parent_(p) { }
@@ -49,7 +50,7 @@ struct hook {
             std::string s;
         };
 
-        static init i;
+        static initializer i;
         return i.s;
     }
 
@@ -111,7 +112,10 @@ private:
     self_type* prev_ = nullptr;
     self_type* next_ = nullptr;
 
-    friend struct node<T, HOOK_COUNT>;
+    template <std::size_t HC>
+    friend struct base_node;
+    template <typename T, std::size_t HC>
+    friend struct node;
 };
 
 template <typename T, std::size_t HOOK_COUNT>
@@ -122,6 +126,7 @@ template <std::size_t HOOK_COUNT>
 struct base_node : printable {
     using self_type = base_node<HOOK_COUNT>;
 
+    base_node() = default;
     base_node(const self_type& other) = delete;
     base_node(self_type&& other) = delete;
 
@@ -141,7 +146,7 @@ struct base_node : printable {
 
     template <typename T>
     node<T,HOOK_COUNT>& to() {
-        return static_cast<node<T,HOOK_COUNT>>(*this);
+        return static_cast<node<T,HOOK_COUNT>&>(*this);
     }
 
     void clear() {
@@ -158,7 +163,7 @@ struct base_node : printable {
  @brief an intrusive node 
 
  This node can be inserted into HOOK_COUNT distinct 
- intrusive::list<T,HOOK_INDEX>s.
+ intrusive::list<HOOK_COUNT,HOOK_INDEX>s.
 
  Outside code must provide these objects (allocated or otherwise).
  */
@@ -167,16 +172,16 @@ struct node : base_node<HOOK_COUNT> {
     using self_type = node<T,HOOK_COUNT>;
 
     node() {
-        for(std::size_t i = 0; i < hooks.size(); ++i) {
-            hooks[i].parent_ = this;
-            hooks[i].index_ = i;
+        for(std::size_t i = 0; i < this->hooks.size(); ++i) {
+            this->hooks[i].parent_ = this;
+            this->hooks[i].index_ = i;
         }
     }
 
     explicit node(const T& v) : value(v) {
-        for(std::size_t i = 0; i < hooks.size(); ++i) {
-            hooks[i].parent_ = this;
-            hooks[i].index_ = i;
+        for(std::size_t i = 0; i < this->hooks.size(); ++i) {
+            this->hooks[i].parent_ = this;
+            this->hooks[i].index_ = i;
         }
     }
 
@@ -185,11 +190,14 @@ struct node : base_node<HOOK_COUNT> {
 
     virtual ~node() { }
 
+    const std::type_info& type_info() override { 
+        return typeid(node<T,HOOK_COUNT>); 
+    }
+
     self_type& operator=(const self_type& other) = delete;
     self_type& operator=(self_type&& other) = delete;
 
     static std::string info_name() { 
-        return 
         struct initializer {
             initializer() {
                 std::stringstream ss;
@@ -204,7 +212,7 @@ struct node : base_node<HOOK_COUNT> {
             std::string s;
         };
 
-        static init i;
+        static initializer i;
         return i.s;
     }
 
@@ -224,6 +232,9 @@ struct node : base_node<HOOK_COUNT> {
 
  Provides no allocation, user code is completely responsible for providing 
  and maintaining the lifecycle for valid memory.
+
+ The list is untyped with respect to the value; it operates on base_node.
+ Use node<T> for typed values and cast via to<T>() when needed.
  */
 template <std::size_t HOOK_COUNT=1, std::size_t HOOK_INDEX=0>
 struct list : printable {
@@ -340,14 +351,14 @@ struct list : printable {
                 ss << "hce::intrusive::list<" 
                    << std::to_string(HOOK_COUNT) 
                    << "," 
-                   << std::to_string(HOOK_INDEX) + ">"; 
+                   << std::to_string(HOOK_INDEX) << ">"; 
                 s = ss.str();
             }
 
             std::string s;
         };
 
-        static init i;
+        static initializer i;
         return i.s;
     }
 
