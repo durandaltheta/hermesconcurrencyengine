@@ -159,19 +159,19 @@ set(HCE_MODULE_SOURCE_FILES
 )
 
 if(HCE_TARGET_ENVIRONMENT STREQUAL "wasm")
-set(HCE_NETWORK_HEADER_FILES
-    ${HCE_INCLUDE_DIR}/hce/network/wasm_backend.hpp
-)
-set(HCE_NETWORK_SOURCE_FILES
-    ${HCE_SOURCE_DIR}/network/wasm_backend.cpp
-)
+    set(HCE_NETWORK_HEADER_FILES
+        ${HCE_INCLUDE_DIR}/hce/network/wasm_backend.hpp
+    )
+    set(HCE_NETWORK_SOURCE_FILES
+        ${HCE_SOURCE_DIR}/network/wasm_backend.cpp
+    )
 else()
-set(HCE_NETWORK_HEADER_FILES
-    ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
-)
-set(HCE_NETWORK_SOURCE_FILES
-    ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
-)
+    set(HCE_NETWORK_HEADER_FILES
+        ${HCE_INCLUDE_DIR}/hce/network/epoll_backend.hpp
+    )
+    set(HCE_NETWORK_SOURCE_FILES
+        ${HCE_SOURCE_DIR}/network/epoll_backend.cpp
+    )
 endif()
 
 set(HCE_SHAREDMEMORY_HEADER_FILES 
@@ -190,92 +190,92 @@ endif()
 
 # Define the pairs of variable names and their default values
 set(PAIRS
-# the default block limit of reusable allocations of a pool allocator
-        HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "64"
+    # the default block limit of reusable allocations of a pool allocator
+    HCEPOOLALLOCATORDEFAULTBLOCKLIMIT "64"
 
-# the default scheduler thread priority 
-        HCEDEFAULTSCHEDULERTHREADPRIORITY "0"
+    # the default scheduler thread priority 
+    HCEDEFAULTSCHEDULERTHREADPRIORITY "0"
 
-# the default scheduler thread policy
-        HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_OTHER"
+    # the default scheduler thread policy
+    HCEDEFAULTSCHEDULERTHREADPOLICY "SCHED_OTHER"
 
-# Default configuration of scheduler reusable coroutine handles. A sane value 
-# (roughly equal or above the median count of executing coroutines during busy 
-# periods) allows avoiding unnecessary re-allocation of handles. Handles are 
-# very small allocations (pointer sized).
-        HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "256"
+    # Default configuration of scheduler reusable coroutine handles. A sane value 
+    # (roughly equal or above the median count of executing coroutines during busy 
+    # periods) allows avoiding unnecessary re-allocation of handles. Handles are 
+    # very small allocations (pointer sized).
+    HCEREUSABLECOROUTINEHANDLEDEFAULTSCHEDULERLIMIT "256"
 
-# Count of coroutine handles the global scheduler will persist for reuse
-        HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "512"
+    # Count of coroutine handles the global scheduler will persist for reuse
+    HCEREUSABLECOROUTINEHANDLEGLOBALSCHEDULERLIMIT "512"
 
-# Count of coroutine handles threadpool schedulers will persist for reuse
-        HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "256"
+    # Count of coroutine handles threadpool schedulers will persist for reuse
+    HCEREUSABLECOROUTINEHANDLETHREADPOOLLIMIT "256"
 
-# Count of reusable block worker threads shared amongst the whole process.
-#
-# Block worker threads (accessed by calls to `hce::block()` and 
-# `hce::blocking::service::block()`) are spawned and maintained process-wide.
-#
-# Reuse of workers eliminates thread startup costs. This value sets the count of 
-# cached block worker threads that will be held by the framework when blocking 
-# calls finish. Setting this value higher can alleviate slowdown from frequent 
-# blocking calls at the cost of increased memory usage from keeping more system 
-# threads in existence.
-        HCEREUSABLEBLOCKWORKERCACHESIZE "1"
+    # Count of reusable block worker threads shared amongst the whole process.
+    #
+    # Block worker threads (accessed by calls to `hce::block()` and 
+    # `hce::blocking::service::block()`) are spawned and maintained process-wide.
+    #
+    # Reuse of workers eliminates thread startup costs. This value sets the count of 
+    # cached block worker threads that will be held by the framework when blocking 
+    # calls finish. Setting this value higher can alleviate slowdown from frequent 
+    # blocking calls at the cost of increased memory usage from keeping more system 
+    # threads in existence.
+    HCEREUSABLEBLOCKWORKERCACHESIZE "1"
 
-# Define the count of available threads running schedulers in the threadpool. If 
-# unspecified or set to 0, the framework will decide the final threadcount. If 
-# it is 1, only spawning the global scheduler thread.
-        HCETHREADPOOLSCHEDULERCOUNT "0"
+    # Define the count of available threads running schedulers in the threadpool. If 
+    # unspecified or set to 0, the framework will decide the final threadcount. If 
+    # it is 1, only spawning the global scheduler thread.
+    HCETHREADPOOLSCHEDULERCOUNT "0"
 
-# Define the default count of coroutines scheduled by 
-# hce::threadpool::schedule() before an hce::threadpool audit is called.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITSCHEDULEINTERVAL "128"
+    # Define the default count of coroutines scheduled by 
+    # hce::threadpool::schedule() before an hce::threadpool audit is called.
+    HCETHREADPOOLDEFAULTALGORITHMAUDITSCHEDULEINTERVAL "128"
 
-# Define the default milliseconds that must elapse before an hce::threadpool 
-# audit is called.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL "50"
+    # Define the default milliseconds that must elapse before an hce::threadpool 
+    # audit is called.
+    HCETHREADPOOLDEFAULTALGORITHMAUDITMILLISECONDINTERVAL "50"
 
-# Define the threshold at which the default threadpool balancer algorithm will 
-# not make any changes until 
-# HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD is reached. If the 
-# disagreement count is below this value then simple_balance() will be 
-# selected.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD "5"
+    # Define the threshold at which the default threadpool balancer algorithm will 
+    # not make any changes until 
+    # HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD is reached. If the 
+    # disagreement count is below this value then simple_balance() will be 
+    # selected.
+    HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTDEADBANDTHRESHOLD "5"
 
-# Define the threshold at which the default threadpool balancer algorithm 
-# switches from simple_balance() to lightest() in order to account for skewed 
-# scheduling loads.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "10"
+    # Define the threshold at which the default threadpool balancer algorithm 
+    # switches from simple_balance() to lightest() in order to account for skewed 
+    # scheduling loads.
+    HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTTHRESHOLD "10"
 
-# Define the maximum disagreement value that can be stored when selecting 
-# between threadpool scheduling algorithms inthe default balancer.
-        HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "15"
+    # Define the maximum disagreement value that can be stored when selecting 
+    # between threadpool scheduling algorithms inthe default balancer.
+    HCETHREADPOOLDEFAULTALGORITHMAUDITDISAGREEMENTMAX "15"
 
-# Define the timer thread priority
-        HCETIMERTHREADPRIORITY "0"
+    # Define the timer thread priority
+    HCETIMERTHREADPRIORITY "0"
 
-# Define the timer thread scheduling policy
-        HCETIMERTHREADPOLICY "SCHED_OTHER"
+    # Define the timer thread scheduling policy
+    HCETIMERTHREADPOLICY "SCHED_OTHER"
 
-# Microsecond busy wait timer threshhold. If a timer has this amount of time or 
-# less before timeout, the timer_service will busy-wait
-        HCETIMERBUSYWAITMICROSECONDTHRESHOLD "5000"
+    # Microsecond busy wait timer threshhold. If a timer has this amount of time or 
+    # less before timeout, the timer_service will busy-wait
+    HCETIMERBUSYWAITMICROSECONDTHRESHOLD "5000"
 
-# Microsecond early wakeup duration. The timer service will attempt to wakeup 
-# early by this duraiton to increase timeout precision by going back to sleep 
-# closer to the intended timeout.
-        HCETIMEREARLYWAKEUPMICROSECONDTHRESHOLD "10000"
+    # Microsecond early wakeup duration. The timer service will attempt to wakeup 
+    # early by this duraiton to increase timeout precision by going back to sleep 
+    # closer to the intended timeout.
+    HCETIMEREARLYWAKEUPMICROSECONDTHRESHOLD "10000"
 
-# A second tier of early wakeup to try to wakeup longer timers a little earlier 
-# even than the first early wakeup threshold.
-        HCETIMEREARLYWAKEUPMICROSECONDLONGTHRESHOLD "100000"
+    # A second tier of early wakeup to try to wakeup longer timers a little earlier 
+    # even than the first early wakeup threshold.
+    HCETIMEREARLYWAKEUPMICROSECONDLONGTHRESHOLD "100000"
 
-# Set runtime loglevel to a sane default (loguru::Verbosity_WARNING)
-        HCELOGLEVEL "-1"
+    # Set runtime loglevel to a sane default (loguru::Verbosity_WARNING)
+    HCELOGLEVEL "-1"
 
-# Set compilation limiter loglimit to a sane default (loguru::Verbosity_WARNING)
-        HCELOGLIMIT "-1"
+    # Set compilation limiter loglimit to a sane default (loguru::Verbosity_WARNING)
+    HCELOGLIMIT "-1"
 )
 
 # Add pairs to compile defines
@@ -301,16 +301,16 @@ else()
 endif()
 
 if(HCE_CORE_ENABLED)
-add_library(hce-core ${HCE_LIB_TYPE} ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
+    add_library(hce-core ${HCE_LIB_TYPE} ${HCE_CORE_HEADER_FILES} ${HCE_CORE_SOURCE_FILES})
 endif()
 if(HCE_MODULE_ENABLED)
-add_library(hce-module ${HCE_LIB_TYPE} ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
+    add_library(hce-module ${HCE_LIB_TYPE} ${HCE_MODULE_HEADER_FILES} ${HCE_MODULE_SOURCE_FILES})
 endif()
 if(HCE_NETWORK_ENABLED)
-add_library(hce-network ${HCE_LIB_TYPE} ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
+    add_library(hce-network ${HCE_LIB_TYPE} ${HCE_NETWORK_HEADER_FILES} ${HCE_NETWORK_SOURCE_FILES})
 endif()
 if(HCE_SHAREDMEMORY_ENABLED)
-add_library(hce-sharedmemory ${HCE_LIB_TYPE} ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
+    add_library(hce-sharedmemory ${HCE_LIB_TYPE} ${HCE_SHAREDMEMORY_HEADER_FILES} ${HCE_SHAREDMEMORY_SOURCE_FILES})
 endif()
 
 if(HCE_MODULE_ENABLED AND HCE_CORE_ENABLED)
@@ -325,37 +325,37 @@ endif()
 
 # Apply the shared/static setting
 if(HCE_CORE_ENABLED)
-set_target_properties(hce-core PROPERTIES
-    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
-)
+    set_target_properties(hce-core PROPERTIES
+        POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+    )
 endif()
 if(HCE_MODULE_ENABLED)
-set_target_properties(hce-module PROPERTIES
-    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
-)
+    set_target_properties(hce-module PROPERTIES
+        POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+    )
 endif()
 if(HCE_NETWORK_ENABLED)
-set_target_properties(hce-network PROPERTIES
-    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
-)
+    set_target_properties(hce-network PROPERTIES
+        POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+    )
 endif()
 if(HCE_SHAREDMEMORY_ENABLED)
-set_target_properties(hce-sharedmemory PROPERTIES
-    POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
-)
+    set_target_properties(hce-sharedmemory PROPERTIES
+        POSITION_INDEPENDENT_CODE ON  # Ensure PIC for shared builds
+    )
 endif()
 
 if(HCE_CORE_ENABLED)
-add_library(hce::core ALIAS hce-core)
+    add_library(hce::core ALIAS hce-core)
 endif()
 if(HCE_MODULE_ENABLED)
-add_library(hce::module ALIAS hce-module)
+    add_library(hce::module ALIAS hce-module)
 endif()
 if(HCE_NETWORK_ENABLED)
-add_library(hce::network ALIAS hce-network)
+    add_library(hce::network ALIAS hce-network)
 endif()
 if(HCE_SHAREDMEMORY_ENABLED)
-add_library(hce::sharedmemory ALIAS hce-sharedmemory)
+    add_library(hce::sharedmemory ALIAS hce-sharedmemory)
 endif()
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -365,24 +365,24 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 
 if(HCE_CORE_ENABLED)
-target_link_libraries(hce-core PRIVATE ${STD_LIB})
-target_include_directories(hce-core PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_compile_definitions(hce-core PRIVATE ${HCE_COMPILE_DEFINES})
+    target_link_libraries(hce-core PRIVATE ${STD_LIB})
+    target_include_directories(hce-core PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+    target_compile_definitions(hce-core PRIVATE ${HCE_COMPILE_DEFINES})
 endif()
 if(HCE_MODULE_ENABLED)
-target_link_libraries(hce-module PRIVATE ${STD_LIB})
-target_include_directories(hce-module PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_compile_definitions(hce-module PRIVATE ${HCE_COMPILE_DEFINES})
+    target_link_libraries(hce-module PRIVATE ${STD_LIB})
+    target_include_directories(hce-module PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+    target_compile_definitions(hce-module PRIVATE ${HCE_COMPILE_DEFINES})
 endif()
 if(HCE_NETWORK_ENABLED)
-target_link_libraries(hce-network PRIVATE ${STD_LIB})
-target_include_directories(hce-network PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_compile_definitions(hce-network PRIVATE ${HCE_COMPILE_DEFINES})
+    target_link_libraries(hce-network PRIVATE ${STD_LIB})
+    target_include_directories(hce-network PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+    target_compile_definitions(hce-network PRIVATE ${HCE_COMPILE_DEFINES})
 endif()
 if(HCE_SHAREDMEMORY_ENABLED)
-target_link_libraries(hce-sharedmemory PRIVATE ${STD_LIB})
-target_include_directories(hce-sharedmemory PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
-target_compile_definitions(hce-sharedmemory PRIVATE ${HCE_COMPILE_DEFINES})
+    target_link_libraries(hce-sharedmemory PRIVATE ${STD_LIB})
+    target_include_directories(hce-sharedmemory PUBLIC ${HCE_INCLUDE_DIR} ${LOGURU_DIR})
+    target_compile_definitions(hce-sharedmemory PRIVATE ${HCE_COMPILE_DEFINES})
 endif()
 
 SplitOnWhitespace("${HCE_CORE_HEADER_FILES}" PRETTY_HCE_CORE_HEADER_FILES)
@@ -407,59 +407,59 @@ message("HCE_MODULE_ENABLED=${HCE_MODULE_ENABLED}")
 message("HCE_SHAREDMEMORY_ENABLED=${HCE_SHAREDMEMORY_ENABLED}")
 
 if(HCE_CORE_ENABLED)
-message("-- HCE CORE LIBRARY HEADERS -- ")
+    message("-- HCE CORE LIBRARY HEADERS -- ")
 
-foreach(item IN LISTS PRETTY_HCE_CORE_HEADER_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_CORE_HEADER_FILES)
+        message("${item}")
+    endforeach()
 
-message("-- HCE CORE LIBRARY SOURCES -- ")
+    message("-- HCE CORE LIBRARY SOURCES -- ")
 
-foreach(item IN LISTS PRETTY_HCE_CORE_SOURCE_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_CORE_SOURCE_FILES)
+        message("${item}")
+    endforeach()
 endif()
 
 if(HCE_MODULE_ENABLED)
-message("-- HCE MODULE LIBRARY HEADERS -- ")
+    message("-- HCE MODULE LIBRARY HEADERS -- ")
 
-foreach(item IN LISTS PRETTY_HCE_MODULE_HEADER_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_MODULE_HEADER_FILES)
+        message("${item}")
+    endforeach()
 
-message("-- HCE MODULE LIBRARY SOURCES -- ")
+    message("-- HCE MODULE LIBRARY SOURCES -- ")
 
-foreach(item IN LISTS PRETTY_HCE_MODULE_SOURCE_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_MODULE_SOURCE_FILES)
+        message("${item}")
+    endforeach()
 endif()
 
 if(HCE_NETWORK_ENABLED)
-message("-- HCE NETWORK LIBRARY HEADERS -- ")
+    message("-- HCE NETWORK LIBRARY HEADERS -- ")
 
-foreach(item IN LISTS PRETTY_HCE_NETWORK_HEADER_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_NETWORK_HEADER_FILES)
+        message("${item}")
+    endforeach()
 
-message("-- HCE NETWORK LIBRARY SOURCES -- ")
+    message("-- HCE NETWORK LIBRARY SOURCES -- ")
 
-foreach(item IN LISTS PRETTY_HCE_NETWORK_SOURCE_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_NETWORK_SOURCE_FILES)
+        message("${item}")
+    endforeach()
 endif()
 
 if(HCE_SHAREDMEMORY_ENABLED)
-message("-- HCE SHAREDMEMORY LIBRARY HEADERS -- ")
+    message("-- HCE SHAREDMEMORY LIBRARY HEADERS -- ")
 
-foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_HEADER_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_HEADER_FILES)
+        message("${item}")
+    endforeach()
 
-message("-- HCE SHAREDMEMORY LIBRARY SOURCES -- ")
+    message("-- HCE SHAREDMEMORY LIBRARY SOURCES -- ")
 
-foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_SOURCE_FILES)
-    message("${item}")
-endforeach()
+    foreach(item IN LISTS PRETTY_HCE_SHAREDMEMORY_SOURCE_FILES)
+        message("${item}")
+    endforeach()
 endif()
 
 message("-- HCE LIBRARY COMPILE DEFINES -- ")
@@ -504,9 +504,9 @@ set(HCEC_SHAREDMEMORY_SOURCE_FILES
 )
 
 if(HCE_CORE_ENABLED)
-add_library(hcec-core ${HCE_LIB_TYPE} ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
-target_link_libraries(hcec-core PUBLIC hce-core)
-add_library(hcec::core ALIAS hcec-core)
+    add_library(hcec-core ${HCE_LIB_TYPE} ${HCEC_CORE_HEADER_FILES} ${HCEC_CORE_SOURCE_FILES})
+    target_link_libraries(hcec-core PUBLIC hce-core)
+    add_library(hcec::core ALIAS hcec-core)
 endif()
 if(HCE_MODULE_ENABLED AND HCE_CORE_ENABLED)
     add_library(hcec-module ${HCE_LIB_TYPE} ${HCEC_MODULE_HEADER_FILES} ${HCEC_MODULE_SOURCE_FILES})
@@ -531,18 +531,18 @@ add_subdirectory(util EXCLUDE_FROM_ALL)
 # Override defaults for WASM (Emscripten)
 if(EMSCRIPTEN)
     if(HCE_CORE_ENABLED)
-    target_compile_options(hce-core PUBLIC -pthread)
-    target_link_options(hce-core INTERFACE
-        -pthread
-        "SHELL:-sALLOW_MEMORY_GROWTH=1"
-        "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
-        "SHELL:-sPROXY_TO_PTHREAD=1"
-    )
+        target_compile_options(hce-core PUBLIC -pthread)
+        target_link_options(hce-core INTERFACE
+            -pthread
+            "SHELL:-sALLOW_MEMORY_GROWTH=1"
+            "SHELL:-sPTHREAD_POOL_SIZE_STRICT=0"
+            "SHELL:-sPROXY_TO_PTHREAD=1"
+        )
     endif()
     if(HCE_NETWORK_ENABLED)
-    target_link_options(hce-network INTERFACE
-        "SHELL:-sNODERAWSOCKETS=1"
-    )
+        target_link_options(hce-network INTERFACE
+            "SHELL:-sNODERAWSOCKETS=1"
+        )
     endif()
     message(STATUS "Emscripten WASM build with pthreads enabled")
 endif()
