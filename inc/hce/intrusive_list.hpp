@@ -78,15 +78,18 @@ struct hook {
         // in a list (call erase() first if moving). Inserts the chain
         // starting at other after this hook.
         self_type* tail = other;
+
         while(tail->next_) {
             tail = tail->next_;
         }
 
         other->prev_ = this;
         tail->next_ = next_;
+
         if(next_) {
             next_->prev_ = tail;
         }
+
         next_ = other;
     }
 
@@ -99,9 +102,11 @@ struct hook {
         if(prev_) {
             prev_->next_ = next_;
         }
+
         if(next_) {
             next_->prev_ = prev_;
         }
+
         prev_ = nullptr;
         next_ = nullptr;
     }
@@ -430,13 +435,13 @@ struct list : printable {
 
     /// pop from the front of the list
     void pop_front() {
-        if(empty()) return;
+        if(empty()) { return; }
         erase(begin());
     }
 
     /// pop from the tail of the list
     void pop_back() {
-        if(empty()) return;
+        if(empty()) { return; }
         erase(rbegin());
     }
 
@@ -522,9 +527,7 @@ private:
     }
     
     hook_type* erase_(hook_type* h) {
-        if(!h) {
-            return nullptr;
-        }
+        if(!h) { return nullptr; }
 
         hook_type* ret = h->next();
 
