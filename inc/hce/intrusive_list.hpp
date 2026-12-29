@@ -39,46 +39,84 @@ struct node;
 /// a hook inside the node
 template <typename T, std::size_t HOOK_COUNT>
 struct hook {
+    using self_type = hook<T,HOOK_COUNT>;
     using parent_type = node<T,HOOK_COUNT>;
 
-    hook(parent_type& p) : parent(p) { }
+    hook(parent_type* p) : parent_(p) { }
 
-    /// insert another node<T> after this hook
+    hook(const self_type& other) = delete;
+    hook(self_type&& other) = delete;
+
+    ~hook() { erase(); }
+
+    self_type& operator=(const self_type& other) = delete;
+    self_type& operator=(self_type&& other) = delete;
+
+    parent_type& parent() { return *parent_; }
+    std::size_t index() { return index_; }
+    parent_type* prev() { return prev_; }
+    parent_type* next() { return next_; }
+
+    /// return true if embedded in a list, else false
+    bool embedded() { return prev_ || next_; }
+
+    /**
+     @brief insert another list of node<T,HOOK_COUNT>s after this hook 
+
+     This will steal any other nodes at a given hook index that this hook is in 
+     a list with. This operation is O(n).
+
+     If this stealing behavior is not desired, first erase() this hook before 
+     insert()ing it somewhere.
+     */
     inline void insert(parent_type* other) {
         if(other != parent) {
-            /// update forwards
-            if(next) {
-                next->prev = other;
+            // update backwards
+            {
+                // need to find the other's tail 
+                auto cur = other;
+                auto tail = cur;
+
+                while(cur) {
+                    cur = cur->hooks[index()].next_;
+                    tail = cur;
+                }
+
+                if(tail) {
+                    // we reached the end, point the other's tail to our next 
+                    tail->hooks[index()].next_ = next_;
+                }
+
+                next_ = other;
             }
 
-            /// update backwards
-            next = other;
-
             if(other) {
-                other->prev = parent;
+                other->prev_ = parent_;
             }
         }
     }
 
     /// erase from any intrusive::list<T> it is in
     inline void erase() {
-        /// update forwards
-        if(prev) {
-            prev->next = next;
+        // update forwards
+        if(prev_) {
+            prev_->next_ = next_;
         }
            
-        /// update backwards
-        if(next) {
-            next->prev = prev;
+        // update backwards
+        if(next_) {
+            next_->prev_ = prev_;
         } 
 
-        prev = nullptr;
-        next = nullptr;
+        prev_ = nullptr;
+        next_ = nullptr;
     }
 
-    parent_type& parent;
-    parent_type* prev = nullptr;
-    parent_type* next = nullptr;
+private:
+    parent_type* parent_ = nullptr;
+    std::size_t index_ = 0;
+    parent_type* prev_ = nullptr;
+    parent_type* next_ = nullptr;
 };
 
 /**
@@ -91,7 +129,21 @@ struct hook {
  */
 template <typename T, std::size_t HOOK_COUNT=1>
 struct node {
+    using self_type = node<T,HOOK_COUNT>;
+
+    node() {
+        for(std::size_t i=0; i<hooks.size(); ++i) {
+            hooks[i].index = i;
+        }
+    }
+
+    node(const self_type& other) = delete;
+    node(self_type&& other) = delete;
+
     ~node() { clear(); }
+
+    self_type& operator=(const self_type& other) = delete;
+    self_type& operator=(self_type&& other) = delete;
 
     void clear() {
         for(auto& h : hooks) {
@@ -99,14 +151,11 @@ struct node {
         }
     }
 
-    /// convenience
-    operator T() { return value; }
-
     /// this pointer can decay to T* for value, because it is the first element
     T value = {};
 
     /// array of hooks to insert/erase from intrusive::lists
-    std::array<hook,HOOK_COUNT> hooks = detail::make_filled_array<hook, HOOK_COUNT>(*this);
+    std::array<hook<T,HOOK_COUNT>,HOOK_COUNT> hooks;
 };
 
 /**
@@ -117,7 +166,7 @@ struct node {
  Provides no allocation, user code is completely responsible for providing memory
  */
 template <typename T, std::size_t HOOK_COUNT, std::size_t HOOK_INDEX=0>
-list {
+struct list {
     using node_type = node<T,HOOK_COUNT>*;
 
     struct base_iterator {
@@ -154,7 +203,7 @@ list {
         iterator() = default;
 
         iterator& operator++() {
-            n_ = parent_type::get_hook_(n_)->next;
+            n_ = parent_type::get_hook_(n_).next();
             return *this;
         }
 
@@ -165,7 +214,7 @@ list {
         }
 
         iterator& operator--() {
-            n_ = parent_type::get_hook_(n_)->prev;
+            n_ = parent_type::get_hook_(n_).prev();
             return *this;
         }
 
@@ -175,7 +224,7 @@ list {
             return tmp;
         }
 
-    private
+    private:
         friend struct list;
         explicit iterator(node* n) : base_iterator(n) {}
     };
@@ -191,7 +240,7 @@ list {
         reverse_iterator() = default;
 
         reverse_iterator& operator++() {
-            n_ = parent_type::get_hook_(n_)->prev;
+            n_ = parent_type::get_hook_(n_).prev();
             return *this;
         }
 
@@ -202,7 +251,7 @@ list {
         }
 
         reverse_iterator& operator--() {
-            n_ = parent_type::get_hook_(n_)->next;
+            n_ = parent_type::get_hook_(n_).next;
             return *this;
         }
 
@@ -212,10 +261,14 @@ list {
             return tmp;
         }
 
-    private
+    private:
         friend struct list;
         explicit reverse_iterator(node* n) : base_iterator(n) {}
     };
+    
+    // values are typically pointers; no deep const needed
+    using const_iterator = iterator; 
+    using const_reverse_iterator = reverse_iterator; 
 
     ~list() { clear(); }
 
@@ -234,12 +287,12 @@ list {
     const_reverse_iterator cend() const { return end(); }
 
     void clear() {
-        auto cur = head;
+        auto it = begin();
+        auto end = end();
 
-        while(cur) {
-            auto next = get_hook_(cur)->next;
-            erase(cur);
-            cur = next;
+        while(it != end) {
+            erase(it);
+            ++it;
         }
 
         head = nullptr;
@@ -255,23 +308,51 @@ list {
     }
 
     void push_front(node_type n) {
-        get_hook_(n)->insert(begin().node());
+        if(head_) {
+            auto& h = get_hook_(n);
+
+            if(head_ == tail_) {
+                // we have to walk the list
+                auto cur = h.next();
+
+                while(cur) {
+                    tail_ = cur;
+                    cur = get_hook_(cur).next();
+                }
+            }
+
+            h.insert(begin().node());
+        } else {
+            head_ = n;
+        }
+
+        if(!tail_) {
+            tail_ = n;
+        }
     }
 
     void push_back(node_type n) {
-        get_hook_(rbegin().node())->insert(n);
+        if(tail_) {
+            get_hook_(rbegin().node()).insert(n);
+        } else {
+            tail_ = n;
+        }
+
+        if(!head_) {
+            head_ = n;
+        }
     }
 
     void pop_front() {
-        get_hook_(begin().node())->erase();
+        get_hook_(begin().node()).erase();
     }
 
     void pop_back() {
-        get_hook_(rbegin().node())->erase();
+        get_hook_(rbegin().node()).erase();
     }
 
     void insert(const base_iterator& it, node_type n) {
-        get_hook_(it.node())->insert(n);
+        get_hook_(it.node()).insert(n);
     }
 
     /**
@@ -284,22 +365,24 @@ list {
         auto n = it.node();
 
         if(n) {
+            auto& h = get_hook_(n);
+
             if(head == n) {
-                head = n->next;
+                head = h.next();
             }
 
             if(tail == n) {
-                tail = tail->prev;
+                tail = get_hook_(tail).prev();
             }
 
-            get_hook_(n)->erase();
+            h.erase();
         }
     }
 
 private:
-    using hook_type = hook<T,HOOK_COUNT>*;
+    using hook_type = hook<T,HOOK_COUNT>;
 
-    static hook_type get_hook_(node_type n) {
+    static hook_type& get_hook_(node_type n) {
         return n->hooks[HOOK_INDEX];
     }
 
