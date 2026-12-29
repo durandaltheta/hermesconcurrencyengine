@@ -323,8 +323,7 @@ struct list : printable {
     }
 
     /// push on the head of the list
-    void push_front(node_type* n) {
-        if (!n) return;
+    void push_front(node_type& n) {
         auto h = get_hook_(n);
         if (head_) {
             h->insert(head_);  // put old head after new hook
@@ -335,8 +334,7 @@ struct list : printable {
     }
 
     /// push on the tail of the list
-    void push_back(node_type* n) {
-        if (!n) return;
+    void push_back(node_type& n) {
         auto h = get_hook_(n);
         if (tail_) {
             tail_->insert(h);  // put new hook after old tail
@@ -359,8 +357,7 @@ struct list : printable {
     }
 
     /// insert into the list before the given iterator
-    iterator insert(const iterator& it, node_type* n) {
-        if (!n) return it;
+    iterator insert(const iterator& it, node_type& n) {
         auto h = get_hook_(n);
         if (it == end()) {
             push_back(n);
@@ -383,9 +380,8 @@ struct list : printable {
     }
 
     /// insert into the list (reverse)
-    reverse_iterator insert(const reverse_iterator& it, node_type* n) {
+    reverse_iterator insert(const reverse_iterator& it, node_type& n) {
         // Simplified: convert to forward logic or implement similarly
-        if (!n) return it;
         auto h = get_hook_(n);
         if (it == rend()) {
             push_front(n);
@@ -423,8 +419,8 @@ struct list : printable {
     }
 
 private:
-    static hook_type* get_hook_(node_type* n) {
-        return &n->hooks[HOOK_INDEX];
+    static hook_type* get_hook_(node_type& n) {
+        return &n.hooks[HOOK_INDEX];
     }
     
     hook_type* erase_(hook_type* h) {

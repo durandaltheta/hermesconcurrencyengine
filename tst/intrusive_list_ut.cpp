@@ -20,7 +20,7 @@ TEST(intrusive_list, PushBackFiveElements) {
 
     list<int> l;
     for (int i = 0; i < 5; ++i) {
-        l.push_back(&nodes[i]);
+        l.push_back(nodes[i]);
     }
 
     EXPECT_FALSE(l.empty());
@@ -37,7 +37,7 @@ TEST(intrusive_list, PushFrontFiveElements) {
 
     list<int> l;
     for (int i = 4; i >= 0; --i) {
-        l.push_front(&nodes[i]);
+        l.push_front(nodes[i]);
     }
 
     EXPECT_EQ(l.size(), 5u);
@@ -51,7 +51,7 @@ TEST(intrusive_list, ReverseIterationFiveElements) {
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
     list<int> l;
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
 
     std::vector<int> got;
     for (auto it = l.rbegin(); it != l.rend(); ++it) {
@@ -65,7 +65,7 @@ TEST(intrusive_list, PopFrontAndPopBack) {
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
     list<int> l;
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
 
     l.pop_front();
     EXPECT_EQ(l.size(), 4u);
@@ -91,12 +91,12 @@ TEST(intrusive_list, InsertInMiddle) {
     extra.value = 99;
 
     list<int> l;
-    for (int i = 0; i < 4; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 4; ++i) l.push_back(nodes[i]);
 
     auto it = l.begin();
     ++it; // before 2
     ++it; // before 3
-    l.insert(it, &extra);
+    l.insert(it, extra);
 
     EXPECT_EQ(l.size(), 5u);
     std::vector<int> got;
@@ -109,7 +109,7 @@ TEST(intrusive_list, EraseMiddleAndEnds) {
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
     list<int> l;
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
 
     // Erase middle (3)
     auto it = l.begin();
@@ -138,7 +138,7 @@ TEST(intrusive_list, ClearAndReuse) {
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
     list<int> l;
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
     EXPECT_EQ(l.size(), 5u);
 
     l.clear();
@@ -146,7 +146,7 @@ TEST(intrusive_list, ClearAndReuse) {
     EXPECT_EQ(l.size(), 0u);
 
     // Reuse nodes
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
     EXPECT_EQ(l.size(), 5u);
 }
 
@@ -158,8 +158,8 @@ TEST(intrusive_list, MultipleHooksIndependentLists) {
     list<int, 2, 1> list1;
 
     for (int i = 0; i < 5; ++i) {
-        list0.push_back(&nodes[i]);
-        list1.push_front(&nodes[i]);
+        list0.push_back(nodes[i]);
+        list1.push_front(nodes[i]);
     }
 
     EXPECT_EQ(list0.size(), 5u);
@@ -184,7 +184,7 @@ TEST(intrusive_list, IteratorEraseAll) {
     for (int i = 0; i < 5; ++i) nodes[i].value = i + 1;
 
     list<int> l;
-    for (int i = 0; i < 5; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 5; ++i) l.push_back(nodes[i]);
 
     auto it = l.begin();
     while (it != l.end()) {
@@ -199,15 +199,14 @@ TEST(intrusive_list, NodeDestructorErasesHooks) {
     // automatically update any list's head/tail pointers. Callers must
     // erase from lists before destroying nodes, or clear the list first.
     list<int> l;
-    node<int>* np = new node<int>();
-    np->value = 42;
-    l.push_back(np);
+    node<int> n;
+    n.value = 42;
+    l.push_back(n);
     EXPECT_EQ(l.size(), 1u);
     EXPECT_EQ(*l.begin(), 42);
 
     // Explicit erase before destroy
     l.erase(l.begin());
-    delete np;
     EXPECT_TRUE(l.empty());
 }
 
@@ -219,10 +218,10 @@ TEST(intrusive_list, InsertAtBeginAndEnd) {
     back_extra.value = 4;
 
     list<int> l;
-    for (int i = 0; i < 3; ++i) l.push_back(&nodes[i]);
+    for (int i = 0; i < 3; ++i) l.push_back(nodes[i]);
 
-    l.insert(l.begin(), &front_extra);
-    l.insert(l.end(), &back_extra);
+    l.insert(l.begin(), front_extra);
+    l.insert(l.end(), back_extra);
 
     EXPECT_EQ(l.size(), 5u);
     std::vector<int> got;
