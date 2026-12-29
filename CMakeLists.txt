@@ -51,6 +51,7 @@ set(HCE_CORE_HEADER_FILES
     ${HCE_INCLUDE_DIR}/hce/chrono.hpp
     ${HCE_INCLUDE_DIR}/hce/circular_buffer.hpp
     ${HCE_INCLUDE_DIR}/hce/list.hpp
+    ${HCE_INCLUDE_DIR}/hce/intrusive_list.hpp
     ${HCE_INCLUDE_DIR}/hce/timer/config.hpp 
     ${HCE_INCLUDE_DIR}/hce/timer.hpp 
     ${HCE_INCLUDE_DIR}/hce/transmit.hpp  
