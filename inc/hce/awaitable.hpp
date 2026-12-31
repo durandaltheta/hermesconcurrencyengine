@@ -299,7 +299,7 @@ struct awaitable {
         resume::policy resume_policy_ = resume::policy::no_lock;
         lock_f lock_ = &lock_default;
         unlock_f unlock_ = &unlock_default;
-        on_destroy_f on_destroy_ = &on_destroy_default;;
+        on_destroy_f on_destroy_ = &on_destroy_default;
         on_suspend_f on_suspend_ = &on_suspend_default;
         on_ready_f on_ready_ = &on_ready_default;
         on_resume_f on_resume_ = &on_resume_default;
