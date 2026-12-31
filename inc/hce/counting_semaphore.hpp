@@ -139,7 +139,9 @@ private:
     {
         void_ready() :
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
-                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
+                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {
+            this->set_on_destroy(*this);
+        }
 
         hce::lockfree lf_;
     };
