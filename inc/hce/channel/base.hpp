@@ -168,10 +168,9 @@ struct base_send_interface :
                 hce::awaitable::resume::policy::no_lock),
         tx(t)
     { 
-        this->set_on_destroy(*this);
         this->set_on_resume(&base_send_interface::on_resume_impl);
-        this->set_on_destroy(*this);
         this->set_get_result(&base_send_interface::get_result_impl);
+        this->set_on_destroy(*this);
     }
 
     static void on_resume_impl(void* v, void* m) {
@@ -207,10 +206,9 @@ struct base_recv_interface :
                 hce::awaitable::resume::policy::no_lock),
         destination(d)
     { 
-        this->set_on_destroy(*this);
         this->set_on_resume(&base_recv_interface::on_resume_impl);
-        this->set_on_destroy(*this);
         this->set_get_result(&base_recv_interface::get_result_impl);
+        this->set_on_destroy(*this);
     }
 
     static void on_resume_impl(void* v, void* m) {

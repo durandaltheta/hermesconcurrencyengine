@@ -57,7 +57,6 @@ struct sync_partial :
                 hce::awaitable::resume::policy::lock),
         t_(std::forward<As>(as)...) 
     { 
-        this->set_on_destroy(*this);
         this->set_get_result(&sync_partial::get_result_impl);
     }
 
@@ -85,7 +84,6 @@ struct sync_partial<void> : public
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock)
     { 
-        this->set_on_destroy(*this);
     }
 
 private:
@@ -109,7 +107,6 @@ struct async_partial :
                 hce::awaitable::resume::policy::lock),
         ready_(false)
     { 
-        this->set_on_destroy(*this);
         this->set_on_ready(&async_partial::on_ready_impl);
         this->set_on_resume(&async_partial::on_resume_impl);
         this->set_get_result(&async_partial::get_result_impl);
@@ -155,7 +152,6 @@ struct async_partial<void> :
                 hce::awaitable::resume::policy::lock),
         ready_(false)
     { 
-        this->set_on_destroy(*this);
         this->set_on_ready(&async_partial::on_ready_impl);
         this->set_on_resume(&async_partial::on_resume_impl);
     }
