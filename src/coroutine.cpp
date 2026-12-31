@@ -84,17 +84,6 @@ hce::coroutine::~coroutine() {
     reset(); 
 }
 
-std::string hce::coroutine::info_name() { return "hce::coroutine"; }
-std::string hce::coroutine::name() const { return coroutine::info_name(); }
-
-std::string hce::coroutine::content() const { 
-    if(handle_) {
-        std::stringstream ss;
-        ss << handle_;
-        return ss.str();
-    } else { return std::string(); }
-}
-
 hce::coroutine::operator bool() const { return (bool)handle_; }
 
 std::coroutine_handle<> hce::coroutine::release() {
@@ -182,14 +171,6 @@ void hce::coroutine::destroy_() {
     handle_.destroy(); // destruct and deallocate memory 
 }
 
-std::string hce::detail::coroutine::this_thread::info_name() { 
-    return "hce::detail::coroutine::this_thread"; 
-}
-
-std::string hce::detail::coroutine::this_thread::name() const { 
-    return hce::detail::coroutine::this_thread::info_name(); 
-}
-
 hce::detail::coroutine::this_thread* 
 hce::detail::coroutine::this_thread::get() {
     struct init {
@@ -230,14 +211,6 @@ hce::detail::yield::~yield() {
         HCE_FATAL_LOG("%s",ss.str().c_str());
         std::terminate();
     }
-}
-
-std::string hce::detail::yield::info_name() { 
-    return "hce::detail::yield"; 
-}
-
-std::string hce::detail::yield::name() const { 
-    return yield::info_name(); 
 }
 
 bool hce::detail::yield::await_ready() {

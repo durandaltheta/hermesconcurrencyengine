@@ -7,8 +7,6 @@
 #include <coroutine>
 #include <type_traits>
 
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/cleanup.hpp"
 #include "hce/alloc.hpp"
 #include "hce/fatal.hpp"
@@ -39,15 +37,10 @@ hce::coroutine*& tl_this_coroutine();
  Will print construction/destruction at verbosity 3, and method calls at 
  verbosity 4.
  */
-struct coroutine : public printable {
-    /**
-     This pure virtual interface needs templated methods such as return_void() 
-     and return_value(), as well as name() which are implemented by the 
-     co<T>::promise_type.
-     */
-    struct promise_type : public cleanup, public printable {
+struct coroutine {
+    struct promise_type : cleanup {
         promise_type();
-        virtual ~promise_type();
+        ~promise_type();
 
         // ensure the use of non-throwing operator-new
         static coroutine get_return_object_on_allocation_failure();
@@ -86,13 +79,7 @@ struct coroutine : public printable {
     coroutine(std::coroutine_handle<>&& h);
     coroutine& operator=(const coroutine&) = delete;
     coroutine& operator=(coroutine&& rhs);
-    virtual ~coroutine();
-
-    static std::string info_name();
-    std::string name() const;
-
-    /// return our stringified coroutine handle's address
-    std::string content() const;
+    ~coroutine();
 
     /// return true if the handle is valid, else false
     operator bool() const;
@@ -201,20 +188,12 @@ struct co_result<T, false> {
  `std::coroutine_handle<>`s. 
  */
 template <typename T>
-struct co : public coroutine {
+struct co : coroutine {
     typedef T value_type;
 
-    struct promise_type : public coroutine::promise_type {
+    struct promise_type : coroutine::promise_type {
         promise_type() { }
-        virtual ~promise_type() { clean(); }
-
-        static inline std::string info_name() { 
-            return hce::co<T>::info_name() + "::promise_type";
-        }
-
-        virtual inline std::string name() const { 
-            return hce::co<T>::promise_type::info_name(); 
-        }
+        ~promise_type() { clean(); }
 
         /// store the result of `co_return` 
         template <typename TSHADOW>
@@ -238,16 +217,10 @@ struct co : public coroutine {
     co(const co<T>&) = delete;
     co(co<T>&& rhs) = default;
 
-    virtual ~co(){}
+    ~co(){}
 
     inline co<T>& operator=(const co<T>&) = delete;
     inline co<T>& operator=(co<T>&& rhs) = default;
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::co");
-    }
-
-    inline std::string name() const { return co<T>::info_name(); }
 
     // construct the coroutine from a type erased handle
     co(std::coroutine_handle<> h) : coroutine(std::move(h)) { }
@@ -265,22 +238,13 @@ struct co : public coroutine {
 };
 
 template <>
-struct co<void> : public coroutine {
+struct co<void> : coroutine {
     typedef void value_type;
 
-    struct promise_type : public coroutine::promise_type {
+    struct promise_type : coroutine::promise_type {
         promise_type() { }
-        virtual ~promise_type() { clean(); }
-
-        static inline std::string info_name() { 
-            return co<void>::info_name() + "::promise_type";
-        }
-
-        virtual inline std::string name() const { 
-            return co<void>::promise_type::info_name(); 
-        }
-
-        inline void return_void(){ }
+        ~promise_type() { clean(); }
+        void return_void(){ }
     };
 
     typedef std::coroutine_handle<promise_type> handle_type;
@@ -289,16 +253,10 @@ struct co<void> : public coroutine {
     co(const co<void>&) = delete;
     co(co<void>&& rhs) = default;
 
-    virtual ~co(){}
+    ~co(){}
 
     inline co<void>& operator=(const co<void>&) = delete;
     inline co<void>& operator=(co<void>&& rhs) = default;
-
-    static inline std::string info_name() { return "hce::co<void>"; }
-
-    inline std::string name() const { 
-        return co<void>::info_name();
-    }
 
     // construct the coroutine from a type erased handle
     co(std::coroutine_handle<> h) : coroutine(std::move(h)) { }
@@ -326,10 +284,8 @@ namespace detail {
 namespace coroutine {
 
 /// thread_local block/unblock functionality
-struct this_thread : public printable {
-    virtual ~this_thread() = default;
-    static std::string info_name();
-    std::string name() const;
+struct this_thread {
+    ~this_thread() = default;
 
     // get the this_thread object associated with the calling thread
     static this_thread* get();
@@ -370,12 +326,9 @@ private:
 
 }
 
-struct yield : public hce::printable {
+struct yield {
     yield();
-    virtual ~yield();
-
-    static std::string info_name();
-    std::string name() const;
+    ~yield();
     bool await_ready();
 
     // don't need to replace the handle, it's not moving
@@ -412,17 +365,11 @@ private:
  ```
  */
 template <typename T>
-struct yield : public detail::yield {
+struct yield : detail::yield {
     typedef T value_type;
 
     template <typename... As>
     yield(As&&... as) : t(std::forward<As>(as)...) { }
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::yield"); 
-    }
-
-    inline std::string name() const { return yield<T>::info_name(); }
 
     inline T await_resume() { 
         return std::move(t); 
@@ -452,15 +399,24 @@ private:
  ```
  */
 template <>
-struct yield<void> : public detail::yield {
+struct yield<void> : detail::yield {
     typedef void value_type;
-
-    static inline std::string info_name() { 
-        return type::templatize<void>("hce::yield"); 
-    }
-
-    inline std::string name() const { return yield<void>::info_name(); }
     inline void await_resume() { }
 };
 
 }
+
+/// provide limited printing to support to ensure object is non-virtual
+namespace std {
+
+inline std::ostream& operator<<(std::ostream& out, const hce::coroutine& co) {
+    out << "hce::coroutine@" << &co << "[handle@" << co.address() << "]";
+    return out;
+}
+
+inline std::ostream& operator<<(std::ostream& out, const hce::detail::yield& yld) {
+    out << "hce::yield@" << &yld;
+    return out;
+}
+
+} // std

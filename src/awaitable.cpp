@@ -239,13 +239,6 @@ hce::awaitable::~awaitable() {
     wait(); 
 }
 
-std::string hce::awaitable::content() const {
-    if(impl_) {
-        return std::string("impl@") + std::to_string((uintptr_t)impl_.get());
-    }
-    return std::string();
-}
-
 bool hce::awaitable::valid() const { return (bool)impl_; }
 
 hce::awaitable::interface* hce::awaitable::get() const { return impl_.get(); }
