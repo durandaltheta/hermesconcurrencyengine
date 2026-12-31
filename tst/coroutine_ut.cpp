@@ -1,6 +1,7 @@
 //SPDX-License-Identifier: Apache-2.0
 //Author: Blayne Dennis 
 #include "hce/atomic.hpp"
+#include "hce/type.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/awaitable.hpp"
 

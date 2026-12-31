@@ -7,8 +7,6 @@
 #include <sstream>
 
 // local
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/alloc.hpp"
 
 namespace hce {
@@ -54,7 +52,7 @@ namespace hce {
  ```
  */
 template <typename T>
-struct circular_buffer : public printable {
+struct circular_buffer {
     using value_type = T;
 
     constexpr circular_buffer(size_t sz) noexcept :
@@ -69,7 +67,7 @@ struct circular_buffer : public printable {
         swap_(std::move(rhs));
     }
 
-    virtual ~circular_buffer() { 
+    ~circular_buffer() { 
         if(buffer_) [[likely]] {
             // destruct memory
             while(used()) [[likely]] { pop(); }
@@ -84,18 +82,6 @@ struct circular_buffer : public printable {
     inline circular_buffer<T>& operator=(circular_buffer<T>&& rhs) {
         swap_(std::move(rhs));
         return *this;
-    }
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::circular_buffer"); 
-    }
-
-    inline std::string name() const { return circular_buffer<T>::info_name(); }
-
-    inline std::string content() const {
-        std::stringstream ss;
-        ss << "size: " << size_ << ", used: " << used_;
-        return ss.str();
     }
 
     /// return the maximum size of the buffer 
