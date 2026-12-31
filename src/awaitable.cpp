@@ -4,24 +4,25 @@
 #include <string>
 #include <sstream>
 
+#include "hce/alloc.hpp"
+#include "hce/fatal.hpp"
 #include "hce/logging.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/awaitable.hpp"
 #include "hce/scheduler.hpp"
 
-hce::awaitable::interface::interface() { HCE_LOW_CONSTRUCTOR(); }
+hce::awaitable::interface::interface() { }
 
 hce::awaitable::interface::~interface() { 
-    HCE_TRACE_DESTRUCTOR();
-
     if(this->handle_) [[unlikely]] {
         // place handle in coroutine for printing purposes
         coroutine co(std::move(this->handle_));
         std::stringstream ss;
-        ss << *this
+        ss << "hce::awaitable::interface@" 
+           << (void*)this 
            << " was not resumed before being destroyed; it held " 
            << co;
-        HCE_FATAL_METHOD_BODY("~interface",ss.str().c_str());
+        HCE_FATAL_FUNCTION_BODY("~interface",ss.str().c_str());
 
         // Can't recover anyway, about to terminate. Leaving the handle 
         // in this destructor and cleaning up would cause a circular 
@@ -33,6 +34,14 @@ hce::awaitable::interface::~interface() {
     }
 }
 
+void hce::awaitable::interface::on_destroy_default(void*) {
+    std::stringstream ss;
+    ss << "hce::awaitable::interface@" 
+       << (void*)this 
+       << " did not call set_on_destroy();
+    HCE_FATAL_FUNCTION_BODY("on_destroy_default()", ss.str().c_str());
+}
+
 void* hce::awaitable::interface::operator new(std::size_t n) noexcept {
     return hce::memory::allocate(n);
 }
@@ -41,18 +50,10 @@ void hce::awaitable::interface::operator delete(void* ptr) noexcept {
     hce::memory::deallocate(ptr);
 }
 
-std::string hce::awaitable::interface::info_name() { 
-    return "hce::awaitable::interface"; 
-}
-
-std::string hce::awaitable::interface::name() const { 
-    return interface::info_name(); 
-}
-
 bool hce::awaitable::interface::awaited() { return this->awaited_; }
 
 bool hce::awaitable::interface::await_ready() {
-    HCE_LOW_METHOD_ENTER("await_ready");
+    HCE_LOW_FUNCTION_ENTER("await_ready");
 
     // acquire the lock if implementation was not constructed with 
     // ownership
@@ -63,17 +64,17 @@ bool hce::awaitable::interface::await_ready() {
 
     // call the ready code
     if(this->on_ready()) [[unlikely]] {
-        HCE_TRACE_METHOD_BODY("await_ready","ready immediately");
+        HCE_TRACE_FUNCTION_BODY("await_ready","ready immediately");
         this->unlock();
         return true;
     } else [[likely]] {
-        HCE_TRACE_METHOD_BODY("await_ready","about to suspend");
+        HCE_TRACE_FUNCTION_BODY("await_ready","about to suspend");
         return false;
     }
 }
 
 void hce::awaitable::interface::await_suspend(std::coroutine_handle<> h) {
-    HCE_LOW_METHOD_ENTER("await_suspend");
+    HCE_LOW_FUNCTION_ENTER("await_suspend");
 
     // still locked from await_ready()
     this->on_suspend();
@@ -81,7 +82,7 @@ void hce::awaitable::interface::await_suspend(std::coroutine_handle<> h) {
     // If this handle is valid, we are in a coroutine. Optimize for 
     // coroutine suspends over system threads
     if(h) [[likely]] {
-        HCE_TRACE_METHOD_BODY("await_suspend",h);
+        HCE_TRACE_FUNCTION_BODY("await_suspend",h);
 
         // assign the handle to our member
         this->handle_ = h; 
@@ -100,7 +101,7 @@ void hce::awaitable::interface::await_suspend(std::coroutine_handle<> h) {
         // block the calling thread using traditional mechanisms
         this->tt_ = detail::coroutine::this_thread::get(); 
 
-        HCE_TRACE_METHOD_BODY("await_suspend","tt_:",(void*)(this->tt_));
+        HCE_TRACE_FUNCTION_BODY("await_suspend","tt_:",(void*)(this->tt_));
 
         // allow condition_variable::wait() to unlock `this`
         detail::coroutine::this_thread::block(*this);
@@ -113,7 +114,7 @@ void hce::awaitable::interface::await_suspend(std::coroutine_handle<> h) {
 }
 
 void hce::awaitable::interface::resume(void* m) {
-    HCE_LOW_METHOD_ENTER("resume");
+    HCE_LOW_FUNCTION_ENTER("resume");
 
     auto rp = this->resume_policy();
 
@@ -126,7 +127,7 @@ void hce::awaitable::interface::resume(void* m) {
 
     // optimize for coroutines over threads
     if(this->handle_) [[likely]] { 
-        HCE_TRACE_METHOD_BODY("resume","to_destination");
+        HCE_TRACE_FUNCTION_BODY("resume","to_destination");
         // unblock the suspended coroutine and push the handle to its 
         // destination. Make sure that handle_ is unset before passing 
         // to destination. There are certain cases where the the 
@@ -142,14 +143,14 @@ void hce::awaitable::interface::resume(void* m) {
         this->to_destination(h);
     } else [[unlikely]] {
         if(this->tt_) [[unlikely]] { 
-            HCE_TRACE_METHOD_BODY("resume","unblock");
+            HCE_TRACE_FUNCTION_BODY("resume","unblock");
             // unblock the suspended thread 
             auto tt = this->tt_;
             this->tt_ = nullptr;
             if(rp == resume::policy::no_lock) { tt->unblock(); }
             else { tt->unblock(*this); }
         } else if(this->orphanage_) [[unlikely]] {
-            HCE_TRACE_METHOD_BODY("resume","detached");
+            HCE_TRACE_FUNCTION_BODY("resume","detached");
 
             // take a stack copy of this memory as it may become volatile 
             auto orph = (hce::scheduler::orphanage*)this->orphanage_;
@@ -161,7 +162,7 @@ void hce::awaitable::interface::resume(void* m) {
             // members of `this` are legal!
             orph->graduate(this);
         } else [[likely]] {
-            HCE_TRACE_METHOD_BODY("resume","not blocked");
+            HCE_TRACE_FUNCTION_BODY("resume","not blocked");
 
             // this was called before blocking occurred
             if(rp != resume::policy::no_lock) { this->unlock(); }
@@ -236,16 +237,11 @@ void hce::awaitable::interface::to_destination_default(
 }
 
 hce::awaitable::awaitable() : impl_(nullptr) {
-    HCE_TRACE_CONSTRUCTOR();
 }
 
 hce::awaitable::~awaitable() { 
-    HCE_TRACE_DESTRUCTOR();
     wait(); 
 }
-
-std::string hce::awaitable::info_name() { return "hce::awaitable"; }
-std::string hce::awaitable::name() const { return awaitable::info_name(); }
 
 std::string hce::awaitable::content() const {
     return impl_ ? impl_->to_string() : std::string();
@@ -269,7 +265,7 @@ void hce::awaitable::await_suspend(std::coroutine_handle<> h) {
 }
 
 void hce::awaitable::wait() {
-    HCE_MIN_METHOD_ENTER("wait");
+    HCE_MIN_FUNCTION_ENTER("wait");
     if(impl_ && !(impl_->awaited())) [[unlikely]] {
         if(coroutine::in()) [[unlikely]] { 
             // coroutine failed to `co_await` the awaitable
@@ -277,24 +273,24 @@ void hce::awaitable::wait() {
             ss << hce::coroutine::local()
                << "did not call co_await on "
                << *this;
-            HCE_FATAL_METHOD_BODY("wait",ss.str());
+            HCE_FATAL_FUNCTION_BODY("wait",ss.str());
             std::terminate();
         } else if(!await_ready()) [[likely]] { 
-            HCE_TRACE_METHOD_BODY("wait","thread");
+            HCE_TRACE_FUNCTION_BODY("wait","thread");
             // if we're here, this awaitable is operating without the 
             // `co_await` keyword, and needs to operate as a regular system 
             // thread blocking call, not a coroutine suspend.
             await_suspend(std::coroutine_handle<>()); 
         } else {
-            HCE_TRACE_METHOD_BODY("wait","thread done");
+            HCE_TRACE_FUNCTION_BODY("wait","thread done");
         }
     } else {
-        HCE_TRACE_METHOD_BODY("wait","nothing to do");
+        HCE_TRACE_FUNCTION_BODY("wait","nothing to do");
     }
 }
 
 void hce::awaitable::detach() {
-    HCE_MIN_METHOD_ENTER("detach");
+    HCE_MIN_FUNCTION_ENTER("detach");
     if(impl_) {
         impl_->detach();
         impl_.release();
@@ -302,7 +298,7 @@ void hce::awaitable::detach() {
 }
 
 bool hce::awaitable::detached() {
-    HCE_MIN_METHOD_ENTER("detached");
+    HCE_MIN_FUNCTION_ENTER("detached");
     if(impl_) {
         return impl_->detached();
     } else {
@@ -311,6 +307,6 @@ bool hce::awaitable::detached() {
 }
 
 void hce::awaitable::interface_deleter::operator()(interface* ptr) const noexcept {
-    ptr->~interface(); // call destructor
+    this->get_on_destroy()(ptr); // call destructor
     ptr->operator delete(ptr);  // call custom delete 
 }
