@@ -52,13 +52,9 @@ struct awaitable {
      Implements methods required by an awaitable to function in a simultaneously 
      coroutine-safe and thread-safe way. 
 
-     This object is quite complex. The easiest way to understand it is to 
-     realize that various blocking operations need to have an object which 
-     implement this interface, because this mechanism is responsible for 
-     implementating generic and safe coroutine AND thread blocking operations.
-
-     The functions are used within *other* functions which can be 
-     considered this object's "true" API.
+     Blocking operations need to have an object which implement this interface, 
+     because this mechanism is responsible for implementating generic coroutine 
+     AND thread blocking operations.
 
      IE, the following are called indirectly by the compiler when the `co_await` 
      keyword is used:
