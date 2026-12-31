@@ -5,6 +5,11 @@
 #include <coroutine>
 #include <ostream>
 
+#include "hce/printable.hpp"
+#include "hce/type.hpp"
+#include "hce/alloc.hpp"
+#include "hce/fatal.hpp"
+
 namespace hce {
 
 /**
@@ -118,7 +123,7 @@ struct awaitable : public printable {
         }
        
         /// return the destroy function to the caller
-        void on_destroy_f get_on_destroy();
+        on_destroy_f get_on_destroy() const { return on_destroy_; }
 
         void* operator new(std::size_t n) noexcept;
         void operator delete(void* ptr) noexcept;
@@ -359,6 +364,10 @@ struct awaitable : public printable {
     
     ~awaitable();
 
+    static inline std::string info_name() { return "hce::awaitable"; }
+    inline std::string name() const { return info_name(); }
+    std::string content() const override;
+
     awaitable& operator=(const awaitable&) = delete;
     awaitable& operator=(awaitable&& rhs) = default;
 
@@ -373,7 +382,7 @@ struct awaitable : public printable {
     bool valid() const;
     
     /// return the underlying implementation
-    interface* get();
+    interface* get() const;
 
     /// return the underlying implementation
     interface& implementation();
@@ -508,6 +517,12 @@ struct awt : public awaitable {
     inline awt& operator=(const awt<T>& rhs) = delete;
     inline awt& operator=(awt<T>&& rhs) = default;
 
+    static inline std::string info_name() { 
+        return type::templatize<T>("hce::awt"); 
+    }
+
+    inline std::string name() const { return awt<T>::info_name(); }
+
     /// construct an awt<T> from an interface implementation
     template <typename IMPLEMENTATION, typename... As>
     static inline awt<T> make(As&&... as) { 
@@ -575,6 +590,12 @@ struct awt<void> : public awaitable {
     inline awt<void>& operator=(const awt<void>& rhs) = delete;
     inline awt<void>& operator=(awt<void>&& rhs) = default;
 
+    static inline std::string info_name() { 
+        return type::templatize<void>("hce::awt"); 
+    }
+
+    inline std::string name() const { return awt<void>::info_name(); }
+
     /// construct an awt<T> from an interface implementation
     template <typename IMPLEMENTATION, typename... As>
     static inline awt<void> make(As&&... as) { 
@@ -603,7 +624,7 @@ inline std::ostream& operator<<(std::ostream& out, const hce::awaitable& awt) {
 
 inline std::ostream& operator<<(std::ostream& out, const hce::awaitable::interface* awt) {
     out << "hce::awaitable::interface@";
-    if(p) { out << (void*)awt; }
+    if(awt) { out << (void*)awt; }
     else { out << "nullptr"; }
     return out;
 }

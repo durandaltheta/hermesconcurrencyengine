@@ -87,6 +87,7 @@ struct joiner_base :
         // install a cleanup handler to resume the returned awaitable when 
         // the coroutine goes out of scope 
         cln.install(op, this);
+        this->set_on_destroy(*this);
         this->set_on_ready(&joiner_base::on_ready_impl);
     }
 
@@ -116,7 +117,9 @@ struct joiner : joiner_base<T> {
     joiner(hce::co<T>& co) :
         joiner_base<T>(co.address(), hce::get_promise(co), &joiner<T>::cleanup)
     { 
+        this->set_on_destroy(*this);
         this->set_on_resume(&joiner::on_resume_impl);
+        this->set_on_destroy(*this);
         this->set_get_result(&joiner::get_result_impl);
     }
 
@@ -209,6 +212,7 @@ struct joiner<void> : joiner_base<void> {
     joiner(hce::co<void>& co) :
         joiner_base<void>(co.address(), hce::get_promise(co), &joiner<void>::cleanup)
     { 
+        this->set_on_destroy(*this);
         this->set_on_resume(&joiner::on_resume_impl);
     }
 

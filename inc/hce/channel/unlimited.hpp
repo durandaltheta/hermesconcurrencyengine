@@ -140,6 +140,7 @@ private:
             detail::base_send_interface<LOCK>(p.lk_, tx),
             parent_(p)
         { 
+            this->set_on_destroy(*this);
             this->set_on_ready(&send_interface::on_ready_impl);
         }
 
@@ -177,6 +178,7 @@ private:
             detail::base_recv_interface<LOCK>(p.lk_, destination),
             parent_(p)
         { 
+            this->set_on_destroy(*this);
             this->set_on_ready(&recv_interface::on_ready_impl);
         }
 

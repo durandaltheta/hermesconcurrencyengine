@@ -151,6 +151,7 @@ private:
                 hce::awaitable::resume::policy::lock),
             parent_(parent) 
         {
+            this->set_on_destroy(*this);
             this->set_on_ready(&wait_awt::on_ready_impl);
         }
 

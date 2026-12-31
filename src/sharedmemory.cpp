@@ -880,9 +880,13 @@ struct connection::write_op :
         data(bytes),
         fill_all(all)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&connection::write_op::on_suspend_impl);
+        this->set_on_destroy(*this);
         this->set_on_ready(&connection::write_op::on_ready_impl);
+        this->set_on_destroy(*this);
         this->set_on_resume(&connection::write_op::on_resume_impl);
+        this->set_on_destroy(*this);
         this->set_get_result(&connection::write_op::get_result_impl);
 
         if(st_) {
@@ -1066,9 +1070,13 @@ struct connection::read_op :
         buf(bytes),
         fill_all(fill)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&connection::read_op::on_suspend_impl);
+        this->set_on_destroy(*this);
         this->set_on_ready(&connection::read_op::on_ready_impl);
+        this->set_on_destroy(*this);
         this->set_on_resume(&connection::read_op::on_resume_impl);
+        this->set_on_destroy(*this);
         this->set_get_result(&connection::read_op::get_result_impl);
 
         if(st_) {

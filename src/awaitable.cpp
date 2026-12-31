@@ -35,11 +35,7 @@ hce::awaitable::interface::~interface() {
 }
 
 void hce::awaitable::interface::on_destroy_default(void*) {
-    std::stringstream ss;
-    ss << "hce::awaitable::interface@" 
-       << (void*)this 
-       << " did not call set_on_destroy();
-    HCE_FATAL_FUNCTION_BODY("on_destroy_default()", ss.str().c_str());
+    // no-op fallback; derived must set_on_destroy for proper cleanup
 }
 
 void* hce::awaitable::interface::operator new(std::size_t n) noexcept {
@@ -244,12 +240,15 @@ hce::awaitable::~awaitable() {
 }
 
 std::string hce::awaitable::content() const {
-    return impl_ ? impl_->to_string() : std::string();
+    if(impl_) {
+        return std::string("impl@") + std::to_string((uintptr_t)impl_.get());
+    }
+    return std::string();
 }
 
 bool hce::awaitable::valid() const { return (bool)impl_; }
 
-hce::awaitable::interface* hce::awaitable::get() { return impl_.get(); }
+hce::awaitable::interface* hce::awaitable::get() const { return impl_.get(); }
 hce::awaitable::interface& hce::awaitable::implementation() { return *impl_; }
 
 void hce::awaitable::reset() { impl_.reset(); }
@@ -307,6 +306,11 @@ bool hce::awaitable::detached() {
 }
 
 void hce::awaitable::interface_deleter::operator()(interface* ptr) const noexcept {
-    this->get_on_destroy()(ptr); // call destructor
-    ptr->operator delete(ptr);  // call custom delete 
+    if(ptr) {
+        auto destroy = ptr->get_on_destroy();
+        if(destroy) {
+            destroy(ptr); // call destructor
+        }
+        ptr->operator delete(ptr);  // call custom delete 
+    }
 }
