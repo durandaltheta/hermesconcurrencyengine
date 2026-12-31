@@ -303,12 +303,6 @@ private:
         }
 
         ~sync() { }
-        
-        static inline std::string info_name() { 
-            return type::templatize<T>("hce::blocking::sync"); 
-        }
-
-        inline std::string name() const { return sync<T>::info_name(); }
     };
 
     // awaitable implementation for returning an asynchronously available value
@@ -330,12 +324,6 @@ private:
                 hce::service<blocking>::get().checkin_worker_(std::move(wkr_));
             }
         }
-        
-        static inline std::string info_name() { 
-            return type::templatize<T>("hce::blocking::async"); 
-        }
-
-        inline std::string name() const { return async<T>::info_name(); }
 
         // return the contractor's worker
         inline blocking::worker& worker() { return *wkr_; }

@@ -12,7 +12,6 @@
 // local
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/atomic.hpp"
 #include "hce/alloc.hpp"
 #include "hce/list.hpp"
@@ -45,7 +44,7 @@ struct unbuffered : public interface<T> {
     unbuffered<T,LOCK,ALLOCATOR>& operator=(unbuffered<T,LOCK,ALLOCATOR>&&) = delete;
 
     static inline std::string info_name() {
-        return type::templatize<T,LOCK,ALLOCATOR>("hce::channel::unbuffered");
+        return "hce::channel::unbuffered";
     }
 
     inline std::string name() const {

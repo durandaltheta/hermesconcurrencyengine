@@ -12,7 +12,6 @@
 // local
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/atomic.hpp"
 #include "hce/alloc.hpp"
 #include "hce/list.hpp"
@@ -43,9 +42,7 @@ struct unlimited : public interface<T> {
     unlimited<T,LOCK,ALLOCATOR>& operator=(const unlimited<T,LOCK,ALLOCATOR>&) = delete;
     unlimited<T,LOCK,ALLOCATOR>& operator=(unlimited<T,LOCK,ALLOCATOR>&&) = delete;
 
-    static inline std::string info_name() { 
-        return type::templatize<T,LOCK,ALLOCATOR>("hce::channel::unlimited"); 
-    }
+    static inline std::string info_name() { return "hce::channel::unlimited"; }
 
     inline std::string name() const { 
         return unlimited<T,LOCK,ALLOCATOR>::info_name(); 
