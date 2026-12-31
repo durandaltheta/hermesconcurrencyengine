@@ -300,7 +300,7 @@ struct awaitable {
     private:
         bool awaited_ = false;
         await::policy await_policy_ = await::policy::defer;
-        resume::policy resume_policy_ = resume::policy::lock;
+        resume::policy resume_policy_ = resume::policy::no_lock;
         lock_f lock_ = &lock_default;
         unlock_f unlock_ = &unlock_default;
         on_destroy_f on_destroy_ = &on_destroy_default;;
