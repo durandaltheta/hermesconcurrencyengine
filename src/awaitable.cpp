@@ -34,8 +34,11 @@ hce::awaitable::interface::~interface() {
     }
 }
 
-void hce::awaitable::interface::on_destroy_default(void*) {
-    // no-op fallback; derived must set_on_destroy for proper cleanup
+void hce::awaitable::interface::on_destroy_default(void* v) {
+    std::stringstream ss;
+    ss << "hce::awaitable::interface@" << (void*)v << " default destroy function was called, cannot contininue";
+    HCE_FATAL_FUNCTION_BODY("on_destroy_default", ss.str().c_str());
+    std::terminate();
 }
 
 void* hce::awaitable::interface::operator new(std::size_t n) noexcept {
