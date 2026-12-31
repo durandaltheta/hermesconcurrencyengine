@@ -50,7 +50,6 @@ struct ready_awt :
     {
         this->set_on_destroy(*this);
         this->set_on_ready(&ready_awt::on_ready_impl);
-        this->set_on_destroy(*this);
         this->set_on_resume(&ready_awt::on_resume_impl);
     }
 

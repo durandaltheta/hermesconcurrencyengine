@@ -173,9 +173,7 @@ TEST(coroutine, co_await_void) {
             { 
                 this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
-                this->set_on_destroy(*this);
                 this->set_on_ready(&ai::on_ready_impl);
-                this->set_on_destroy(*this);
                 this->set_on_resume(&ai::on_resume_impl);
             }
 
@@ -271,11 +269,8 @@ TEST(coroutine, co_await_int) {
             { 
                 this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
-                this->set_on_destroy(*this);
                 this->set_on_ready(&ai::on_ready_impl);
-                this->set_on_destroy(*this);
                 this->set_on_resume(&ai::on_resume_impl);
-                this->set_on_destroy(*this);
                 this->set_get_result(&ai::get_result_impl);
             }
 
@@ -380,11 +375,8 @@ TEST(coroutine, co_await_string) {
             { 
                 this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
-                this->set_on_destroy(*this);
                 this->set_on_ready(&ai::on_ready_impl);
-                this->set_on_destroy(*this);
                 this->set_on_resume(&ai::on_resume_impl);
-                this->set_on_destroy(*this);
                 this->set_get_result(&ai::get_result_impl);
             }
 
