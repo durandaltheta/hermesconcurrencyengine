@@ -75,9 +75,7 @@ hce::timer::awaitable::awaitable() :
     HCE_MED_CONSTRUCTOR();
     this->set_on_destroy(*this);
     this->set_on_ready(&awaitable::on_ready_impl);
-    this->set_on_destroy(*this);
     this->set_on_resume(&awaitable::on_resume_impl);
-    this->set_on_destroy(*this);
     this->set_get_result(&awaitable::get_result_impl);
 }
 

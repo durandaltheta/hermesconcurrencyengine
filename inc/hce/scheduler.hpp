@@ -91,7 +91,7 @@ struct joiner_base :
         this->set_on_ready(&joiner_base::on_ready_impl);
     }
 
-    virtual ~joiner_base(){}
+    ~joiner_base(){}
     inline void* address() const { return address_; }
 
     static bool on_ready_impl(void* v) {
@@ -123,7 +123,7 @@ struct joiner : joiner_base<T> {
         this->set_get_result(&joiner::get_result_impl);
     }
 
-    virtual ~joiner(){}
+    ~joiner(){}
 
     static inline std::string info_name() { 
         return type::templatize<T>("hce::detail::scheduler::joiner"); 
@@ -216,7 +216,7 @@ struct joiner<void> : joiner_base<void> {
         this->set_on_resume(&joiner::on_resume_impl);
     }
 
-    virtual ~joiner(){}
+    ~joiner(){}
     
     static inline std::string info_name() { 
         return type::templatize<void>("hce::detail::scheduler::joiner"); 
@@ -339,7 +339,7 @@ struct scheduler : printable {
         { 
         }
 
-        virtual ~joiner() { }
+        ~joiner() { }
 
         static inline std::string info_name() { 
             return type::templatize<T>("hce::scheduler::joiner"); 

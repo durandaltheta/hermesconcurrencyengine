@@ -303,9 +303,10 @@ private:
             hce::detail::blocking::sync_partial<T>(
                 std::forward<As>(as)...)
         { 
+            this->set_on_destroy(*this);
         }
 
-        virtual ~sync() { }
+        ~sync() { }
         
         static inline std::string info_name() { 
             return type::templatize<T>("hce::blocking::sync"); 
@@ -323,9 +324,11 @@ private:
             hce::detail::blocking::async_partial<T>(),
             // on construction get a worker
             wkr_(hce::service<blocking>::get().checkout_worker_())
-        { }
+        { 
+            this->set_on_destroy(*this);
+        }
 
-        virtual ~async() {
+        ~async() {
             // return the worker to its scheduler
             if(wkr_) [[likely]] { 
                 hce::service<blocking>::get().checkin_worker_(std::move(wkr_));
