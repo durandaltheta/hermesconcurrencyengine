@@ -36,7 +36,7 @@ hce::awaitable::interface::~interface() {
 
 void hce::awaitable::interface::on_destroy_default(void* v) {
     std::stringstream ss;
-    ss << "hce::awaitable::interface@" << (void*)v << " default destroy function was called, cannot contininue";
+    ss << "hce::awaitable::interface@" << (void*)v << " default destroy function was called, cannot continue";
     HCE_FATAL_FUNCTION_BODY("on_destroy_default", ss.str().c_str());
     std::terminate();
 }
@@ -167,6 +167,20 @@ void hce::awaitable::interface::resume(void* m) {
             if(rp != resume::policy::no_lock) { this->unlock(); }
         }
     }
+}
+        
+void hce::awaitable::interface::lock_default(void* v) {
+    std::stringstream ss;
+    ss << "hce::awaitable::interface@" << (void*)v << " default lock function was called. Check policy or set a lock function. Cannot continue";
+    HCE_FATAL_FUNCTION_BODY("lock_default", ss.str().c_str());
+    std::terminate();
+}
+        
+void hce::awaitable::interface::unlock_default(void* v) {
+    std::stringstream ss;
+    ss << "hce::awaitable::interface@" << (void*)v << " default unlock function was called. Check policy or set an unlock function. Cannot continue";
+    HCE_FATAL_FUNCTION_BODY("unlock_default", ss.str().c_str());
+    std::terminate();
 }
 
 void hce::awaitable::interface::on_suspend_default(void* v) {

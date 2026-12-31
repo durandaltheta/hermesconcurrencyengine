@@ -184,11 +184,15 @@ struct awaitable {
         /// set the lock function
         void set_lock(lock_f l) { lock_ = l; }
 
+        static void lock_default(void*);
+
         /// release the awaitable's lock
         void unlock() { unlock_(this); }
 
         /// set the unlock function
         void set_unlock(unlock_f l) { unlock_ = l; }
+
+        static void unlock_default(void*);
 
         /// function capable of sending a resumed coroutine to its destination 
         /// when passed `this` and the coroutine
@@ -297,8 +301,8 @@ struct awaitable {
         bool awaited_ = false;
         await::policy await_policy_ = await::policy::defer;
         resume::policy resume_policy_ = resume::policy::lock;
-        lock_f lock_ = nullptr;
-        unlock_f unlock_ = nullptr; 
+        lock_f lock_ = &lock_default;
+        unlock_f unlock_ = &unlock_default;
         on_destroy_f on_destroy_ = &on_destroy_default;;
         on_suspend_f on_suspend_ = &on_suspend_default;
         on_ready_f on_ready_ = &on_ready_default;
