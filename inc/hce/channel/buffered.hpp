@@ -285,9 +285,14 @@ private:
             return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a));
         }
 
-        void cancel(hce::awt<channel::result> awt) override {
+        bool cancel(hce::awt<channel::result> awt) override {
+            return cancel_impl(&awt.implementation());
+        }
+
+        bool cancel_impl(hce::awaitable::interface* impl_ptr) override {
+            if(!impl_ptr) { return false; }
             std::lock_guard<LOCK> lk(parent_.lk_);
-            auto& impl = static_cast<cancellable_base&>(awt.implementation());
+            auto& impl = static_cast<cancellable_base&>(*impl_ptr);
             if(impl.node.hook.embedded()) {
                 if(impl.is_send) {
                     parent_.parked_send_.intrusive.erase(impl.node.hook);
@@ -295,7 +300,9 @@ private:
                     parent_.parked_recv_.intrusive.erase(impl.node.hook);
                 }
                 impl.resume(nullptr);
+                return true;
             }
+            return false;
         }
 
     public:
