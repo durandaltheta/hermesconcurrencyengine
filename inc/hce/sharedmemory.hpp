@@ -80,6 +80,16 @@ private:
     struct write_op;
     struct read_op;
 
+    hce::co<std::error_code> write_co(
+            std::shared_ptr<state> st_,
+            std::span<const std::byte> data,
+            bool all);
+
+    hce::co<hce::expected<size_t, std::error_code>> read_co(
+            std::shared_ptr<state> st_,
+            std::span<std::byte> data,
+            bool all);
+
     explicit connection(std::shared_ptr<state> st);
     std::shared_ptr<state> st_;
 

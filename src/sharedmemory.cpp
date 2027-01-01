@@ -35,6 +35,7 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
+constexpr int k_spin = 64;
 
 struct map_header {
     uint32_t magic;
@@ -859,57 +860,17 @@ void connection::state::on_control(
     st->wake_all();
 }
 
-struct connection::write_op :
-    hce::awaitable::lockable<
-        hce::spinlock,
-        hce::awt<std::error_code>::interface>
-{
-    write_op(std::shared_ptr<state> st,
-             std::span<const std::byte> bytes,
-             bool all) :
-        hce::awaitable::lockable<
-            hce::spinlock,
-            hce::awt<std::error_code>::interface>(
-                slk_,
-                hce::awaitable::await::policy::defer,
-                hce::awaitable::resume::policy::lock),
+struct connection::write_op {
+    write_op(std::shared_ptr<state> st, std::span<const std::byte> bytes, bool all) :
         st_(std::move(st)),
         data(bytes),
         fill_all(all)
     {
-        this->set_on_suspend(&connection::write_op::on_suspend_impl);
-        this->set_on_ready(&connection::write_op::on_ready_impl);
-        this->set_on_resume(&connection::write_op::on_resume_impl);
-        this->set_get_result(&connection::write_op::get_result_impl);
-        this->set_on_destroy(*this);
-
         if(st_) {
             endpt tx = st_->tx();
             space_wait = tx.space_wait;
             space_seq = tx.space_seq;
         }
-    }
-
-    static bool on_ready_impl(void* v) {
-        return ((connection::write_op*)v)->try_progress();
-    }
-
-    static void on_suspend_impl(void* v) {
-        hce::awaitable::interface::on_suspend_default(v);
-        // `held` keeps the mapping alive for the detached wait.
-        auto* self = (connection::write_op*)v;
-        auto held = self->st_;
-        hce::block([held, self]{ self->run_wait(); }).detach();
-    }
-
-    static void on_resume_impl(void* v, void*) {
-        auto self = (connection::write_op*)v;
-        self->ready_ = true;
-    }
-
-    static std::error_code get_result_impl(void* v) {
-        auto self = (connection::write_op*)v;
-        return self->result;
     }
 
     bool try_progress() {
@@ -979,7 +940,6 @@ struct connection::write_op :
         for(;;) {
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -989,7 +949,6 @@ struct connection::write_op :
 
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -998,7 +957,6 @@ struct connection::write_op :
 
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -1009,7 +967,6 @@ struct connection::write_op :
                 finished = true;
                 ready_ = true;
                 clear_wait();
-                resume(nullptr);
                 return;
             }
         }
@@ -1037,56 +994,17 @@ struct connection::write_op :
     std::error_code result;
 };
 
-struct connection::read_op :
-    hce::awaitable::lockable<
-        hce::spinlock,
-        hce::awt<hce::expected<size_t, std::error_code>>::interface>
-{
-    read_op(std::shared_ptr<state> st,
-            std::span<std::byte> bytes,
-            bool fill) :
-        hce::awaitable::lockable<
-            hce::spinlock,
-            hce::awt<hce::expected<size_t, std::error_code>>::interface>(
-                slk_,
-                hce::awaitable::await::policy::defer,
-                hce::awaitable::resume::policy::lock),
+struct connection::read_op {
+    read_op(std::shared_ptr<state> st, std::span<std::byte> bytes, bool fill) :
         st_(std::move(st)),
         buf(bytes),
         fill_all(fill)
     {
-        this->set_on_suspend(&connection::read_op::on_suspend_impl);
-        this->set_on_ready(&connection::read_op::on_ready_impl);
-        this->set_on_resume(&connection::read_op::on_resume_impl);
-        this->set_get_result(&connection::read_op::get_result_impl);
-        this->set_on_destroy(*this);
-
         if(st_) {
             endpt rx = st_->rx();
             data_wait = rx.data_wait;
             data_seq = rx.data_seq;
         }
-    }
-
-    static bool on_ready_impl(void* v) {
-        return ((connection::read_op*)v)->try_progress();
-    }
-
-    static void on_suspend_impl(void* v) {
-        hce::awaitable::interface::on_suspend_default(v);
-        auto* self = (connection::read_op*)v;
-        auto held = self->st_;
-        hce::block([held, self]{ self->run_wait(); }).detach();
-    }
-
-    static void on_resume_impl(void* v, void*) {
-        auto self = (connection::read_op*)v;
-        self->ready_ = true;
-    }
-
-    static hce::expected<size_t, std::error_code> get_result_impl(void* v) {
-        auto self = (connection::read_op*)v;
-        return self->result;
     }
 
     bool try_progress() {
@@ -1178,7 +1096,6 @@ struct connection::read_op :
         for(;;) {
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -1188,7 +1105,6 @@ struct connection::read_op :
 
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -1197,7 +1113,6 @@ struct connection::read_op :
 
             if(try_progress()) {
                 clear_wait();
-                resume(nullptr);
                 return;
             }
 
@@ -1209,7 +1124,6 @@ struct connection::read_op :
                 finished = true;
                 ready_ = true;
                 clear_wait();
-                resume(nullptr);
                 return;
             }
         }
@@ -1338,26 +1252,70 @@ void connection::close() {
     st->tcp.close();
 }
 
+hce::co<std::error_code> hce::sharedmemory::connection::write_co(
+        std::shared_ptr<hce::sharedmemory::connection::state> st_,
+        std::span<const std::byte> data,
+        bool all)
+{
+    connection::write_op op(st_, data, all);
+    bool ready = false;
+    
+    for(int i = 0; i<k_spin; ++i) {
+        ready = co_await hce::yield<bool>(op.try_progress());
+
+        if(ready) {
+            break;
+        } 
+    }
+
+    if(!ready) {
+        co_await hce::block([&]{ op.run_wait(); });
+    }
+
+    co_return op.result;
+}
+
+hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::read_co(
+        std::shared_ptr<hce::sharedmemory::connection::state> st_,
+        std::span<std::byte> data,
+        bool all)
+{
+    connection::read_op op(st_, data, all);
+    bool ready = false;
+    
+    for(int i = 0; i<k_spin; ++i) {
+        ready = co_await hce::yield<bool>(op.try_progress());
+
+        if(ready) {
+            break;
+        } 
+    }
+
+    if(!ready) {
+        co_await hce::block([&]{ op.run_wait(); });
+    }
+
+    co_return op.result;
+}
+
 hce::awt<std::error_code>
 connection::send(std::span<const std::byte> data) {
-    return hce::awt<std::error_code>(new write_op(st_, data, false));
+    return hce::schedule(write_co(st_, data, false));
 }
 
 hce::awt<std::error_code>
 connection::send_all(std::span<const std::byte> data) {
-    return hce::awt<std::error_code>(new write_op(st_, data, true));
+    return hce::schedule(write_co(st_, data, true));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv(std::span<std::byte> data) {
-    return hce::awt<hce::expected<size_t, std::error_code>>(
-        new read_op(st_, data, false));
+    return hce::schedule(read_co(st_, data, false));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv_all(std::span<std::byte> data) {
-    return hce::awt<hce::expected<size_t, std::error_code>>(
-        new read_op(st_, data, true));
+    return hce::schedule(read_co(st_, data, true));
 }
 
 hce::co<hce::expected<connection, std::error_code>>

@@ -17,6 +17,7 @@ C++20 stackless coroutine concurrency engine (HCE). Linux-focused, CMake, MIT. C
 - Direct `co_await` of a temporary is fine: `co_await some_function_returning_awt();`
 - If you store the awaitable in a named variable, you must move it: `co_await std::move(my_awt);`
 - Outside a coroutine, converting an `hce::awt<T>` to `T` (or letting it go out of scope) blocks the calling thread until the operation completes.
+- Where possible, it is often correct to use an intermediate scheduled coroutine as a shim to glue multiple primitive awaitable operations together rather than implement new types of awaitables.
 - See `coroutine.md` and `inc/hce/awaitable.hpp` for the full contract.
 
 ## Build & test
