@@ -1,7 +1,6 @@
 #pragma once
 //SPDX-License-Identifier: MIT
 //Author: Blayne Dennis
-
 #include "hce/owner.hpp"
 #include "hce/expected.hpp"
 #include "hce/printable.hpp"
@@ -40,7 +39,7 @@ struct network : service<network>, printable {
 
      Movable, owns the socket. 
      */
-    struct connection : public hce::transmit::connection {
+    struct connection : hce::transmit::connection {
         connection() = default;
         connection(const connection&) = delete;
         connection(connection&&) noexcept;

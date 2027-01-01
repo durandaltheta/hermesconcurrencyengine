@@ -35,7 +35,6 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
-constexpr int k_spin = 64;
 
 struct map_header {
     uint32_t magic;
@@ -1242,13 +1241,14 @@ void connection::close() {
 
 hce::co<std::error_code> hce::sharedmemory::connection::write_co(
         std::shared_ptr<hce::sharedmemory::connection::state> st_,
+        const config& cfg,
         std::span<const std::byte> data,
         bool all)
 {
     connection::write_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<k_spin; ++i) {
+    for(int i = 0; i<cfg.spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1265,13 +1265,14 @@ hce::co<std::error_code> hce::sharedmemory::connection::write_co(
 
 hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::read_co(
         std::shared_ptr<hce::sharedmemory::connection::state> st_,
+        const config& cfg,
         std::span<std::byte> data,
         bool all)
 {
     connection::read_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<k_spin; ++i) {
+    for(int i = 0; i<cfg.spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1286,24 +1287,28 @@ hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::r
     co_return op.result;
 }
 
+void connection::configure(const connection::config& cfg) {
+    cfg_ = cfg;
+}
+
 hce::awt<std::error_code>
 connection::send(std::span<const std::byte> data) {
-    return hce::schedule(write_co(st_, data, false));
+    return hce::schedule(write_co(st_, cfg_, data, false));
 }
 
 hce::awt<std::error_code>
 connection::send_all(std::span<const std::byte> data) {
-    return hce::schedule(write_co(st_, data, true));
+    return hce::schedule(write_co(st_, cfg_, data, true));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv(std::span<std::byte> data) {
-    return hce::schedule(read_co(st_, data, false));
+    return hce::schedule(read_co(st_, cfg_, data, false));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv_all(std::span<std::byte> data) {
-    return hce::schedule(read_co(st_, data, true));
+    return hce::schedule(read_co(st_, cfg_, data, true));
 }
 
 hce::co<hce::expected<connection, std::error_code>>

@@ -56,6 +56,19 @@ join(network::connection tcp);
  @brief a shared memory interprocess connection
  */
 struct connection : transmit::connection {
+    struct config {
+        /**
+         The number of hce::yield attempts before blocking. The higher this 
+         number the more reliable rapid communication can happen between two 
+         processes by repeatedly attempting to finish a send/recv instead of 
+         blocking. However, the higher this number the higher coroutine churn, 
+         potentially wasting CPU.
+
+         This is a configurable trade-off left to the user's needs.
+         */
+        const int spin = 16; 
+    };
+
     connection() = default;
     connection(connection&&) noexcept;
     connection& operator=(connection&&) noexcept;
@@ -63,6 +76,11 @@ struct connection : transmit::connection {
 
     static std::string info_name();
     std::string name() const override;
+
+    /**
+     @brief Configure the connection
+     */
+    void configure(const config& cfg);
 
     hce::awt<std::error_code> send(std::span<const std::byte>) override;
     hce::awt<std::error_code> send_all(std::span<const std::byte>) override;
@@ -82,16 +100,19 @@ private:
 
     hce::co<std::error_code> write_co(
             std::shared_ptr<state> st_,
+            const config&,
             std::span<const std::byte> data,
             bool all);
 
     hce::co<hce::expected<size_t, std::error_code>> read_co(
             std::shared_ptr<state> st_,
+            const config&,
             std::span<std::byte> data,
             bool all);
 
     explicit connection(std::shared_ptr<state> st);
     std::shared_ptr<state> st_;
+    config cfg_;
 
     friend hce::co<hce::expected<connection, std::error_code>>
     host(network::connection tcp, config cfg);

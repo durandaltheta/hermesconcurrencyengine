@@ -32,6 +32,8 @@ struct connection_result {
 // connection
 // ---------------------------------------------------------------------------
 
+network::connection::config::~config() { }
+
 network::connection::connection(connection&& other) noexcept
     : socket(std::move(other.socket))
 {}
@@ -590,6 +592,9 @@ network::acceptor::accept() {
 // ---------------------------------------------------------------------------
 // network service
 // ---------------------------------------------------------------------------
+
+network::config::~config() { 
+}
 
 network::network() {
 }
