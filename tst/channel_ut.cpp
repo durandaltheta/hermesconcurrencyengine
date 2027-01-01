@@ -856,3 +856,240 @@ TEST(channel, send_recv_interrupt_close) {
     ASSERT_EQ(5,success_count);
 }
 
+
+// ---------------------------------------------------------------------------
+// Cancellable channel operation tests (including timeouts)
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace channel {
+
+template <typename T>
+hce::co<void> co_cancellable_recv_timeout(
+        hce::chan<T> ch, 
+        T& out, 
+        hce::chrono::duration dur,
+        hce::channel::result& result_out)
+{
+    result_out = co_await ch.cancellable().recv(out, dur);
+    co_return;
+}
+
+template <typename T>
+hce::co<void> co_cancellable_send_timeout(
+        hce::chan<T> ch, 
+        T value, 
+        hce::chrono::duration dur,
+        hce::channel::result& result_out)
+{
+    result_out = co_await ch.cancellable().send(std::move(value), dur);
+    co_return;
+}
+
+} // channel
+} // test
+
+TEST(channel, cancellable_zero_timeout_success) {
+    // Zero-duration (default) cancellable ops should behave like normal send/recv.
+    // Direct thread-blocking style (matches existing channel tests).
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        int val = 0;
+
+        std::thread sender([&]{
+            hce::channel::result r = ch.cancellable().send(42);
+            EXPECT_EQ(r, hce::channel::result::success);
+        });
+
+        hce::channel::result r = ch.cancellable().recv(val);
+        EXPECT_EQ(r, hce::channel::result::success);
+        EXPECT_EQ(val, 42);
+        sender.join();
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(4); // buffered
+        int val = 0;
+        hce::channel::result sr = ch.cancellable().send(7);
+        EXPECT_EQ(sr, hce::channel::result::success);
+        hce::channel::result rr = ch.cancellable().recv(val);
+        EXPECT_EQ(rr, hce::channel::result::success);
+        EXPECT_EQ(val, 7);
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(-1); // unlimited
+        int val = 0;
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(99)), hce::channel::result::success);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val)), hce::channel::result::success);
+        EXPECT_EQ(val, 99);
+    }
+}
+
+TEST(channel, cancellable_timeout_recv_failure) {
+    auto test_timeout = [](hce::chan<int> ch) {
+        int val = -1;
+        auto start = hce::chrono::now();
+        hce::channel::result r = ch.cancellable().recv(val, hce::chrono::milliseconds(30));
+        auto elapsed = hce::chrono::now() - start;
+        EXPECT_EQ(r, hce::channel::result::failure);
+        EXPECT_EQ(val, -1); // unchanged
+        EXPECT_GE(elapsed, hce::chrono::milliseconds(20)); // rough lower bound
+    };
+
+    test_timeout(hce::chan<int>::make());          // unbuffered
+    test_timeout(hce::chan<int>::make(1));         // buffered
+    test_timeout(hce::chan<int>::make(-1));        // unlimited
+}
+
+TEST(channel, cancellable_timeout_send_failure) {
+    // Unbuffered: send with no receiver should timeout
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        auto start = hce::chrono::now();
+        hce::channel::result r = ch.cancellable().send(123, hce::chrono::milliseconds(40));
+        auto elapsed = hce::chrono::now() - start;
+        EXPECT_EQ(r, hce::channel::result::failure);
+        EXPECT_GE(elapsed, hce::chrono::milliseconds(25));
+    }
+
+    // Buffered full: fill then timeout on extra send
+    {
+        hce::chan<int> ch = hce::chan<int>::make(1);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1)), hce::channel::result::success); // fills buffer
+        auto start = hce::chrono::now();
+        hce::channel::result r = ch.cancellable().send(2, hce::chrono::milliseconds(30));
+        auto elapsed = hce::chrono::now() - start;
+        EXPECT_EQ(r, hce::channel::result::failure);
+        EXPECT_GE(elapsed, hce::chrono::milliseconds(20));
+    }
+}
+
+TEST(channel, cancellable_completes_before_timeout) {
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        int val = 0;
+
+        std::thread sender([&]{
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            hce::channel::result r = ch.cancellable().send(55);
+            EXPECT_EQ(r, hce::channel::result::success);
+        });
+
+        auto start = hce::chrono::now();
+        hce::channel::result r = ch.cancellable().recv(val, hce::chrono::milliseconds(200));
+        auto elapsed = hce::chrono::now() - start;
+        EXPECT_EQ(r, hce::channel::result::success);
+        EXPECT_EQ(val, 55);
+        EXPECT_LT(elapsed, hce::chrono::milliseconds(150)); // finished well before timeout
+        sender.join();
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(2);
+        int val = 0;
+        std::thread receiver([&]{
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            int v = 0;
+            EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(v)), hce::channel::result::success);
+            EXPECT_EQ(v, 77);
+        });
+
+        hce::channel::result r = ch.cancellable().send(77, hce::chrono::milliseconds(100));
+        EXPECT_EQ(r, hce::channel::result::success);
+        receiver.join();
+    }
+}
+
+TEST(channel, cancellable_closed) {
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        ch.close();
+        int val = 0;
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val)), hce::channel::result::closed);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1)), hce::channel::result::closed);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val, hce::chrono::milliseconds(10))), hce::channel::result::closed);
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(1);
+        ch.close();
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1, hce::chrono::milliseconds(5))), hce::channel::result::closed);
+    }
+}
+
+TEST(channel, cancellable_explicit_cancel) {
+    // Hold the awaitable and cancel it while parked.
+    // Creation + immediate cancel (before or during park) should be safe.
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        int val = 0;
+        auto awt = ch.cancellable().recv(val, hce::chrono::seconds(5));
+        // Cancel immediately; may or may not have parked yet, both outcomes acceptable
+        // as long as it doesn't crash and subsequent wait returns promptly with failure or success-path handled.
+        bool cancelled = ch.cancellable().cancel(std::move(awt));
+        // After cancel (or if already completed), a fresh recv should still work with a sender
+        std::thread sender([&]{
+            EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(8)), hce::channel::result::success);
+        });
+        int v2 = 0;
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(v2, hce::chrono::milliseconds(100))), hce::channel::result::success);
+        EXPECT_EQ(v2, 8);
+        sender.join();
+        (void)cancelled; // result depends on timing; main point is no hang/crash
+    }
+}
+
+TEST(channel, cancellable_rvalue_and_multiple) {
+    hce::chan<std::string> ch = hce::chan<std::string>::make(2);
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(std::string("hello"))), hce::channel::result::success);
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(std::string("world"), hce::chrono::milliseconds(50))), hce::channel::result::success);
+
+    std::string a, b;
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(a)), hce::channel::result::success);
+    EXPECT_EQ(a, "hello");
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(b, hce::chrono::milliseconds(20))), hce::channel::result::success);
+    EXPECT_EQ(b, "world");
+}
+
+
+TEST(channel, cancellable_coroutine_timeout) {
+    // Coroutine-to-coroutine with timeout that succeeds
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        test::queue<int> q;
+        auto lf = hce::scheduler::make();
+        std::shared_ptr<hce::scheduler> sch = lf->get_scheduler();
+
+        auto sender = sch->schedule([](hce::chan<int> ch) -> hce::co<void> {
+            co_await hce::schedule([]() -> hce::co<void> {
+                // tiny delay via timer
+                hce::sid sid;
+                co_await hce::timer::start(sid, hce::chrono::milliseconds(10));
+                co_return;
+            }());
+            auto r = co_await ch.cancellable().send(42, hce::chrono::milliseconds(100));
+            EXPECT_EQ(r, hce::channel::result::success);
+            co_return;
+        }(ch));
+
+        auto receiver = sch->schedule([&](hce::chan<int> ch, test::queue<int>& q) -> hce::co<void> {
+            int v = 0;
+            auto r = co_await ch.cancellable().recv(v, hce::chrono::milliseconds(200));
+            EXPECT_EQ(r, hce::channel::result::success);
+            EXPECT_EQ(v, 42);
+            q.push(v);
+            co_return;
+        }(ch, std::ref(q)));
+
+        // Drive by waiting on a blocking recv/send pair or just sleep briefly and check queue
+        // Existing tests rely on channel progress; here we poll the queue with timeout.
+        auto deadline = hce::chrono::now() + hce::chrono::milliseconds(500);
+        while(q.size() == 0 && hce::chrono::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        ASSERT_GT(q.size(), 0u);
+        EXPECT_EQ(q.pop(), 42);
+    }
+}
+
