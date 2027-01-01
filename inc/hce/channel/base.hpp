@@ -80,16 +80,16 @@ namespace detail {
 template <typename Cancellable, typename U>
 hce::co<channel::result> timeout_send_co(
         Cancellable& ch,
-        U&& value,
+        U value,
         hce::chrono::duration dur,
-        const acquire& acq);
+        acquire acq);
 
 template <typename Cancellable, typename T>
 hce::co<channel::result> timeout_recv_co(
         Cancellable& ch,
         T& value,
         hce::chrono::duration dur,
-        const acquire& acq);
+        acquire acq);
 
 } // detail
 
@@ -295,14 +295,14 @@ inline hce::co<channel::result> cancellable_operation_co(
 template <typename Cancellable, typename U>
 hce::co<channel::result> timeout_send_co(
         Cancellable& ch,
-        U&& value,
+        U value,
         hce::chrono::duration dur,
-        const acquire& acq)
+        acquire acq)
 {
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
 
-    auto op_awt = ch.send(std::forward<U>(value), acq);
+    auto op_awt = ch.send(std::move(value), acq);
     auto* impl = &op_awt.implementation();
 
     // release signal: a timer we cancel once we have finished with `impl`
@@ -329,7 +329,7 @@ hce::co<channel::result> timeout_recv_co(
         Cancellable& ch,
         T& value,
         hce::chrono::duration dur,
-        const acquire& acq)
+        acquire acq)
 {
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
