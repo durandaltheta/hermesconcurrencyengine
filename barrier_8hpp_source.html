@@ -111,7 +111,7 @@ $(function() {
 <div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span></div>
 <div class="foldopen" id="foldopen00054" data-start="{" data-end="}">
 <div class="line"><a id="l00054" name="l00054"></a><span class="lineno"><a class="line" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">   54</a></span>    <span class="keyword">explicit</span> <a class="code hl_function" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">barrier</a>(std::ptrdiff_t <a class="code hl_struct" href="structhce_1_1expected.html">expected</a>, std::function&lt;<span class="keywordtype">void</span>()&gt; f = {}) :</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>        completion_(std::move(f)),</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>        completion_(<a class="code hl_namespace" href="namespacestd.html">std</a>::move(f)),</div>
 <div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>        expected_(<a class="code hl_struct" href="structhce_1_1expected.html">expected</a>),</div>
 <div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>        arrived_(0),</div>
 <div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>        phase_(0)</div>
@@ -222,70 +222,75 @@ $(function() {
 <div class="line"><a id="l00183" name="l00183"></a><span class="lineno">  183</span>        token_ready(arrival_token&amp;&amp; t) :</div>
 <div class="line"><a id="l00184" name="l00184"></a><span class="lineno">  184</span>            hce::<a class="code hl_struct" href="structhce_1_1awaitable.html">awaitable</a>::lockable&lt;hce::<a class="code hl_struct" href="structhce_1_1lockfree.html">lockfree</a>, hce::awt_interface&lt;arrival_token&gt;&gt;(</div>
 <div class="line"><a id="l00185" name="l00185"></a><span class="lineno">  185</span>                lf_, hce::<a class="code hl_struct" href="structhce_1_1awaitable.html">awaitable</a>::await::policy::defer, hce::<a class="code hl_struct" href="structhce_1_1awaitable.html">awaitable</a>::resume::policy::lock),</div>
-<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>            token_(std::move(t)) </div>
+<div class="line"><a id="l00186" name="l00186"></a><span class="lineno">  186</span>            token_(<a class="code hl_namespace" href="namespacestd.html">std</a>::move(t)) </div>
 <div class="line"><a id="l00187" name="l00187"></a><span class="lineno">  187</span>        {</div>
-<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>            this-&gt;set_get_result(&amp;token_ready::get_result_impl);</div>
-<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>        }</div>
-<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span> </div>
-<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span>        <span class="keyword">static</span> arrival_token get_result_impl(<span class="keywordtype">void</span>* v) { </div>
-<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>            <span class="keyword">auto</span> self = (token_ready*)v;</div>
-<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>            <span class="keywordflow">return</span> std::move(self-&gt;token_); </div>
-<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>        }</div>
-<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span> </div>
-<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span>        hce::lockfree lf_;</div>
-<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>        arrival_token token_;</div>
-<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>    };</div>
-<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span> </div>
-<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span>    <span class="keyword">struct </span>void_ready :</div>
-<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>        hce::awaitable::lockable&lt;hce::lockfree, hce::awt_interface&lt;void&gt;&gt;</div>
-<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>    {</div>
-<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>        void_ready() :</div>
-<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>            hce::awaitable::lockable&lt;hce::lockfree, hce::awt_interface&lt;void&gt;&gt;(</div>
-<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}</div>
-<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span> </div>
-<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>        hce::lockfree lf_;</div>
-<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>    };</div>
+<div class="line"><a id="l00188" name="l00188"></a><span class="lineno">  188</span>            this-&gt;set_on_destroy(*<span class="keyword">this</span>);</div>
+<div class="line"><a id="l00189" name="l00189"></a><span class="lineno">  189</span>            this-&gt;set_get_result(&amp;token_ready::get_result_impl);</div>
+<div class="line"><a id="l00190" name="l00190"></a><span class="lineno">  190</span>        }</div>
+<div class="line"><a id="l00191" name="l00191"></a><span class="lineno">  191</span> </div>
+<div class="line"><a id="l00192" name="l00192"></a><span class="lineno">  192</span>        <span class="keyword">static</span> arrival_token get_result_impl(<span class="keywordtype">void</span>* v) { </div>
+<div class="line"><a id="l00193" name="l00193"></a><span class="lineno">  193</span>            <span class="keyword">auto</span> self = (token_ready*)v;</div>
+<div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>            <span class="keywordflow">return</span> std::move(self-&gt;token_); </div>
+<div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>        }</div>
+<div class="line"><a id="l00196" name="l00196"></a><span class="lineno">  196</span> </div>
+<div class="line"><a id="l00197" name="l00197"></a><span class="lineno">  197</span>        hce::lockfree lf_;</div>
+<div class="line"><a id="l00198" name="l00198"></a><span class="lineno">  198</span>        arrival_token token_;</div>
+<div class="line"><a id="l00199" name="l00199"></a><span class="lineno">  199</span>    };</div>
+<div class="line"><a id="l00200" name="l00200"></a><span class="lineno">  200</span> </div>
+<div class="line"><a id="l00201" name="l00201"></a><span class="lineno">  201</span>    <span class="keyword">struct </span>void_ready :</div>
+<div class="line"><a id="l00202" name="l00202"></a><span class="lineno">  202</span>        hce::awaitable::lockable&lt;hce::lockfree, hce::awt_interface&lt;void&gt;&gt;</div>
+<div class="line"><a id="l00203" name="l00203"></a><span class="lineno">  203</span>    {</div>
+<div class="line"><a id="l00204" name="l00204"></a><span class="lineno">  204</span>        void_ready() :</div>
+<div class="line"><a id="l00205" name="l00205"></a><span class="lineno">  205</span>            hce::awaitable::lockable&lt;hce::lockfree, hce::awt_interface&lt;void&gt;&gt;(</div>
+<div class="line"><a id="l00206" name="l00206"></a><span class="lineno">  206</span>                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {</div>
+<div class="line"><a id="l00207" name="l00207"></a><span class="lineno">  207</span>            this-&gt;set_on_destroy(*<span class="keyword">this</span>);</div>
+<div class="line"><a id="l00208" name="l00208"></a><span class="lineno">  208</span>        }</div>
 <div class="line"><a id="l00209" name="l00209"></a><span class="lineno">  209</span> </div>
-<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>    <span class="keyword">struct </span>wait_awt :</div>
-<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>        hce::awaitable::lockable&lt;LOCK, hce::awt_interface&lt;void&gt;&gt;</div>
-<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span>    {</div>
-<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>        wait_awt(<a class="code hl_function" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">barrier</a>* parent, arrival_token&amp;&amp; token) :</div>
-<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>            hce::awaitable::lockable&lt;LOCK, hce::awt_interface&lt;void&gt;&gt;(</div>
-<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>                parent-&gt;lock_,</div>
-<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>                hce::awaitable::await::policy::defer,</div>
-<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>                hce::awaitable::resume::policy::lock),</div>
-<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>            parent_(parent),</div>
-<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>            token_(std::move(token)) </div>
-<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>        {</div>
-<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>            this-&gt;set_on_ready(&amp;wait_awt::on_ready_impl);</div>
-<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>        }</div>
-<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span> </div>
-<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>        <span class="keyword">static</span> <span class="keywordtype">bool</span> on_ready_impl(<span class="keywordtype">void</span>* v) {</div>
-<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>            <span class="keyword">auto</span> self = (wait_awt*)v;</div>
-<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>            <span class="keywordflow">if</span> (self-&gt;parent_-&gt;phase_ &gt; self-&gt;token_.phase) {</div>
-<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span>                <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>            }</div>
-<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>            self-&gt;parent_-&gt;parked_.push_back(self);</div>
-<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>            <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
-<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>        }</div>
-<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span> </div>
-<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>        <a class="code hl_function" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">barrier</a>* parent_;</div>
-<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>        arrival_token token_;</div>
-<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>    };</div>
+<div class="line"><a id="l00210" name="l00210"></a><span class="lineno">  210</span>        hce::lockfree lf_;</div>
+<div class="line"><a id="l00211" name="l00211"></a><span class="lineno">  211</span>    };</div>
+<div class="line"><a id="l00212" name="l00212"></a><span class="lineno">  212</span> </div>
+<div class="line"><a id="l00213" name="l00213"></a><span class="lineno">  213</span>    <span class="keyword">struct </span>wait_awt :</div>
+<div class="line"><a id="l00214" name="l00214"></a><span class="lineno">  214</span>        hce::awaitable::lockable&lt;LOCK, hce::awt_interface&lt;void&gt;&gt;</div>
+<div class="line"><a id="l00215" name="l00215"></a><span class="lineno">  215</span>    {</div>
+<div class="line"><a id="l00216" name="l00216"></a><span class="lineno">  216</span>        wait_awt(<a class="code hl_function" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">barrier</a>* parent, arrival_token&amp;&amp; token) :</div>
+<div class="line"><a id="l00217" name="l00217"></a><span class="lineno">  217</span>            hce::awaitable::lockable&lt;LOCK, hce::awt_interface&lt;void&gt;&gt;(</div>
+<div class="line"><a id="l00218" name="l00218"></a><span class="lineno">  218</span>                parent-&gt;lock_,</div>
+<div class="line"><a id="l00219" name="l00219"></a><span class="lineno">  219</span>                hce::awaitable::await::policy::defer,</div>
+<div class="line"><a id="l00220" name="l00220"></a><span class="lineno">  220</span>                hce::awaitable::resume::policy::lock),</div>
+<div class="line"><a id="l00221" name="l00221"></a><span class="lineno">  221</span>            parent_(parent),</div>
+<div class="line"><a id="l00222" name="l00222"></a><span class="lineno">  222</span>            token_(std::move(token)) </div>
+<div class="line"><a id="l00223" name="l00223"></a><span class="lineno">  223</span>        {</div>
+<div class="line"><a id="l00224" name="l00224"></a><span class="lineno">  224</span>            this-&gt;set_on_destroy(*<span class="keyword">this</span>);</div>
+<div class="line"><a id="l00225" name="l00225"></a><span class="lineno">  225</span>            this-&gt;set_on_ready(&amp;wait_awt::on_ready_impl);</div>
+<div class="line"><a id="l00226" name="l00226"></a><span class="lineno">  226</span>        }</div>
+<div class="line"><a id="l00227" name="l00227"></a><span class="lineno">  227</span> </div>
+<div class="line"><a id="l00228" name="l00228"></a><span class="lineno">  228</span>        <span class="keyword">static</span> <span class="keywordtype">bool</span> on_ready_impl(<span class="keywordtype">void</span>* v) {</div>
+<div class="line"><a id="l00229" name="l00229"></a><span class="lineno">  229</span>            <span class="keyword">auto</span> self = (wait_awt*)v;</div>
+<div class="line"><a id="l00230" name="l00230"></a><span class="lineno">  230</span>            <span class="keywordflow">if</span> (self-&gt;parent_-&gt;phase_ &gt; self-&gt;token_.phase) {</div>
+<div class="line"><a id="l00231" name="l00231"></a><span class="lineno">  231</span>                <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00232" name="l00232"></a><span class="lineno">  232</span>            }</div>
+<div class="line"><a id="l00233" name="l00233"></a><span class="lineno">  233</span>            self-&gt;parent_-&gt;parked_.push_back(self);</div>
+<div class="line"><a id="l00234" name="l00234"></a><span class="lineno">  234</span>            <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00235" name="l00235"></a><span class="lineno">  235</span>        }</div>
 <div class="line"><a id="l00236" name="l00236"></a><span class="lineno">  236</span> </div>
-<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>    <span class="keyword">mutable</span> LOCK lock_;</div>
-<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>    std::function&lt;void()&gt; completion_;</div>
-<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>    std::ptrdiff_t expected_;</div>
-<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span>    std::ptrdiff_t arrived_;</div>
-<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>    std::size_t phase_;</div>
-<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>    <span class="keyword">mutable</span> hce::list&lt;hce::awaitable::interface*&gt; parked_;</div>
-<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>};</div>
+<div class="line"><a id="l00237" name="l00237"></a><span class="lineno">  237</span>        <a class="code hl_function" href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">barrier</a>* parent_;</div>
+<div class="line"><a id="l00238" name="l00238"></a><span class="lineno">  238</span>        arrival_token token_;</div>
+<div class="line"><a id="l00239" name="l00239"></a><span class="lineno">  239</span>    };</div>
+<div class="line"><a id="l00240" name="l00240"></a><span class="lineno">  240</span> </div>
+<div class="line"><a id="l00241" name="l00241"></a><span class="lineno">  241</span>    <span class="keyword">mutable</span> LOCK lock_;</div>
+<div class="line"><a id="l00242" name="l00242"></a><span class="lineno">  242</span>    std::function&lt;void()&gt; completion_;</div>
+<div class="line"><a id="l00243" name="l00243"></a><span class="lineno">  243</span>    std::ptrdiff_t expected_;</div>
+<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span>    std::ptrdiff_t arrived_;</div>
+<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>    std::size_t phase_;</div>
+<div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>    <span class="keyword">mutable</span> hce::list&lt;hce::awaitable::interface*&gt; parked_;</div>
+<div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>};</div>
 </div>
-<div class="line"><a id="l00244" name="l00244"></a><span class="lineno">  244</span> </div>
-<div class="line"><a id="l00245" name="l00245"></a><span class="lineno">  245</span>} <span class="comment">// hce</span></div>
-<div class="ttc" id="astructhce_1_1awaitable_1_1lockable_html"><div class="ttname"><a href="structhce_1_1awaitable_1_1lockable.html">hce::awaitable::lockable</a></div><div class="ttdoc">partial implementation of awaitable::interface for a templated Lock</div><div class="ttdef"><b>Definition</b> awaitable.hpp:296</div></div>
-<div class="ttc" id="astructhce_1_1awaitable_html"><div class="ttname"><a href="structhce_1_1awaitable.html">hce::awaitable</a></div><div class="ttdoc">complex awaitables inherit shared functionality defined here</div><div class="ttdef"><b>Definition</b> awaitable.hpp:32</div></div>
-<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:462</div></div>
+<div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span> </div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>} <span class="comment">// hce</span></div>
+<div class="ttc" id="anamespacestd_html"><div class="ttname"><a href="namespacestd.html">std</a></div><div class="ttdoc">provide limited printing to support to ensure object is non-virtual</div><div class="ttdef"><b>Definition</b> awaitable.hpp:600</div></div>
+<div class="ttc" id="astructhce_1_1awaitable_1_1lockable_html"><div class="ttname"><a href="structhce_1_1awaitable_1_1lockable.html">hce::awaitable::lockable</a></div><div class="ttdoc">partial implementation of awaitable::interface for a templated Lock</div><div class="ttdef"><b>Definition</b> awaitable.hpp:322</div></div>
+<div class="ttc" id="astructhce_1_1awaitable_html"><div class="ttname"><a href="structhce_1_1awaitable.html">hce::awaitable</a></div><div class="ttdoc">complex awaitables inherit shared functionality defined here</div><div class="ttdef"><b>Definition</b> awaitable.hpp:31</div></div>
+<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:483</div></div>
 <div class="ttc" id="astructhce_1_1barrier_1_1arrival__token_html"><div class="ttname"><a href="structhce_1_1barrier_1_1arrival__token.html">hce::barrier::arrival_token</a></div><div class="ttdoc">Move-only token representing an arrival at a specific phase. Obtained from arrive() and later passed ...</div><div class="ttdef"><b>Definition</b> barrier.hpp:38</div></div>
 <div class="ttc" id="astructhce_1_1barrier_html_a1c932ca8cd3bbca3c99dde86b74d83df"><div class="ttname"><a href="structhce_1_1barrier.html#a1c932ca8cd3bbca3c99dde86b74d83df">hce::barrier::arrive_and_wait</a></div><div class="ttdeci">hce::awt&lt; void &gt; arrive_and_wait()</div><div class="ttdoc">Arrive and then wait for the current phase to complete. Equivalent to arrive() followed by wait() on ...</div><div class="ttdef"><b>Definition</b> barrier.hpp:132</div></div>
 <div class="ttc" id="astructhce_1_1barrier_html_a619f88dca7ba420af14a034d4770318d"><div class="ttname"><a href="structhce_1_1barrier.html#a619f88dca7ba420af14a034d4770318d">hce::barrier::max</a></div><div class="ttdeci">static constexpr std::ptrdiff_t max() noexcept</div><div class="ttdoc">The maximum value of the expected count.</div><div class="ttdef"><b>Definition</b> barrier.hpp:81</div></div>
@@ -294,9 +299,9 @@ $(function() {
 <div class="ttc" id="astructhce_1_1barrier_html_ab91abd04bfd3da69dad447d27b8340c4"><div class="ttname"><a href="structhce_1_1barrier.html#ab91abd04bfd3da69dad447d27b8340c4">hce::barrier::barrier</a></div><div class="ttdeci">barrier(std::ptrdiff_t expected, std::function&lt; void()&gt; f={})</div><div class="ttdoc">Construct a barrier expecting expected arrivals per phase.</div><div class="ttdef"><b>Definition</b> barrier.hpp:54</div></div>
 <div class="ttc" id="astructhce_1_1barrier_html_ad25aef12e685b0aec8a3de2058f3a6fa"><div class="ttname"><a href="structhce_1_1barrier.html#ad25aef12e685b0aec8a3de2058f3a6fa">hce::barrier::arrive</a></div><div class="ttdeci">hce::awt&lt; arrival_token &gt; arrive(std::ptrdiff_t n=1)</div><div class="ttdoc">Arrive at the barrier (count n arrivals) without waiting. If this arrival completes the current phase...</div><div class="ttdef"><b>Definition</b> barrier.hpp:93</div></div>
 <div class="ttc" id="astructhce_1_1expected_html"><div class="ttname"><a href="structhce_1_1expected.html">hce::expected</a></div><div class="ttdef"><b>Definition</b> expected.hpp:24</div></div>
-<div class="ttc" id="astructhce_1_1list_html_a10c34c290eae8ab19d48fd687b3e39b0"><div class="ttname"><a href="structhce_1_1list.html#a10c34c290eae8ab19d48fd687b3e39b0">hce::list::front</a></div><div class="ttdeci">T &amp; front()</div><div class="ttdef"><b>Definition</b> list.hpp:170</div></div>
-<div class="ttc" id="astructhce_1_1list_html_a838fb7efa10a7028c38d5f946113b8c0"><div class="ttname"><a href="structhce_1_1list.html#a838fb7efa10a7028c38d5f946113b8c0">hce::list::pop</a></div><div class="ttdeci">void pop()</div><div class="ttdoc">pop off the front of the list</div><div class="ttdef"><b>Definition</b> list.hpp:247</div></div>
-<div class="ttc" id="astructhce_1_1list_html_aa4ec2b3b73fbf3434b4f47c5120af376"><div class="ttname"><a href="structhce_1_1list.html#aa4ec2b3b73fbf3434b4f47c5120af376">hce::list::empty</a></div><div class="ttdeci">bool empty() const</div><div class="ttdef"><b>Definition</b> list.hpp:163</div></div>
+<div class="ttc" id="astructhce_1_1list_html_a10c34c290eae8ab19d48fd687b3e39b0"><div class="ttname"><a href="structhce_1_1list.html#a10c34c290eae8ab19d48fd687b3e39b0">hce::list::front</a></div><div class="ttdeci">T &amp; front()</div><div class="ttdef"><b>Definition</b> list.hpp:150</div></div>
+<div class="ttc" id="astructhce_1_1list_html_a838fb7efa10a7028c38d5f946113b8c0"><div class="ttname"><a href="structhce_1_1list.html#a838fb7efa10a7028c38d5f946113b8c0">hce::list::pop</a></div><div class="ttdeci">void pop()</div><div class="ttdoc">pop off the front of the list</div><div class="ttdef"><b>Definition</b> list.hpp:227</div></div>
+<div class="ttc" id="astructhce_1_1list_html_aa4ec2b3b73fbf3434b4f47c5120af376"><div class="ttname"><a href="structhce_1_1list.html#aa4ec2b3b73fbf3434b4f47c5120af376">hce::list::empty</a></div><div class="ttdeci">bool empty() const</div><div class="ttdef"><b>Definition</b> list.hpp:143</div></div>
 <div class="ttc" id="astructhce_1_1lockfree_html"><div class="ttname"><a href="structhce_1_1lockfree.html">hce::lockfree</a></div><div class="ttdoc">no-op lockable for use only when all access is already serialized on the same thread (e....</div><div class="ttdef"><b>Definition</b> atomic.hpp:79</div></div>
 </div><!-- fragment --></div><!-- contents -->
 <!-- start footer part -->

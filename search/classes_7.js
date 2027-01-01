@@ -1,7 +1,7 @@
 var searchData=
 [
   ['id_0',['id',['../structhce_1_1id.html',1,'hce']]],
-  ['info_1',['info',['../structhce_1_1type_1_1info.html',1,'hce::type']]],
+  ['info_1',['info',['../structhce_1_1chrono_1_1detail_1_1type_1_1info.html',1,'hce::chrono::detail::type::info&lt; T, typename &gt;'],['../structhce_1_1type_1_1info.html',1,'hce::type::info&lt; T, typename &gt;']]],
   ['info_3c_20bool_2c_20void_20_3e_2',['info&lt; bool, void &gt;',['../structhce_1_1type_1_1info_3_01bool_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20char_2c_20void_20_3e_3',['info&lt; char, void &gt;',['../structhce_1_1type_1_1info_3_01char_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20char16_5ft_2c_20void_20_3e_4',['info&lt; char16_t, void &gt;',['../structhce_1_1type_1_1info_3_01char16__t_00_01void_01_4.html',1,'hce::type']]],
@@ -16,9 +16,9 @@ var searchData=
   ['info_3c_20signed_20char_2c_20void_20_3e_13',['info&lt; signed char, void &gt;',['../structhce_1_1type_1_1info_3_01signed_01char_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20std_3a_3aany_2c_20void_20_3e_14',['info&lt; std::any, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1any_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20std_3a_3abyte_2c_20void_20_3e_15',['info&lt; std::byte, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1byte_00_01void_01_4.html',1,'hce::type']]],
-  ['info_3c_20std_3a_3achrono_3a_3aduration_3c_20rep_2c_20period_20_3e_2c_20void_20_3e_16',['info&lt; std::chrono::duration&lt; Rep, Period &gt;, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1chrono_1_1duration_3_01Rep_00_01Period_01_4_00_01void_01_4.html',1,'hce::type']]],
-  ['info_3c_20std_3a_3achrono_3a_3asteady_5fclock_2c_20void_20_3e_17',['info&lt; std::chrono::steady_clock, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1chrono_1_1steady__clock_00_01void_01_4.html',1,'hce::type']]],
-  ['info_3c_20std_3a_3achrono_3a_3atime_5fpoint_3c_20clock_2c_20duration_20_3e_2c_20void_20_3e_18',['info&lt; std::chrono::time_point&lt; Clock, Duration &gt;, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1chrono_1_1time__point_3_01Clock_00_01Duration_01_4_00_01void_01_4.html',1,'hce::type']]],
+  ['info_3c_20std_3a_3achrono_3a_3aduration_3c_20rep_2c_20period_20_3e_2c_20void_20_3e_16',['info&lt; std::chrono::duration&lt; Rep, Period &gt;, void &gt;',['../structhce_1_1chrono_1_1detail_1_1type_1_1info_3_01std_1_1chrono_1_1duration_3_01Rep_00_01Period_01_4_00_01void_01_4.html',1,'hce::chrono::detail::type']]],
+  ['info_3c_20std_3a_3achrono_3a_3asteady_5fclock_2c_20void_20_3e_17',['info&lt; std::chrono::steady_clock, void &gt;',['../structhce_1_1chrono_1_1detail_1_1type_1_1info_3_01std_1_1chrono_1_1steady__clock_00_01void_01_4.html',1,'hce::chrono::detail::type']]],
+  ['info_3c_20std_3a_3achrono_3a_3atime_5fpoint_3c_20clock_2c_20duration_20_3e_2c_20void_20_3e_18',['info&lt; std::chrono::time_point&lt; Clock, Duration &gt;, void &gt;',['../structhce_1_1chrono_1_1detail_1_1type_1_1info_3_01std_1_1chrono_1_1time__point_3_01Clock_00_01Duration_01_4_00_01void_01_4.html',1,'hce::chrono::detail::type']]],
   ['info_3c_20std_3a_3acondition_5fvariable_2c_20void_20_3e_19',['info&lt; std::condition_variable, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1condition__variable_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20std_3a_3acondition_5fvariable_5fany_2c_20void_20_3e_20',['info&lt; std::condition_variable_any, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1condition__variable__any_00_01void_01_4.html',1,'hce::type']]],
   ['info_3c_20std_3a_3acoroutine_5fhandle_3c_20t_20_3e_2c_20void_20_3e_21',['info&lt; std::coroutine_handle&lt; T &gt;, void &gt;',['../structhce_1_1type_1_1info_3_01std_1_1coroutine__handle_3_01T_01_4_00_01void_01_4.html',1,'hce::type']]],

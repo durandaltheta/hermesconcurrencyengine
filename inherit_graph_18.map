@@ -1,3 +1,9 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$structhce_1_1detail_1_1blocking_1_1task.html" title=" " alt="" coords="5,5,158,50"/>
+<area shape="rect" id="Node000000" href="$structhce_1_1cleanup.html" title="low&#45;level interface for implementing cleanup handlers" alt="" coords="5,32,109,60"/>
+<area shape="rect" id="Node000001" href="$structhce_1_1coroutine_1_1promise__type.html" title=" " alt="" coords="157,32,367,60"/>
+<area shape="poly" id="edge27_Node000000_Node000001" title=" " alt="" coords="124,43,159,45,154,46,124,48"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1co_1_1promise__type.html" title=" " alt="" coords="425,5,627,33"/>
+<area shape="poly" id="edge28_Node000001_Node000002" title=" " alt="" coords="382,31,427,29,422,30,383,36"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1co_3_01void_01_4_1_1promise__type.html" title=" " alt="" coords="415,57,637,85"/>
+<area shape="poly" id="edge29_Node000001_Node000003" title=" " alt="" coords="382,55,417,61,412,60,382,60"/>
 </map>

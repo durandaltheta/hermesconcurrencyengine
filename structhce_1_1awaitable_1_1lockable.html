@@ -82,7 +82,7 @@ $(function() {
 </div><!--header-->
 <div class="contents">
 
-<p>partial implementation of <a class="el" href="structhce_1_1awaitable_1_1interface.html" title="pure virtual interface for an awaitable&#39;s implementation">awaitable::interface</a> for a templated Lock  
+<p>partial implementation of <a class="el" href="structhce_1_1awaitable_1_1interface.html" title="interface for an awaitable&#39;s implementation">awaitable::interface</a> for a templated Lock  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="awaitable_8hpp_source.html">awaitable.hpp</a>&gt;</code></p>
@@ -112,13 +112,13 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a627439655f4bbbceb7cb9a4a4b3b1f69" id="r_a627439655f4bbbceb7cb9a4a4b3b1f69"><td class="memTemplParams" colspan="2"><a id="a627439655f4bbbceb7cb9a4a4b3b1f69" name="a627439655f4bbbceb7cb9a4a4b3b1f69"></a>
 template&lt;typename... As&gt; </td></tr>
 <tr class="memitem:a627439655f4bbbceb7cb9a4a4b3b1f69 template"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><b>lockable</b> (Lock &amp;lk, <a class="el" href="structhce_1_1awaitable_1_1await.html#a2b3f089bcf591b8b49dd60bfd0b064d9">await::policy</a> ap, <a class="el" href="structhce_1_1awaitable_1_1resume.html#aaae283992b3496dc7217a971f0993554">resume::policy</a> rp, As &amp;&amp;... as)</td></tr>
-<tr class="memitem:a8ba1992a3a8a19b2f317f361bf5a2277" id="r_a8ba1992a3a8a19b2f317f361bf5a2277"><td class="memItemLeft" align="right" valign="top"><a id="a8ba1992a3a8a19b2f317f361bf5a2277" name="a8ba1992a3a8a19b2f317f361bf5a2277"></a>
-virtual&#160;</td><td class="memItemRight" valign="bottom"><b>~lockable</b> ()</td></tr>
-<tr class="memdesc:a8ba1992a3a8a19b2f317f361bf5a2277"><td class="mdescLeft">&#160;</td><td class="mdescRight">ensure lock is unlocked when we go out of scope <br /></td></tr>
+<tr class="memitem:a163264110f833165b67dea7fe511c941" id="r_a163264110f833165b67dea7fe511c941"><td class="memItemLeft" align="right" valign="top"><a id="a163264110f833165b67dea7fe511c941" name="a163264110f833165b67dea7fe511c941"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>~lockable</b> ()</td></tr>
+<tr class="memdesc:a163264110f833165b67dea7fe511c941"><td class="mdescLeft">&#160;</td><td class="mdescRight">ensure lock is unlocked when we go out of scope <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename Lock, typename INTERFACE&gt;<br />
-struct hce::awaitable::lockable&lt; Lock, INTERFACE &gt;</div><p>partial implementation of <a class="el" href="structhce_1_1awaitable_1_1interface.html" title="pure virtual interface for an awaitable&#39;s implementation">awaitable::interface</a> for a templated Lock </p>
+struct hce::awaitable::lockable&lt; Lock, INTERFACE &gt;</div><p>partial implementation of <a class="el" href="structhce_1_1awaitable_1_1interface.html" title="interface for an awaitable&#39;s implementation">awaitable::interface</a> for a templated Lock </p>
 <p>For 'lockfree' semantics, template the object to <span class="tt"><a class="el" href="structhce_1_1lockfree.html" title="no-op lockable for use only when all access is already serialized on the same thread (e....">hce::lockfree</a></span> and pass an <span class="tt"><a class="el" href="structhce_1_1lockfree.html" title="no-op lockable for use only when all access is already serialized on the same thread (e....">hce::lockfree</a></span> reference to the constructor.</p>
 <p>Enables std::unique_lock&lt;Lock&gt;-like semantics. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>

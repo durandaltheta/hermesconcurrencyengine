@@ -181,9 +181,9 @@ $(function() {
 <div class="line"><a id="l00166" name="l00166"></a><span class="lineno">  166</span>            hce::awt&lt;bool&gt;::interface&gt;</div>
 <div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>    {</div>
 <div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>        awaitable();</div>
-<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>        <span class="keyword">virtual</span> ~awaitable();</div>
+<div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>        ~awaitable();</div>
 <div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>        <span class="keyword">static</span> std::string info_name();</div>
-<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>        std::string <a class="code hl_function" href="structhce_1_1awt_1_1interface.html#a89386cf3cfdd5b06f9a28c4f076978fb">name</a>() <span class="keyword">const</span>;</div>
+<div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>        std::string <a class="code hl_function" href="structhce_1_1timer.html#abeaaeeccd676c43febb5431c4670c147">name</a>() <span class="keyword">const</span>;</div>
 <div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span> </div>
 <div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span>    <span class="keyword">private</span>:</div>
 <div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>        <span class="keyword">static</span> <span class="keywordtype">bool</span> on_ready_impl(<span class="keywordtype">void</span>*);</div>
@@ -257,9 +257,8 @@ $(function() {
 <div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span> </div>
 <div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>}</div>
 <div class="ttc" id="achrono_8hpp_html"><div class="ttname"><a href="chrono_8hpp.html">chrono.hpp</a></div></div>
-<div class="ttc" id="astructhce_1_1awaitable_1_1lockable_html"><div class="ttname"><a href="structhce_1_1awaitable_1_1lockable.html">hce::awaitable::lockable</a></div><div class="ttdoc">partial implementation of awaitable::interface for a templated Lock</div><div class="ttdef"><b>Definition</b> awaitable.hpp:296</div></div>
-<div class="ttc" id="astructhce_1_1awt_1_1interface_html_a89386cf3cfdd5b06f9a28c4f076978fb"><div class="ttname"><a href="structhce_1_1awt_1_1interface.html#a89386cf3cfdd5b06f9a28c4f076978fb">hce::awt::interface::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> awaitable.hpp:474</div></div>
-<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:462</div></div>
+<div class="ttc" id="astructhce_1_1awaitable_1_1lockable_html"><div class="ttname"><a href="structhce_1_1awaitable_1_1lockable.html">hce::awaitable::lockable</a></div><div class="ttdoc">partial implementation of awaitable::interface for a templated Lock</div><div class="ttdef"><b>Definition</b> awaitable.hpp:322</div></div>
+<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:483</div></div>
 <div class="ttc" id="astructhce_1_1owner_html"><div class="ttname"><a href="structhce_1_1owner.html">hce::owner</a></div><div class="ttdoc">helper class for managing process lifetime ownership</div><div class="ttdef"><b>Definition</b> owner.hpp:19</div></div>
 <div class="ttc" id="astructhce_1_1printable_html"><div class="ttname"><a href="structhce_1_1printable.html">hce::printable</a></div><div class="ttdef"><b>Definition</b> printable.hpp:17</div></div>
 <div class="ttc" id="astructhce_1_1service_html"><div class="ttname"><a href="structhce_1_1service.html">hce::service</a></div><div class="ttdoc">services are singleton objects</div><div class="ttdef"><b>Definition</b> service.hpp:19</div></div>

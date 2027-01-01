@@ -6,7 +6,7 @@ var searchData=
   ['to_3',['to',['../structhce_1_1intrusive_1_1node.html#a2ef9c7e93106b91c195565a7a1c98939',1,'hce::intrusive::node::to()'],['../chrono_8hpp.html#a486c0484c7e2e4845fcabd5943c91d38',1,'hce::chrono::to()']]],
   ['to_5fdestination_4',['to_destination',['../structhce_1_1awaitable_1_1interface.html#aa919da40d7ec49f16350dba9fba1d83b',1,'hce::awaitable::interface']]],
   ['to_5fdestination_5fdefault_5',['to_destination_default',['../structhce_1_1awaitable_1_1interface.html#aa210c56c026e87919ef5299ba7854389',1,'hce::awaitable::interface']]],
-  ['to_5fstring_6',['to_string',['../structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba',1,'hce::printable']]],
+  ['to_5fstring_6',['to_string',['../structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba',1,'hce::printable::to_string()'],['../namespacestd.html#ac2fec682487de5d689589c1d25121302',1,'std::to_string()']]],
   ['try_5facquire_7',['try_acquire',['../structhce_1_1counting__semaphore.html#afc51bfcb16a8d6e2d06f131935c85874',1,'hce::counting_semaphore']]],
   ['try_5facquire_5ffor_8',['try_acquire_for',['../structhce_1_1counting__semaphore.html#abae8f5fc6529796e47e08e6ef4e8740b',1,'hce::counting_semaphore']]],
   ['try_5facquire_5funtil_9',['try_acquire_until',['../structhce_1_1counting__semaphore.html#acb9cd7ae9750f51ac912a0b849fca295',1,'hce::counting_semaphore']]],

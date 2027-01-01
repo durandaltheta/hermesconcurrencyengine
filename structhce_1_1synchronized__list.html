@@ -78,7 +78,6 @@ $(function() {
   <div class="summary">
 <a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
-<a href="#pub-static-methods">Static Public Member Functions</a> &#124;
 <a href="structhce_1_1synchronized__list-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">hce::synchronized_list&lt; T, Allocator &gt; Struct Template Reference</div></div>
 </div><!--header-->
@@ -88,26 +87,6 @@ $(function() {
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="synchronized__list_8hpp_source.html">synchronized_list.hpp</a>&gt;</code></p>
-<div class="dynheader">
-Inheritance diagram for hce::synchronized_list&lt; T, Allocator &gt;:</div>
-<div class="dyncontent">
-<div class="center"><img src="structhce_1_1synchronized__list__inherit__graph.png" border="0" usemap="#ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_inherit__map" loading="lazy" alt="Inheritance graph"/></div>
-<map name="ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_inherit__map" id="ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_inherit__map">
-<area shape="rect" title="an atomically synchronized queue for template type T" alt="" coords="5,81,171,126"/>
-<area shape="rect" href="structhce_1_1printable.html" title=" " alt="" coords="33,5,143,33"/>
-<area shape="poly" title=" " alt="" coords="90,47,91,81,85,79,86,51"/>
-</map>
-<center><span class="legend">[<a href="graph_legend.html">legend</a>]</span></center></div>
-<div class="dynheader">
-Collaboration diagram for hce::synchronized_list&lt; T, Allocator &gt;:</div>
-<div class="dyncontent">
-<div class="center"><img src="structhce_1_1synchronized__list__coll__graph.png" border="0" usemap="#ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_coll__map" loading="lazy" alt="Collaboration graph"/></div>
-<map name="ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_coll__map" id="ahce_1_1synchronized__list_3_01T_00_01Allocator_01_4_coll__map">
-<area shape="rect" title="an atomically synchronized queue for template type T" alt="" coords="5,81,171,126"/>
-<area shape="rect" href="structhce_1_1printable.html" title=" " alt="" coords="33,5,143,33"/>
-<area shape="poly" title=" " alt="" coords="90,47,91,81,85,79,86,51"/>
-</map>
-<center><span class="legend">[<a href="graph_legend.html">legend</a>]</span></center></div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
@@ -122,7 +101,6 @@ Public Member Functions</h2></td></tr>
 &#160;</td><td class="memItemRight" valign="bottom"><b>synchronized_list</b> (const synchronized_list&lt; T &gt; &amp;)=delete</td></tr>
 <tr class="memitem:a9da1ea9634175c96dd7168f22d4dc6ed" id="r_a9da1ea9634175c96dd7168f22d4dc6ed"><td class="memItemLeft" align="right" valign="top"><a id="a9da1ea9634175c96dd7168f22d4dc6ed" name="a9da1ea9634175c96dd7168f22d4dc6ed"></a>
 &#160;</td><td class="memItemRight" valign="bottom"><b>synchronized_list</b> (synchronized_list&lt; T &gt; &amp;&amp;)=delete</td></tr>
-<tr class="memitem:ae667a33a784a1e3f7966f66b7f581d90" id="r_ae667a33a784a1e3f7966f66b7f581d90"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae667a33a784a1e3f7966f66b7f581d90">name</a> () const</td></tr>
 <tr class="memitem:a34153a64d3a2d75e6356ce2a0eb86659" id="r_a34153a64d3a2d75e6356ce2a0eb86659"><td class="memItemLeft" align="right" valign="top"><a id="a34153a64d3a2d75e6356ce2a0eb86659" name="a34153a64d3a2d75e6356ce2a0eb86659"></a>
 synchronized_list&lt; T &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const synchronized_list&lt; T &gt; &amp;)=delete</td></tr>
 <tr class="memitem:ac556a04db8f2008ac2100a81df983dc5" id="r_ac556a04db8f2008ac2100a81df983dc5"><td class="memItemLeft" align="right" valign="top"><a id="ac556a04db8f2008ac2100a81df983dc5" name="ac556a04db8f2008ac2100a81df983dc5"></a>
@@ -148,20 +126,6 @@ synchronized_list&lt; T &gt; &amp;&#160;</td><td class="memItemRight" valign="bo
 <tr class="memdesc:a9bc888d748551be2ea2f10e05459f0d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">rvalue push a value onto the front of the queue  <br /></td></tr>
 <tr class="memitem:af9b9f9def5efb5713aba2370e6077078" id="r_af9b9f9def5efb5713aba2370e6077078"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af9b9f9def5efb5713aba2370e6077078">pop</a> (T &amp;t)</td></tr>
 <tr class="memdesc:af9b9f9def5efb5713aba2370e6077078"><td class="mdescLeft">&#160;</td><td class="mdescRight">retrieve and pop a value off the front queue  <br /></td></tr>
-<tr class="inherit_header pub_methods_structhce_1_1printable"><td colspan="2" onclick="javascript:dynsection.toggleInherit('pub_methods_structhce_1_1printable')"><span class="dynarrow"><span class="arrowhead closed"></span></span>Public Member Functions inherited from <a class="el" href="structhce_1_1printable.html">hce::printable</a></td></tr>
-<tr class="memitem:a2f90061cbc21efb9d11135164a3f1b07 inherit pub_methods_structhce_1_1printable" id="r_a2f90061cbc21efb9d11135164a3f1b07"><td class="memItemLeft" align="right" valign="top">virtual std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structhce_1_1printable.html#a2f90061cbc21efb9d11135164a3f1b07">content</a> () const</td></tr>
-<tr class="memdesc:a2f90061cbc21efb9d11135164a3f1b07 inherit pub_methods_structhce_1_1printable"><td class="mdescLeft">&#160;</td><td class="mdescRight">string with optional content of this object  <br /></td></tr>
-<tr class="memitem:a7d92a8b41b7a38dbaedcbdb5aec81aba inherit pub_methods_structhce_1_1printable" id="r_a7d92a8b41b7a38dbaedcbdb5aec81aba"><td class="memItemLeft" align="right" valign="top">
-std::string&#160;</td><td class="memItemRight" valign="bottom"><b>to_string</b> () const</td></tr>
-<tr class="memdesc:a7d92a8b41b7a38dbaedcbdb5aec81aba inherit pub_methods_structhce_1_1printable"><td class="mdescLeft">&#160;</td><td class="mdescRight">string conversion <br /></td></tr>
-<tr class="memitem:aab170b86414d5e1adcfc0e94df434b77 inherit pub_methods_structhce_1_1printable" id="r_aab170b86414d5e1adcfc0e94df434b77"><td class="memItemLeft" align="right" valign="top">
-&#160;</td><td class="memItemRight" valign="bottom"><b>operator std::string</b> () const</td></tr>
-<tr class="memdesc:aab170b86414d5e1adcfc0e94df434b77 inherit pub_methods_structhce_1_1printable"><td class="mdescLeft">&#160;</td><td class="mdescRight">std::string conversion <br /></td></tr>
-</table><table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-pub-static-methods" class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
-Static Public Member Functions</h2></td></tr>
-<tr class="memitem:aacc70f53d6c2a4901e080f42f28faea9" id="r_aacc70f53d6c2a4901e080f42f28faea9"><td class="memItemLeft" align="right" valign="top"><a id="aacc70f53d6c2a4901e080f42f28faea9" name="aacc70f53d6c2a4901e080f42f28faea9"></a>
-static std::string&#160;</td><td class="memItemRight" valign="bottom"><b>info_name</b> ()</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><div class="compoundTemplParams">template&lt;typename T, typename Allocator = hce::pool_allocator&lt;T&gt;&gt;<br />
@@ -330,37 +294,6 @@ template&lt;typename T, typename Allocator = hce::pool_allocator&lt;T&gt;&gt; </
 </table>
 </div><div class="memdoc">
 <dl class="section return"><dt>Returns</dt><dd>true if empty, else false </dd></dl>
-
-</div>
-</div>
-<a id="ae667a33a784a1e3f7966f66b7f581d90" name="ae667a33a784a1e3f7966f66b7f581d90"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae667a33a784a1e3f7966f66b7f581d90">&#9670;&#160;</a></span>name()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<div class="memtemplate">
-template&lt;typename T, typename Allocator = hce::pool_allocator&lt;T&gt;&gt; </div>
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::string <a class="el" href="structhce_1_1synchronized__list.html">hce::synchronized_list</a>&lt; T, Allocator &gt;::name </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>It is expected that the returned string properly include namespaces and be properly templatized as necessary.</p>
-<dl class="section return"><dt>Returns</dt><dd>the object name </dd></dl>
-
-<p>Implements <a class="el" href="structhce_1_1printable.html#ad9207aef2f99a56e57a28d3b31f4dd70">hce::printable</a>.</p>
 
 </div>
 </div>

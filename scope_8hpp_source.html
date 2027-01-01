@@ -114,8 +114,8 @@ $(function() {
 </div>
 <div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span> </div>
 <div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <a class="code hl_function" href="structhce_1_1scope.html#aa3597b74290e89aae2a41a01542b8658">scope</a>(<a class="code hl_struct" href="structhce_1_1scope.html">scope</a>&amp;&amp; rhs) :</div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>        root_ch_(std::move(rhs.root_ch_)),</div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>        root_awt_(std::move(rhs.root_awt_))</div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>        root_ch_(<a class="code hl_namespace" href="namespacestd.html">std</a>::move(rhs.root_ch_)),</div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>        root_awt_(<a class="code hl_namespace" href="namespacestd.html">std</a>::move(rhs.root_awt_))</div>
 <div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>    {</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>        HCE_MED_CONSTRUCTOR(rhs);</div>
 <div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    }</div>
@@ -210,9 +210,10 @@ $(function() {
 </div>
 <div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span> </div>
 <div class="line"><a id="l00159" name="l00159"></a><span class="lineno">  159</span>}</div>
+<div class="ttc" id="anamespacestd_html"><div class="ttname"><a href="namespacestd.html">std</a></div><div class="ttdoc">provide limited printing to support to ensure object is non-virtual</div><div class="ttdef"><b>Definition</b> awaitable.hpp:600</div></div>
 <div class="ttc" id="astructhce_1_1awaitable_html_aa56976ac66a3a86d605e38948e44bc53"><div class="ttname"><a href="structhce_1_1awaitable.html#aa56976ac66a3a86d605e38948e44bc53">hce::awaitable::release</a></div><div class="ttdeci">interface * release()</div><div class="ttdoc">release control of the underlying implementation pointer</div></div>
-<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:462</div></div>
-<div class="ttc" id="astructhce_1_1channel_1_1unlimited_html"><div class="ttname"><a href="structhce_1_1channel_1_1unlimited.html">hce::channel::unlimited</a></div><div class="ttdoc">unlimited interface implementation</div><div class="ttdef"><b>Definition</b> unlimited.hpp:28</div></div>
+<div class="ttc" id="astructhce_1_1awt_html"><div class="ttname"><a href="structhce_1_1awt.html">hce::awt</a></div><div class="ttdoc">typed awaitable used by this library</div><div class="ttdef"><b>Definition</b> awaitable.hpp:483</div></div>
+<div class="ttc" id="astructhce_1_1channel_1_1unlimited_html"><div class="ttname"><a href="structhce_1_1channel_1_1unlimited.html">hce::channel::unlimited</a></div><div class="ttdoc">unlimited interface implementation</div><div class="ttdef"><b>Definition</b> unlimited.hpp:27</div></div>
 <div class="ttc" id="astructhce_1_1printable_html"><div class="ttname"><a href="structhce_1_1printable.html">hce::printable</a></div><div class="ttdef"><b>Definition</b> printable.hpp:17</div></div>
 <div class="ttc" id="astructhce_1_1scope_html"><div class="ttname"><a href="structhce_1_1scope.html">hce::scope</a></div><div class="ttdoc">awaitable synchronization object capable of awaiting zero or more awaitables</div><div class="ttdef"><b>Definition</b> scope.hpp:42</div></div>
 <div class="ttc" id="astructhce_1_1scope_html_a1a11d6f33d3d83def7ce9f9dac47318e"><div class="ttname"><a href="structhce_1_1scope.html#a1a11d6f33d3d83def7ce9f9dac47318e">hce::scope::name</a></div><div class="ttdeci">std::string name() const</div><div class="ttdef"><b>Definition</b> scope.hpp:85</div></div>

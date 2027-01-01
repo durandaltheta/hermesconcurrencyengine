@@ -1,3 +1,7 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$structhce_1_1awaitable_1_1await.html" title=" " alt="" coords="5,5,166,33"/>
+<area shape="rect" id="Node000000" href="$structhce_1_1awaitable.html" title="complex awaitables inherit shared functionality defined here" alt="" coords="5,32,122,60"/>
+<area shape="rect" id="Node000001" href="$structhce_1_1awt_3_01void_01_4.html" title="partial template specialization for awaitable with no return value" alt="" coords="170,5,304,33"/>
+<area shape="poly" id="edge1_Node000000_Node000001" title=" " alt="" coords="136,32,172,29,167,30,138,37"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1awt.html" title="typed awaitable used by this library" alt="" coords="180,57,294,85"/>
+<area shape="poly" id="edge2_Node000000_Node000002" title=" " alt="" coords="137,54,182,63,177,63,137,59"/>
 </map>

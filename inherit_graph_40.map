@@ -1,3 +1,7 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$structhce_1_1lifecycle_1_1config_1_1network.html" title=" " alt="" coords="5,5,160,50"/>
+<area shape="rect" id="Node000000" href="$structhce_1_1intrusive_1_1base__node.html" title=" " alt="" coords="5,40,154,85"/>
+<area shape="rect" id="Node000001" href="$structhce_1_1intrusive_1_1node.html" title=" " alt="" coords="207,5,356,50"/>
+<area shape="poly" id="edge42_Node000000_Node000001" title=" " alt="" coords="168,44,209,40,204,41,170,50"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1intrusive_1_1node.html" title="an intrusive node" alt="" coords="202,75,362,119"/>
+<area shape="poly" id="edge43_Node000000_Node000002" title=" " alt="" coords="169,75,204,83,199,83,169,80"/>
 </map>

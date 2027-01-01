@@ -20,7 +20,7 @@ var searchData=
   ['to_5fdestination_17',['to_destination',['../structhce_1_1awaitable_1_1interface.html#aa919da40d7ec49f16350dba9fba1d83b',1,'hce::awaitable::interface']]],
   ['to_5fdestination_5fdefault_18',['to_destination_default',['../structhce_1_1awaitable_1_1interface.html#aa210c56c026e87919ef5299ba7854389',1,'hce::awaitable::interface']]],
   ['to_5fdestination_5ff_19',['to_destination_f',['../structhce_1_1awaitable_1_1interface.html#aea0b1f25ee694ce378d223a5854cd8d0',1,'hce::awaitable::interface']]],
-  ['to_5fstring_20',['to_string',['../structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba',1,'hce::printable']]],
+  ['to_5fstring_20',['to_string',['../structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba',1,'hce::printable::to_string()'],['../namespacestd.html#ac2fec682487de5d689589c1d25121302',1,'std::to_string()']]],
   ['transfer_21',['transfer',['../structhce_1_1channel_1_1detail_1_1transfer.html',1,'hce::channel::detail::transfer'],['../structhce_1_1transfer.html',1,'hce::transfer&lt; T, LOCK &gt;']]],
   ['transmittion_22',['Network, Shared Memory and Data Transmittion',['../index.html#autotoc_md26',1,'']]],
   ['try_5facquire_23',['try_acquire',['../structhce_1_1counting__semaphore.html#afc51bfcb16a8d6e2d06f131935c85874',1,'hce::counting_semaphore']]],

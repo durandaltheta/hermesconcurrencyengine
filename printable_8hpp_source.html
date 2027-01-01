@@ -108,22 +108,28 @@ $(function() {
 <div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span> </div>
 <div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>} <span class="comment">// hce</span></div>
 <div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span> </div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="keyword">namespace </span>std {</div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span><span class="keyword">namespace </span><a class="code hl_namespace" href="namespacestd.html">std</a> {</div>
 <div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span></div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span><span class="keyword">inline</span> std::string to_string(<span class="keyword">const</span> hce::printable&amp; p) { <span class="keywordflow">return</span> p.<a class="code hl_function" href="structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba">to_string</a>(); }</div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno"><a class="line" href="namespacestd.html#ac2fec682487de5d689589c1d25121302">   47</a></span><span class="keyword">inline</span> std::string <a class="code hl_function" href="namespacestd.html#ac2fec682487de5d689589c1d25121302">to_string</a>(<span class="keyword">const</span> <a class="code hl_struct" href="structhce_1_1printable.html">hce::printable</a>&amp; p) { <span class="keywordflow">return</span> p.<a class="code hl_function" href="structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba">to_string</a>(); }</div>
 <div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span></div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span><span class="keyword">inline</span> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, <span class="keyword">const</span> hce::printable&amp; p) {</div>
+<div class="foldopen" id="foldopen00053" data-start="{" data-end="}">
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno"><a class="line" href="namespacestd.html#a339042b72d916e6cf83a9290f99d0bfd">   53</a></span><span class="keyword">inline</span> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, <span class="keyword">const</span> <a class="code hl_struct" href="structhce_1_1printable.html">hce::printable</a>&amp; p) {</div>
 <div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    out &lt;&lt; p.<a class="code hl_function" href="structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba">to_string</a>();</div>
 <div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    <span class="keywordflow">return</span> out;</div>
 <div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>}</div>
+</div>
 <div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span></div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span><span class="keyword">inline</span> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, <span class="keyword">const</span> hce::printable* p) {</div>
+<div class="foldopen" id="foldopen00062" data-start="{" data-end="}">
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno"><a class="line" href="namespacestd.html#ac63bd51169abd9844f746d2e652e8874">   62</a></span><span class="keyword">inline</span> std::ostream&amp; operator&lt;&lt;(std::ostream&amp; out, <span class="keyword">const</span> <a class="code hl_struct" href="structhce_1_1printable.html">hce::printable</a>* p) {</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>    <span class="keywordflow">if</span>(p) { out &lt;&lt; *p; } </div>
 <div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="keywordflow">else</span> { out &lt;&lt; <span class="stringliteral">&quot;hce::printable@nullptr&quot;</span>; }</div>
 <div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>    <span class="keywordflow">return</span> out;</div>
 <div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>} </div>
+</div>
 <div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span> </div>
 <div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>} <span class="comment">// std</span></div>
+<div class="ttc" id="anamespacestd_html"><div class="ttname"><a href="namespacestd.html">std</a></div><div class="ttdoc">provide limited printing to support to ensure object is non-virtual</div><div class="ttdef"><b>Definition</b> awaitable.hpp:600</div></div>
+<div class="ttc" id="anamespacestd_html_ac2fec682487de5d689589c1d25121302"><div class="ttname"><a href="namespacestd.html#ac2fec682487de5d689589c1d25121302">std::to_string</a></div><div class="ttdeci">std::string to_string(const hce::printable &amp;p)</div><div class="ttdoc">std:: printable string conversion</div><div class="ttdef"><b>Definition</b> printable.hpp:47</div></div>
 <div class="ttc" id="astructhce_1_1printable_html"><div class="ttname"><a href="structhce_1_1printable.html">hce::printable</a></div><div class="ttdef"><b>Definition</b> printable.hpp:17</div></div>
 <div class="ttc" id="astructhce_1_1printable_html_a2f90061cbc21efb9d11135164a3f1b07"><div class="ttname"><a href="structhce_1_1printable.html#a2f90061cbc21efb9d11135164a3f1b07">hce::printable::content</a></div><div class="ttdeci">virtual std::string content() const</div><div class="ttdoc">string with optional content of this object</div><div class="ttdef"><b>Definition</b> printable.hpp:33</div></div>
 <div class="ttc" id="astructhce_1_1printable_html_a7d92a8b41b7a38dbaedcbdb5aec81aba"><div class="ttname"><a href="structhce_1_1printable.html#a7d92a8b41b7a38dbaedcbdb5aec81aba">hce::printable::to_string</a></div><div class="ttdeci">std::string to_string() const</div><div class="ttdoc">string conversion</div></div>
