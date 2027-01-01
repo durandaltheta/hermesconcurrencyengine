@@ -77,10 +77,11 @@ struct connection : transmit::connection {
     static std::string info_name();
     std::string name() const override;
 
-    /**
-     @brief Configure the connection
-     */
+    /// configure the connection
     void configure(const config& cfg);
+
+    /// return the configuration
+    const config& get_config();
 
     hce::awt<std::error_code> send(std::span<const std::byte>) override;
     hce::awt<std::error_code> send_all(std::span<const std::byte>) override;

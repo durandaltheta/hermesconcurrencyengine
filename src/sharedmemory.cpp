@@ -1291,6 +1291,10 @@ void connection::configure(const connection::config& cfg) {
     cfg_ = cfg;
 }
 
+const connection::config& connection::get_config() {
+    return cfg_;
+}
+
 hce::awt<std::error_code>
 connection::send(std::span<const std::byte> data) {
     return hce::schedule(write_co(st_, cfg_, data, false));
