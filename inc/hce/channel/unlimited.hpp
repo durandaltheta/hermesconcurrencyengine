@@ -347,6 +347,17 @@ private:
                 : cancellable_base(p.lk_, a), parent_(p), destination(dest)
             {
                 this->set_on_ready(&cancellable_recv::on_ready_impl);
+                this->set_on_resume(&cancellable_recv::on_resume_impl);
+            }
+
+            static void on_resume_impl(void* v, void* m) {
+                auto self = (cancellable_recv*)v;
+                if(m) [[likely]] {
+                    static_cast<detail::transfer*>(m)->send(self->destination);
+                    self->result_ = channel::result::success;
+                } else {
+                    self->result_ = channel::result::failure;
+                }
             }
 
             static bool on_ready_impl(void* v) {

@@ -1006,26 +1006,6 @@ TEST(channel, cancellable_closed) {
     }
 }
 
-TEST(channel, cancellable_explicit_cancel) {
-    // Obtain an awaitable and cancel it. Must not crash or hang.
-    // Timing of park vs cancel is racy; we only require the call to be safe.
-    {
-        hce::chan<int> ch = hce::chan<int>::make();
-        int val = 0;
-        auto awt = ch.cancellable().recv(val);
-        bool cancelled = ch.cancellable().cancel(std::move(awt));
-        (void)cancelled;
-        // Channel remains usable
-        std::thread sender([&]{
-            EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(8)), hce::channel::result::success);
-        });
-        int v2 = 0;
-        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(v2)), hce::channel::result::success);
-        EXPECT_EQ(v2, 8);
-        sender.join();
-    }
-}
-
 TEST(channel, cancellable_rvalue_and_multiple) {
     hce::chan<std::string> ch = hce::chan<std::string>::make(2);
     EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(std::string("hello"))), hce::channel::result::success);

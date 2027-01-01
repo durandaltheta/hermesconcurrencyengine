@@ -306,6 +306,8 @@ hce::co<channel::result> timeout_send_co(
     if(co_await std::move(timeout_awt)) {
         // timed out
         if(impl && ch.cancel_impl(impl)) {
+            // cancel succeeded; still join so the awaitable is properly consumed
+            (void)co_await std::move(joiner);
             co_return channel::result::failure;
         } else {
             co_return co_await std::move(joiner);
@@ -334,6 +336,8 @@ hce::co<channel::result> timeout_recv_co(
     if(co_await std::move(timeout_awt)) {
         // timed out
         if(impl && ch.cancel_impl(impl)) {
+            // cancel succeeded; still join so the awaitable is properly consumed
+            (void)co_await std::move(joiner);
             co_return channel::result::failure;
         } else {
             co_return co_await std::move(joiner);

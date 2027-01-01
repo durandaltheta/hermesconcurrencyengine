@@ -363,6 +363,18 @@ private:
                 : cancellable_base(p.lk_, true, a), parent_(p), tx(tx)
             {
                 this->set_on_ready(&cancellable_send::on_ready_impl);
+                this->set_on_resume(&cancellable_send::on_resume_impl);
+            }
+
+            static void on_resume_impl(void* v, void* m) {
+                auto self = (cancellable_send*)v;
+                if(m) [[likely]] {
+                    // m is the destination pointer from the matching recv
+                    self->tx.send(static_cast<T*>(m));
+                    self->result_ = channel::result::success;
+                } else {
+                    self->result_ = channel::result::failure;
+                }
             }
 
             static bool on_ready_impl(void* v) {
@@ -404,6 +416,18 @@ private:
                 : cancellable_base(p.lk_, false, a), parent_(p), destination(dest)
             {
                 this->set_on_ready(&cancellable_recv::on_ready_impl);
+                this->set_on_resume(&cancellable_recv::on_resume_impl);
+            }
+
+            static void on_resume_impl(void* v, void* m) {
+                auto self = (cancellable_recv*)v;
+                if(m) [[likely]] {
+                    // m is the transfer from the matching send
+                    static_cast<detail::transfer*>(m)->send(self->destination);
+                    self->result_ = channel::result::success;
+                } else {
+                    self->result_ = channel::result::failure;
+                }
             }
 
             static bool on_ready_impl(void* v) {
