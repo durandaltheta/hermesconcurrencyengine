@@ -299,7 +299,7 @@ hce::co<channel::result> timeout_send_co(
     auto timeout_awt = hce::timer::start(sid, dur);
 
     auto op_awt = ch.send(std::forward<U>(value), acq);
-    auto* impl = op_awt ? &op_awt.implementation() : nullptr;
+    auto* impl = &op_awt.implementation();
 
     auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
@@ -327,7 +327,7 @@ hce::co<channel::result> timeout_recv_co(
     auto timeout_awt = hce::timer::start(sid, dur);
 
     auto op_awt = ch.recv(value, acq);
-    auto* impl = op_awt ? &op_awt.implementation() : nullptr;
+    auto* impl = &op_awt.implementation();
 
     auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
