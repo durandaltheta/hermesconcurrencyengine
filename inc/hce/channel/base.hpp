@@ -17,6 +17,7 @@
 #include "hce/intrusive_list.hpp"
 #include "hce/circular_buffer.hpp"
 #include "hce/scheduler.hpp"
+#include "hce/chrono.hpp"
 
 namespace hce {
 namespace channel {
@@ -171,25 +172,85 @@ struct interface : printable {
         cancellable_t& operator=(const cancellable_t&) = delete;
         cancellable_t& operator=(cancellable_t&&) = delete;
 
-        /// return an awaitable for a cancellable send 
-        virtual hce::awt<channel::result> send(const T& t, const acquire& a) = 0;
+        /**
+         @brief a cancellable lvalue send 
 
-        hce::awt<channel::result> send(const T& t) { 
-            return send(t, acquire{}); 
+         @param t the value to send
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @param a an acquire operation
+         @return an awaitable for a cancellable send 
+         */
+        virtual hce::awt<channel::result> send(
+                const T& t, 
+                const hce::chrono::duration& timeout,
+                const acquire& a) = 0;
+
+        /**
+         @brief a cancellable lvalue send 
+
+         @param t the value to send
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @return an awaitable for a cancellable send 
+         */
+        hce::awt<channel::result> send(
+                const T& t, 
+                const hce::chrono::duration timeout = {}) 
+        { 
+            return send(t, timeout, acquire{}); 
         }
 
-        /// return an awaitable for a cancellable send 
-        virtual hce::awt<channel::result> send(T&& t, const acquire& a) = 0;
+        /**
+         @brief a cancellable rvalue send 
 
-        hce::awt<channel::result> send(T&& t) { 
-            return send(std::move(t), acquire{}); 
+         @param t the value to send
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @param a an acquire operation
+         @return an awaitable for a cancellable send 
+         */
+        virtual hce::awt<channel::result> send(
+                T&& t, 
+                const hce::chrono::duration& timeout,
+                const acquire& a) = 0;
+
+        /**
+         @brief a cancellable rvalue send 
+
+         @param t the value to send
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @return an awaitable for a cancellable send 
+         */
+        hce::awt<channel::result> send(
+                T&& t,
+                const hce::chrono::duration timeout = {}) 
+        { 
+            return send(std::move(t), timeout, acquire{}); 
         }
 
-        /// return an awaitable for a cancellable recv
-        virtual hce::awt<channel::result> recv(T& t, const acquire& a) = 0;
+        /**
+         @brief a cancellable rvalue recv
 
-        hce::awt<channel::result> recv(T& t) { 
-            return recv(t, acquire{}); 
+         @param t the value to recv
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @param a an acquire operation
+         @return an awaitable for a cancellable recv
+         */
+        virtual hce::awt<channel::result> recv(
+                T& t, 
+                const hce::chrono::duration& timeout,
+                const acquire& a) = 0;
+
+        /**
+         @brief a cancellable rvalue recv
+
+         @param t the value to recv
+         @param timeout the optional timeout (if the default duration, no timer will start)
+         @return an awaitable for a cancellable recv
+         */
+        hce::awt<channel::result> recv(
+                T& t,
+                const hce::chrono::duration timeout = {}) 
+        {
+            return recv(t, timeout, acquire{}); 
         }
 
         /// cancel the cancellable awaitable
