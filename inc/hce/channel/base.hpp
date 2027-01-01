@@ -86,7 +86,8 @@ struct acquireable {
 
     /**
      Must be called outside the lock. If this returns true, the resume can 
-     continue else the awaitable must be thrown out and a new one acquired.
+     continue else the awaitable must be thrown out (not destroyed!) and a new 
+     one acquired.
 
      @return true if a cancellable node was successfully acquired, else false 
      */
