@@ -699,7 +699,7 @@ See the networking header [inc/hce/network.hpp](inc/hce/network.hpp);
 
 Worker thread count is controlled by `hce::config::network::thread_count()`. A value of `0` defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity. On the WASM/Emscripten backend the IO path is single-threaded regardless of the configured count.
 
-The `hce::network` service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in [inc/hce/interprocess.hpp](inc/hce/interprocess.hpp).
+The `hce::network` service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in [inc/hce/sharedmemory.hpp](inc/hce/sharedmemory.hpp).
 
 [See the data transmission primer for more information and examples of networking and interprocess shared memory communication](transmit.md).
 
