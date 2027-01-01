@@ -253,8 +253,11 @@ struct interface : printable {
             return recv(t, timeout, acquire{}); 
         }
 
-        /// cancel the cancellable awaitable
-        virtual void cancel(hce::awt<channel::result> awt) = 0;
+        /**
+         @brief cancel the cancellable awaitable 
+         @return true on success, false on failure 
+         */
+        virtual bool cancel(hce::awt<channel::result> awt) = 0;
     };
 
     virtual cancellable_t& cancellable() = 0;
