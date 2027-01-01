@@ -25,8 +25,24 @@ namespace sharedmemory {
 struct connection;
 
 struct config {
+    struct connection {
+        /**
+         The number of hce::yield attempts before blocking. The higher this 
+         number the more reliable rapid communication can happen between two 
+         processes by repeatedly attempting to finish a send/recv instead of 
+         blocking. However, the higher this number the higher coroutine churn, 
+         potentially wasting CPU.
+
+         This is a configurable trade-off left to the user's needs.
+         */
+        size_t spin = 16; 
+    };
+
     /// the maximum size of data used in the byte ring for transmission
     size_t ring_bytes = 1u << 20; // each direction, rounded up to 2^n
+
+    /// connection configuration
+    connection conn;
 };
 
 /**
@@ -50,25 +66,12 @@ host(network::connection tcp, sharedmemory::config cfg = {});
  @param tcp a tcp connection with some host
  */
 hce::co<hce::expected<sharedmemory::connection, std::error_code>>
-join(network::connection tcp);
+join(network::connection tcp, sharedmemory::config::connection cfg = {});
 
 /**
  @brief a shared memory interprocess connection
  */
 struct connection : transmit::connection {
-    struct config {
-        /**
-         The number of hce::yield attempts before blocking. The higher this 
-         number the more reliable rapid communication can happen between two 
-         processes by repeatedly attempting to finish a send/recv instead of 
-         blocking. However, the higher this number the higher coroutine churn, 
-         potentially wasting CPU.
-
-         This is a configurable trade-off left to the user's needs.
-         */
-        int spin = 16; 
-    };
-
     connection() = default;
     connection(connection&&) noexcept;
     connection& operator=(connection&&) noexcept;
@@ -76,12 +79,6 @@ struct connection : transmit::connection {
 
     static std::string info_name();
     std::string name() const override;
-
-    /// configure the connection
-    void configure(const config& cfg);
-
-    /// return the configuration
-    const config& get_config();
 
     hce::awt<std::error_code> send(std::span<const std::byte>) override;
     hce::awt<std::error_code> send_all(std::span<const std::byte>) override;
@@ -101,19 +98,16 @@ private:
 
     hce::co<std::error_code> write_co(
             std::shared_ptr<state> st_,
-            const config&,
             std::span<const std::byte> data,
             bool all);
 
     hce::co<hce::expected<size_t, std::error_code>> read_co(
             std::shared_ptr<state> st_,
-            const config&,
             std::span<std::byte> data,
             bool all);
 
     explicit connection(std::shared_ptr<state> st);
     std::shared_ptr<state> st_;
-    config cfg_;
 
     friend hce::co<hce::expected<connection, std::error_code>>
     host(network::connection tcp, sharedmemory::config cfg);

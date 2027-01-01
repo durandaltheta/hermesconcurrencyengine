@@ -595,6 +595,7 @@ namespace hce {
 namespace sharedmemory {
 
 struct connection::state {
+    unsigned int spin = 0;
     network::connection tcp;
     segment seg;
     map_header* hdr = nullptr;
@@ -1143,15 +1144,13 @@ connection::connection(std::shared_ptr<state> st) :
 { }
 
 connection::connection(connection&& o) noexcept :
-    st_(std::move(o.st_)),
-    cfg_(o.cfg_)
+    st_(std::move(o.st_))
 { }
 
 connection& connection::operator=(connection&& o) noexcept {
     if(this != &o) {
         close();
         st_ = std::move(o.st_);
-        cfg_ = o.cfg_;
     }
 
     return *this;
@@ -1243,14 +1242,13 @@ void connection::close() {
 
 hce::co<std::error_code> hce::sharedmemory::connection::write_co(
         std::shared_ptr<hce::sharedmemory::connection::state> st_,
-        const config& cfg,
         std::span<const std::byte> data,
         bool all)
 {
     connection::write_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<cfg.spin; ++i) {
+    for(size_t i = 0; i<st_->spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1267,14 +1265,13 @@ hce::co<std::error_code> hce::sharedmemory::connection::write_co(
 
 hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::read_co(
         std::shared_ptr<hce::sharedmemory::connection::state> st_,
-        const config& cfg,
         std::span<std::byte> data,
         bool all)
 {
     connection::read_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<cfg.spin; ++i) {
+    for(size_t i = 0; i<st_->spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1289,32 +1286,24 @@ hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::r
     co_return op.result;
 }
 
-void connection::configure(const connection::config& cfg) {
-    cfg_ = cfg;
-}
-
-const connection::config& connection::get_config() {
-    return cfg_;
-}
-
 hce::awt<std::error_code>
 connection::send(std::span<const std::byte> data) {
-    return hce::schedule(write_co(st_, cfg_, data, false));
+    return hce::schedule(write_co(st_, data, false));
 }
 
 hce::awt<std::error_code>
 connection::send_all(std::span<const std::byte> data) {
-    return hce::schedule(write_co(st_, cfg_, data, true));
+    return hce::schedule(write_co(st_, data, true));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv(std::span<std::byte> data) {
-    return hce::schedule(read_co(st_, cfg_, data, false));
+    return hce::schedule(read_co(st_, data, false));
 }
 
 hce::awt<hce::expected<size_t, std::error_code>>
 connection::recv_all(std::span<std::byte> data) {
-    return hce::schedule(read_co(st_, cfg_, data, true));
+    return hce::schedule(read_co(st_, data, true));
 }
 
 hce::co<hce::expected<connection, std::error_code>>
@@ -1367,6 +1356,7 @@ host(network::connection tcp, sharedmemory::config cfg) {
 
     seg.unlink_name();
     auto st = std::make_shared<connection::state>();
+    st->spin = cfg.conn.spin;
     st->tcp = std::move(tcp);
     st->seg = std::move(seg);
     st->host = true;
@@ -1382,7 +1372,7 @@ host(network::connection tcp, sharedmemory::config cfg) {
 }
 
 hce::co<hce::expected<connection, std::error_code>>
-join(network::connection tcp) {
+join(network::connection tcp, sharedmemory::config::connection cfg) {
     if(auto ec = ensure_stream(tcp)) {
         co_return hce::unexpected(ec);
     }
@@ -1422,7 +1412,8 @@ join(network::connection tcp) {
         co_return hce::unexpected(send_ec);
     }
 
-    auto st = std::make_shared<connection::state>();
+    auto st = std::make_shared<sharedmemory::connection::state>();
+    st->spin = cfg.spin;
     st->tcp = std::move(tcp);
     st->seg = std::move(seg);
     st->host = false;
