@@ -35,7 +35,7 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
-constexpr int k_spin = 128;
+constexpr int k_spin = 16384;
 
 struct map_header {
     uint32_t magic;
@@ -89,16 +89,14 @@ struct endpt {
 };
 
 long futex_wait(uint32_t* addr, uint32_t expect) {
-    // Short timeout so a lost wake (publisher poked before we parked)
-    // is recovered by the caller's recheck loop instead of hanging.
-    struct timespec ts;
-    ts.tv_sec = 0;
-    ts.tv_nsec = 1000 * 1000; // 1 ms
+    // No timeout. The seq protocol (load + FUTEX_WAIT + EAGAIN on mismatch)
+    // already recovers from lost wakes. A short timeout injected artificial
+    // latency into the comparison benchmarks.
     return ::syscall(SYS_futex,
                      addr,
                      FUTEX_WAIT,
                      expect,
-                     &ts,
+                     nullptr,
                      nullptr,
                      0);
 }
