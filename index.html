@@ -601,7 +601,7 @@ Network, Shared Memory and Data Transmittion</h1>
 <div class="ttc" id="astructhce_1_1service_html_a2e80ade14775d95280b6004a44cd81ce"><div class="ttname"><a href="structhce_1_1service.html#a2e80ade14775d95280b6004a44cd81ce">hce::service::get</a></div><div class="ttdeci">static IMPLEMENTATION &amp; get()</div><div class="ttdef"><b>Definition</b> service.hpp:36</div></div>
 </div><!-- fragment --><p>See the networking header <a href="inc/hce/network.hpp">inc/hce/network.hpp</a>;</p>
 <p>Worker thread count is controlled by <span class="tt">hce::config::network::thread_count()</span>. A value of <span class="tt">0</span> defaults to hardware concurrency. The backend assigns accepted/connected sockets to IO threads for affinity. On the WASM/Emscripten backend the IO path is single-threaded regardless of the configured count.</p>
-<p>The <span class="tt"><a class="el" href="structhce_1_1network.html" title="a tcp networking service">hce::network</a></span> service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in <a href="inc/hce/interprocess.hpp">inc/hce/interprocess.hpp</a>.</p>
+<p>The <span class="tt"><a class="el" href="structhce_1_1network.html" title="a tcp networking service">hce::network</a></span> service is also used when negotiating construction of shared memory interprocess connections. Shared memory communication is found in <a href="inc/hce/sharedmemory.hpp">inc/hce/sharedmemory.hpp</a>.</p>
 <p>See the data transmission primer for more information and examples of networking and interprocess shared memory communication.</p>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md27"></a>
 Modules</h1>
