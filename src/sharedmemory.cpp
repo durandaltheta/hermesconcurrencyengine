@@ -35,7 +35,6 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
-constexpr int k_spin = 16384;
 
 struct map_header {
     uint32_t magic;
@@ -892,16 +891,7 @@ struct connection::write_op :
     }
 
     static bool on_ready_impl(void* v) {
-        auto self = (connection::write_op*)v;
-        for(int i = 0; i < k_spin; ++i) {
-            if(self->try_progress()) {
-                return true;
-            }
-
-            hce::detail::cpu_pause();
-        }
-
-        return self->try_progress();
+        return ((connection::write_op*)v)->try_progress();
     }
 
     static void on_suspend_impl(void* v) {
@@ -1079,16 +1069,7 @@ struct connection::read_op :
     }
 
     static bool on_ready_impl(void* v) {
-        auto self = (connection::read_op*)v;
-        for(int i = 0; i < k_spin; ++i) {
-            if(self->try_progress()) {
-                return true;
-            }
-
-            hce::detail::cpu_pause();
-        }
-
-        return self->try_progress();
+        return ((connection::read_op*)v)->try_progress();
     }
 
     static void on_suspend_impl(void* v) {

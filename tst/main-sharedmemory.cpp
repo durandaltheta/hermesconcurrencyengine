@@ -11,6 +11,7 @@ int main(int argc, char** argv) {
 
     auto cfg = hce::lifecycle::config{};
     cfg.tp.count = 0;
+    cfg.blk.reusable_block_worker_cache_size = 4;
 
     auto lifecycle = hce::initialize(cfg);
 
