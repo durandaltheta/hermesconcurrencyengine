@@ -1143,13 +1143,15 @@ connection::connection(std::shared_ptr<state> st) :
 { }
 
 connection::connection(connection&& o) noexcept :
-    st_(std::move(o.st_))
+    st_(std::move(o.st_)),
+    cfg_(o.cfg_)
 { }
 
 connection& connection::operator=(connection&& o) noexcept {
     if(this != &o) {
         close();
         st_ = std::move(o.st_);
+        cfg_ = o.cfg_;
     }
 
     return *this;
