@@ -22,7 +22,7 @@ namespace channel {
 /// result of a channel try operation
 enum result {
     closed = 0, /// channel is closed
-    failure, /// channel operation failed
+    failure, /// channel operation failed (not available or cancelled)
     success /// channel operation success
 };
 
@@ -35,6 +35,18 @@ struct interface : printable {
 
     /// type_info of the implementation
     virtual const std::type_info& type_info() const = 0;
+
+    /// function which locks the channel that provided the function
+    typedef void(*lock_f)(hce::channel::interface&);
+
+    /// retrieve the lock function
+    virtual lock_f get_lock_impl() = 0;
+
+    /// function which unlocks the channel that provided the function
+    typedef void(*unlock_f)(hce::channel::interface&);
+
+    /// retrieve the unlock function
+    virtual unlock_f get_unlock_impl() = 0;
 
     /**
      @brief maximum capacity of stored value cache 
@@ -78,6 +90,29 @@ struct interface : printable {
      @return awaitable returning true a result 
      */
     virtual hce::yield<channel::result> try_recv(T& t) = 0;
+
+    /// interface for cancellable operations
+    struct cancellable_t {
+        cancellable_t(const cancellable_t&) = delete;
+        cancellable_t(cancellable_t&&) = delete;
+        virtual ~cancellable_t();
+        cancellable_t& operator=(const cancellable_t&) = delete;
+        cancellable_t& operator=(cancellable_t&&) = delete;
+
+        /// return an awaitable for a cancellable send 
+        virtual hce::awt<channel::result> send(const T& t) = 0;
+
+        /// return an awaitable for a cancellable send 
+        virtual hce::awt<channel::result> send(T&& t) = 0;
+
+        /// return an awaitable for a cancellable recv
+        virtual hce::awt<channel::result> recv(T& t) = 0;
+
+        /// cancel the cancellable awaitable
+        virtual void cancel(hce::awt<channel::result> awt) = 0;
+    };
+
+    virtual cancellable_t& cancellable() = 0;
 };
 
 namespace detail {
