@@ -72,12 +72,12 @@ struct acquire {
     void* arg = nullptr; /// the acquire function argument
 };
 
-/// object for channel awaitables to inherit 
+/// mixin for channel awaitables that need an acquire hook
 template <typename INTERFACE>
-struct acquireable {
+struct acquireable : public INTERFACE {
     template <typename... As>
     acquireable(
-            acquire& a,
+            const acquire& a,
             As&&... as) : 
         INTERFACE(std::forward<As>(as)...) 
     { 

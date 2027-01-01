@@ -298,25 +298,21 @@ private:
             }
         }
 
-    private:
-        struct cancellable_base : public hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>> {
+    public:
+        struct cancellable_base : public acquireable<
+            hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>> {
             cancellable_base(LOCK& lk, bool send, const acquire& a)
-                : hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>(
+                : acquireable<
+                    hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>>(
+                    a,
                     lk,
                     hce::awaitable::await::policy::defer,
                     hce::awaitable::resume::policy::no_lock),
-                  is_send(send),
-                  acq_(a)
+                  is_send(send)
             {
                 this->set_on_resume(&cancellable_base::on_resume_impl);
                 this->set_get_result(&cancellable_base::get_result_impl);
                 this->set_on_destroy(*this);
-                this->set_acquire(&cancellable_base::acquire_impl);
-            }
-
-            static bool acquire_impl(void* v) {
-                auto self = (cancellable_base*)v;
-                return self->acq_.f(self->acq_.arg);
             }
 
             static void on_resume_impl(void* v, void* m) {
@@ -331,7 +327,6 @@ private:
             parked_cancellable_node node;
             bool is_send;
             channel::result result_ = channel::result::failure;
-            acquire acq_;
         };
 
         struct cancellable_send : public cancellable_base {

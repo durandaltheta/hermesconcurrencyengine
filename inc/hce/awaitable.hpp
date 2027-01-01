@@ -278,21 +278,6 @@ struct awaitable {
         static void on_resume_default(void*, void*);
 
         /**
-         @brief optional acquire hook for cancellable operations
-
-         Called by a channel outside its lock when a cancellable waiter is
-         selected. Default returns true. The channel re-locks after this
-         returns.
-         */
-        typedef bool(*acquire_f)(void*);
-
-        bool acquire() { return acquire_(this); }
-
-        void set_acquire(acquire_f f) { acquire_ = f; }
-
-        static bool acquire_default(void*) { return true; }
-
-        /**
          @brief set the awaitable as detached 
 
          Orphan this awaitable to the scheduler returned by 
@@ -318,7 +303,6 @@ struct awaitable {
         on_suspend_f on_suspend_ = &on_suspend_default;
         on_ready_f on_ready_ = &on_ready_default;
         on_resume_f on_resume_ = &on_resume_default;
-        acquire_f acquire_ = &acquire_default;
         to_destination_f to_destination_ = &to_destination_default;
         detail::coroutine::this_thread* tt_ = nullptr;
         std::coroutine_handle<> handle_;
