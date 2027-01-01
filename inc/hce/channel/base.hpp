@@ -6,6 +6,7 @@
 #include <atomic>
 #include <map>
 #include <optional>
+#include <cstdint>
 
 // local
 #include "hce/utility.hpp"
@@ -13,6 +14,7 @@
 #include "hce/printable.hpp"
 #include "hce/fatal.hpp"
 #include "hce/list.hpp"
+#include "hce/intrusive_list.hpp"
 #include "hce/circular_buffer.hpp"
 #include "hce/scheduler.hpp"
 
@@ -26,6 +28,26 @@ enum result {
     success /// channel operation success
 };
 
+using generation_t = std::uint64_t;
+
+/// true if a is strictly older than b
+/// works across wrap as long as no two *live* generations
+/// differ by >= 2^63 (true for any real workload)
+inline bool older(generation_t a, generation_t b) {
+    return static_cast<std::int64_t>(a - b) < 0;
+}
+
+/// node stored in the FIFO parked list (hook unused for non-cancellable ops)
+struct parked_node {
+    parked_node() = default;
+    parked_node(hce::awaitable::interface* a, generation_t g)
+        : awt(a), generation(g) {}
+
+    hce::awaitable::interface* awt = nullptr;
+    generation_t generation = 0;
+    hce::intrusive::hook hook; // unused in normal (non-cancellable) operations
+};
+
 /**
  @brief interface for coroutine-safe channel implementations
  */
@@ -37,13 +59,13 @@ struct interface : printable {
     virtual const std::type_info& type_info() const = 0;
 
     /// function which locks the channel that provided the function
-    typedef void(*lock_f)(hce::channel::interface&);
+    typedef void(*lock_f)(interface&);
 
     /// retrieve the lock function
     virtual lock_f get_lock_impl() = 0;
 
     /// function which unlocks the channel that provided the function
-    typedef void(*unlock_f)(hce::channel::interface&);
+    typedef void(*unlock_f)(interface&);
 
     /// retrieve the unlock function
     virtual unlock_f get_unlock_impl() = 0;
@@ -93,9 +115,10 @@ struct interface : printable {
 
     /// interface for cancellable operations
     struct cancellable_t {
+        cancellable_t() = default;
         cancellable_t(const cancellable_t&) = delete;
         cancellable_t(cancellable_t&&) = delete;
-        virtual ~cancellable_t();
+        virtual ~cancellable_t() = default;
         cancellable_t& operator=(const cancellable_t&) = delete;
         cancellable_t& operator=(cancellable_t&&) = delete;
 
@@ -116,6 +139,83 @@ struct interface : printable {
 };
 
 namespace detail {
+
+/**
+ @brief dual queue for parked awaitables
+
+ Non-cancellable operations are stored in the FIFO hce::list of parked_node.
+ Cancellable operations are stored via their hook in the intrusive list.
+ next() returns the oldest awaitable (by generation) or nullptr if both empty.
+ */
+template <typename ALLOCATOR>
+struct dual_queue {
+    using node = parked_node;
+
+    hce::list<node, ALLOCATOR> fifo;
+    hce::intrusive::list intrusive;
+    generation_t next_generation = 0;
+
+    dual_queue() = default;
+    explicit dual_queue(const ALLOCATOR& alloc) : fifo(alloc) {}
+
+    /// park a non-cancellable awaitable into the FIFO list
+    void park(hce::awaitable::interface* awt) {
+        fifo.emplace_back(awt, next_generation++);
+    }
+
+    /// park a cancellable awaitable (node must outlive the parking)
+    void park_cancellable(node& n, hce::awaitable::interface* awt) {
+        n.awt = awt;
+        n.generation = next_generation++;
+        n.hook.set_parent(&n);
+        intrusive.push_back(n.hook);
+    }
+
+    /// recover the node from an intrusive hook
+    static node* recover(hce::intrusive::hook& h) {
+        return static_cast<node*>(h.parent());
+    }
+
+    /// take the oldest awaitable, or nullptr if both queues are empty
+    hce::awaitable::interface* next() {
+        auto* i = intrusive.empty() ? nullptr : recover(*intrusive.begin());
+        // order of checks matter here, 99.9999% of the time i==nullptr
+        if(!i) [[likely]] { return take_fifo(); }
+        auto* f = fifo.empty() ? nullptr : &fifo.front();
+        if(!f) { return take_intrusive(); }
+        // oldest generation wins
+        if(older(f->generation, i->generation)) {
+            return take_fifo();
+        } else {
+            return take_intrusive();
+        }
+    }
+
+    /// drain all parked awaitables, calling fn(awt) for each
+    template <typename Fn>
+    void drain(Fn fn) {
+        while(auto* awt = next()) {
+            fn(awt);
+        }
+    }
+
+private:
+    hce::awaitable::interface* take_fifo() {
+        if(fifo.empty()) { return nullptr; }
+        auto* awt = fifo.front().awt;
+        fifo.pop();
+        return awt;
+    }
+
+    hce::awaitable::interface* take_intrusive() {
+        if(intrusive.empty()) { return nullptr; }
+        auto it = intrusive.begin();
+        auto* n = recover(*it);
+        intrusive.erase(it);
+        return n->awt;
+    }
+};
+
 
 template <typename T>
 inline void pointer_send(void* destination, void* source) {

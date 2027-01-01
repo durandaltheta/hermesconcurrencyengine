@@ -27,6 +27,10 @@ template <typename T, typename LOCK=hce::spinlock, typename ALLOCATOR=hce::pool_
 struct buffered : public interface<T> {
     typedef T value_type;
 
+    using lock_f = typename interface<T>::lock_f;
+    using unlock_f = typename interface<T>::unlock_f;
+    using cancellable_t = typename interface<T>::cancellable_t;
+
     buffered(int sz) : 
         buf_(sz ? (size_t)sz : (size_t)1),
         parked_send_(),
@@ -78,15 +82,12 @@ struct buffered : public interface<T> {
         if(!closed_flag_) [[unlikely]] {
             closed_flag_ = true;
 
-            while(parked_send_.size()) { 
-                parked_send_.front()->resume(nullptr); 
-                parked_send_.pop();
-            }
-
-            while(parked_recv_.size()) { 
-                parked_recv_.front()->resume(nullptr); 
-                parked_recv_.pop();
-            }
+            parked_send_.drain([](hce::awaitable::interface* awt) {
+                awt->resume(nullptr);
+            });
+            parked_recv_.drain([](hce::awaitable::interface* awt) {
+                awt->resume(nullptr);
+            });
         }
     }
 
@@ -129,14 +130,25 @@ struct buffered : public interface<T> {
             r = std::move(buf_.front());
             buf_.pop();
 
-            if(parked_send_.size()) [[unlikely]] {
-                parked_send_.front()->resume((void*)&buf_);
-                parked_send_.pop();
+            if(auto* awt = parked_send_.next()) [[unlikely]] {
+                awt->resume((void*)&buf_);
             }
 
             // return an awaitable which immediately returns true
             return { result::success }; 
         }
+    }
+
+    lock_f get_lock_impl() override {
+        return &buffered::lock_impl;
+    }
+
+    unlock_f get_unlock_impl() override {
+        return &buffered::unlock_impl;
+    }
+
+    cancellable_t& cancellable() override {
+        return cancellable_;
     }
 
 private:
@@ -163,16 +175,15 @@ private:
             if(self->parent_.closed_flag_) [[unlikely]] {
                 return false;
             } else if(self->parent_.buf_.full()) [[unlikely]] {
-                self->parent_.parked_send_.push_back(self);
+                self->parent_.parked_send_.park(self);
                 return false;
             } else [[likely]] {
                 self->tx.send(&(self->parent_.buf_));
                 self->success = true;
 
-                if(self->parent_.parked_recv_.size()) [[unlikely]] {
+                if(auto* awt = self->parent_.parked_recv_.next()) [[unlikely]] {
                     detail::transfer tx(detail::circular_buffer_recv<T>,&(self->parent_.buf_));
-                    self->parent_.parked_recv_.front()->resume((void*)&(tx));
-                    self->parent_.parked_recv_.pop();
+                    awt->resume((void*)&(tx));
                 }
 
                 return true;
@@ -205,7 +216,7 @@ private:
                 if(self->parent_.closed_flag_ ) [[unlikely]] {
                     return true;
                 } else [[likely]] {
-                    self->parent_.parked_recv_.push_back(self);
+                    self->parent_.parked_recv_.park(self);
                     return false;
                 }
             } else [[likely]] {
@@ -213,9 +224,8 @@ private:
                 tx.send(self->destination);
                 self->success = true;
 
-                if(self->parent_.parked_send_.size()) [[unlikely]] {
-                    self->parent_.parked_send_.front()->resume((void*)&(self->parent_.buf_));
-                    self->parent_.parked_send_.pop();
+                if(auto* awt = self->parent_.parked_send_.next()) [[unlikely]] {
+                    awt->resume((void*)&(self->parent_.buf_));
                 }
 
                 return true;
@@ -235,9 +245,8 @@ private:
         } else if(!buf_.full()) [[likely]] {
             buf_.push(std::forward<U>(s));
 
-            if(parked_recv_.size()) [[unlikely]] {
-                parked_recv_.front()->resume((void*)&buf_);
-                parked_recv_.pop();
+            if(auto* awt = parked_recv_.next()) [[unlikely]] {
+                awt->resume((void*)&buf_);
             }
 
             return { result::success }; 
@@ -246,11 +255,144 @@ private:
         }
     }
 
+    static void lock_impl(interface<T>& i) {
+        static_cast<buffered&>(i).lk_.lock();
+    }
+
+    static void unlock_impl(interface<T>& i) {
+        static_cast<buffered&>(i).lk_.unlock();
+    }
+
+    // cancellable operations (simplified; parks in intrusive list)
+    struct cancellable_impl : public cancellable_t {
+        explicit cancellable_impl(buffered& parent) : parent_(parent) {}
+
+        hce::awt<channel::result> send(const T& t) override {
+            return hce::awt<channel::result>(new cancellable_send(
+                parent_, detail::transfer(detail::circular_buffer_send<const T&>, (void*)&t)));
+        }
+
+        hce::awt<channel::result> send(T&& t) override {
+            return hce::awt<channel::result>(new cancellable_send(
+                parent_, detail::transfer(detail::circular_buffer_send<T&&>, (void*)&t)));
+        }
+
+        hce::awt<channel::result> recv(T& t) override {
+            return hce::awt<channel::result>(new cancellable_recv(parent_, &t));
+        }
+
+        void cancel(hce::awt<channel::result> awt) override {
+            std::lock_guard<LOCK> lk(parent_.lk_);
+            auto& impl = static_cast<cancellable_base&>(awt.implementation());
+            if(impl.node.hook.embedded()) {
+                if(impl.is_send) {
+                    parent_.parked_send_.intrusive.erase(impl.node.hook);
+                } else {
+                    parent_.parked_recv_.intrusive.erase(impl.node.hook);
+                }
+                impl.resume(nullptr);
+            }
+        }
+
+    private:
+        struct cancellable_base : public hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>> {
+            cancellable_base(LOCK& lk, bool send)
+                : hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>(
+                    lk,
+                    hce::awaitable::await::policy::defer,
+                    hce::awaitable::resume::policy::no_lock),
+                  is_send(send)
+            {
+                this->set_on_resume(&cancellable_base::on_resume_impl);
+                this->set_get_result(&cancellable_base::get_result_impl);
+                this->set_on_destroy(*this);
+            }
+
+            static void on_resume_impl(void* v, void* m) {
+                auto self = (cancellable_base*)v;
+                self->result_ = m ? channel::result::success : channel::result::failure;
+            }
+
+            static channel::result get_result_impl(void* v) {
+                return ((cancellable_base*)v)->result_;
+            }
+
+            parked_node node;
+            bool is_send;
+            channel::result result_ = channel::result::failure;
+        };
+
+        struct cancellable_send : public cancellable_base {
+            cancellable_send(buffered& p, detail::transfer tx)
+                : cancellable_base(p.lk_, true), parent_(p), tx(tx)
+            {
+                this->set_on_ready(&cancellable_send::on_ready_impl);
+            }
+
+            static bool on_ready_impl(void* v) {
+                auto self = (cancellable_send*)v;
+                if(self->parent_.closed_flag_) [[unlikely]] {
+                    self->result_ = channel::result::closed;
+                    return true;
+                } else if(self->parent_.buf_.full()) [[unlikely]] {
+                    self->parent_.parked_send_.park_cancellable(self->node, self);
+                    return false;
+                } else [[likely]] {
+                    self->tx.send(&(self->parent_.buf_));
+                    self->result_ = channel::result::success;
+                    if(auto* awt = self->parent_.parked_recv_.next()) {
+                        detail::transfer rtx(detail::circular_buffer_recv<T>, &(self->parent_.buf_));
+                        awt->resume((void*)&rtx);
+                    }
+                    return true;
+                }
+            }
+
+            buffered& parent_;
+            detail::transfer tx;
+        };
+
+        struct cancellable_recv : public cancellable_base {
+            cancellable_recv(buffered& p, void* dest)
+                : cancellable_base(p.lk_, false), parent_(p), destination(dest)
+            {
+                this->set_on_ready(&cancellable_recv::on_ready_impl);
+            }
+
+            static bool on_ready_impl(void* v) {
+                auto self = (cancellable_recv*)v;
+                if(self->parent_.buf_.empty()) [[unlikely]] {
+                    if(self->parent_.closed_flag_) [[unlikely]] {
+                        self->result_ = channel::result::closed;
+                        return true;
+                    } else [[likely]] {
+                        self->parent_.parked_recv_.park_cancellable(self->node, self);
+                        return false;
+                    }
+                } else [[likely]] {
+                    detail::transfer tx(detail::circular_buffer_recv<T>, &(self->parent_.buf_));
+                    tx.send(self->destination);
+                    self->result_ = channel::result::success;
+                    if(auto* awt = self->parent_.parked_send_.next()) {
+                        awt->resume((void*)&(self->parent_.buf_));
+                    }
+                    return true;
+                }
+            }
+
+            buffered& parent_;
+            void* destination;
+        };
+
+        buffered& parent_;
+    };
+
     mutable LOCK lk_;
     bool closed_flag_ = false;
     hce::circular_buffer<T> buf_;
-    hce::list<awt<bool>::interface*,ALLOCATOR> parked_send_;
-    hce::list<awt<bool>::interface*,ALLOCATOR> parked_recv_;
+    detail::dual_queue<ALLOCATOR> parked_send_;
+    detail::dual_queue<ALLOCATOR> parked_recv_;
+    cancellable_impl cancellable_{*this};
 };
 
 } // channel 

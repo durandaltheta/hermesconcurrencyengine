@@ -27,6 +27,10 @@ template <typename T, typename LOCK=hce::spinlock, typename ALLOCATOR=hce::pool_
 struct unlimited : public interface<T> {
     typedef T value_type;
 
+    using lock_f = typename interface<T>::lock_f;
+    using unlock_f = typename interface<T>::unlock_f;
+    using cancellable_t = typename interface<T>::cancellable_t;
+
     unlimited() { }
 
     unlimited(const ALLOCATOR& allocator) : 
@@ -72,10 +76,9 @@ struct unlimited : public interface<T> {
         if(!closed_flag_) [[unlikely]] {
             closed_flag_ = true;
 
-            while(parked_recv_.size()) { 
-                parked_recv_.front()->resume(nullptr); 
-                parked_recv_.pop();
-            }
+            parked_recv_.drain([](hce::awaitable::interface* awt) {
+                awt->resume(nullptr);
+            });
         }
     }
 
@@ -129,6 +132,18 @@ struct unlimited : public interface<T> {
         }
     }
 
+    lock_f get_lock_impl() override {
+        return &unlimited::lock_impl;
+    }
+
+    unlock_f get_unlock_impl() override {
+        return &unlimited::unlock_impl;
+    }
+
+    cancellable_t& cancellable() override {
+        return cancellable_;
+    }
+
 private:
     typedef unlimited<T,LOCK,ALLOCATOR> PARENT;
 
@@ -156,10 +171,9 @@ private:
                 self->tx.send(&(self->parent_.queue_));
                 self->success = true;
 
-                if(self->parent_.parked_recv_.size()) [[unlikely]] {
+                if(auto* awt = self->parent_.parked_recv_.next()) [[unlikely]] {
                     detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>,&(self->parent_.queue_));
-                    self->parent_.parked_recv_.front()->resume((void*)&tx);
-                    self->parent_.parked_recv_.pop();
+                    awt->resume((void*)&tx);
                 }
 
                 return true;
@@ -192,7 +206,7 @@ private:
                 if(self->parent_.closed_flag_ ) [[unlikely]] {
                     return true;
                 } else [[likely]] {
-                    self->parent_.parked_recv_.push_back(self);
+                    self->parent_.parked_recv_.park(self);
                     return false;
                 }
             } else [[likely]] {
@@ -216,10 +230,9 @@ private:
         } else [[likely]] {
             queue_.push_back(std::forward<U>(s));
 
-            if(parked_recv_.size()) [[unlikely]] {
+            if(auto* awt = parked_recv_.next()) [[unlikely]] {
                 detail::transfer tx(&detail::list_recv<T,hce::list<T,ALLOCATOR>>, &queue_);
-                parked_recv_.front()->resume((void*)&tx);
-                parked_recv_.pop();
+                awt->resume((void*)&tx);
             }
 
             // return an awaitable which immediately returns true
@@ -227,12 +240,134 @@ private:
         } 
     }
 
+    static void lock_impl(interface<T>& i) {
+        static_cast<unlimited&>(i).lk_.lock();
+    }
+
+    static void unlock_impl(interface<T>& i) {
+        static_cast<unlimited&>(i).lk_.unlock();
+    }
+
+    struct cancellable_impl : public cancellable_t {
+        explicit cancellable_impl(unlimited& parent) : parent_(parent) {}
+
+        hce::awt<channel::result> send(const T& t) override {
+            return hce::awt<channel::result>(new cancellable_send(
+                parent_, detail::transfer(detail::list_send<const T&, hce::list<T,ALLOCATOR>>, (void*)&t)));
+        }
+
+        hce::awt<channel::result> send(T&& t) override {
+            return hce::awt<channel::result>(new cancellable_send(
+                parent_, detail::transfer(detail::list_send<T&&, hce::list<T,ALLOCATOR>>, (void*)&t)));
+        }
+
+        hce::awt<channel::result> recv(T& t) override {
+            return hce::awt<channel::result>(new cancellable_recv(parent_, &t));
+        }
+
+        void cancel(hce::awt<channel::result> awt) override {
+            std::lock_guard<LOCK> lk(parent_.lk_);
+            auto& impl = static_cast<cancellable_base&>(awt.implementation());
+            if(impl.node.hook.embedded()) {
+                // only recv can be parked
+                parent_.parked_recv_.intrusive.erase(impl.node.hook);
+                impl.resume(nullptr);
+            }
+        }
+
+    private:
+        struct cancellable_base : public hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>> {
+            cancellable_base(LOCK& lk)
+                : hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>(
+                    lk,
+                    hce::awaitable::await::policy::defer,
+                    hce::awaitable::resume::policy::no_lock)
+            {
+                this->set_on_resume(&cancellable_base::on_resume_impl);
+                this->set_get_result(&cancellable_base::get_result_impl);
+                this->set_on_destroy(*this);
+            }
+
+            static void on_resume_impl(void* v, void* m) {
+                auto self = (cancellable_base*)v;
+                self->result_ = m ? channel::result::success : channel::result::failure;
+            }
+
+            static channel::result get_result_impl(void* v) {
+                return ((cancellable_base*)v)->result_;
+            }
+
+            parked_node node;
+            channel::result result_ = channel::result::failure;
+        };
+
+        struct cancellable_send : public cancellable_base {
+            cancellable_send(unlimited& p, detail::transfer tx)
+                : cancellable_base(p.lk_), parent_(p), tx(tx)
+            {
+                this->set_on_ready(&cancellable_send::on_ready_impl);
+            }
+
+            static bool on_ready_impl(void* v) {
+                auto self = (cancellable_send*)v;
+                if(self->parent_.closed_flag_) [[unlikely]] {
+                    self->result_ = channel::result::closed;
+                    return true;
+                } else [[likely]] {
+                    // unlimited send never parks
+                    self->tx.send(&(self->parent_.queue_));
+                    self->result_ = channel::result::success;
+                    if(auto* awt = self->parent_.parked_recv_.next()) {
+                        detail::transfer rtx(&detail::list_recv<T, hce::list<T,ALLOCATOR>>, &(self->parent_.queue_));
+                        awt->resume((void*)&rtx);
+                    }
+                    return true;
+                }
+            }
+
+            unlimited& parent_;
+            detail::transfer tx;
+        };
+
+        struct cancellable_recv : public cancellable_base {
+            cancellable_recv(unlimited& p, void* dest)
+                : cancellable_base(p.lk_), parent_(p), destination(dest)
+            {
+                this->set_on_ready(&cancellable_recv::on_ready_impl);
+            }
+
+            static bool on_ready_impl(void* v) {
+                auto self = (cancellable_recv*)v;
+                if(self->parent_.queue_.empty()) [[unlikely]] {
+                    if(self->parent_.closed_flag_) [[unlikely]] {
+                        self->result_ = channel::result::closed;
+                        return true;
+                    } else [[likely]] {
+                        self->parent_.parked_recv_.park_cancellable(self->node, self);
+                        return false;
+                    }
+                } else [[likely]] {
+                    detail::transfer tx(&detail::list_recv<T, hce::list<T,ALLOCATOR>>, &(self->parent_.queue_));
+                    tx.send(self->destination);
+                    self->result_ = channel::result::success;
+                    return true;
+                }
+            }
+
+            unlimited& parent_;
+            void* destination;
+        };
+
+        unlimited& parent_;
+    };
+
     mutable LOCK lk_;
     bool closed_flag_ = false;
     hce::list<T,ALLOCATOR> queue_;
 
     // send() never blocks, so only has parked recv queue
-    hce::list<awt<bool>::interface*,ALLOCATOR> parked_recv_;
+    detail::dual_queue<ALLOCATOR> parked_recv_;
+    cancellable_impl cancellable_{*this};
 };
 
 } // channel 

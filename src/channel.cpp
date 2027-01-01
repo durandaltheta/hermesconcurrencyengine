@@ -11,7 +11,7 @@
 namespace hce {
 namespace channel {
 
-interface::cancellable_t::~cancellable_t() { }
+// cancellable_t destructor is defaulted in the header
 
 } // channel
 } // hce
