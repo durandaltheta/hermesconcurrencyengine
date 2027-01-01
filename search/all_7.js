@@ -8,5 +8,5 @@ var searchData=
   ['hermes_20concurrency_20engine_5',['Hermes Concurrency Engine',['../index.html',1,'']]],
   ['hook_6',['hook',['../structhce_1_1intrusive_1_1hook.html',1,'hce::intrusive']]],
   ['hooks_7',['hooks',['../structhce_1_1intrusive_1_1base__node.html#a4ffb4b5faf6d7b6d6d5f8f70278024e4',1,'hce::intrusive::base_node']]],
-  ['host_8',['host',['../structhce_1_1sharedmemory_1_1connection.html#a7883e29a9136591373597737b07ae20f',1,'hce::sharedmemory::connection::host()'],['../namespacehce_1_1sharedmemory.html#aecd36f3f64f980a877804d59c0031b09',1,'hce::sharedmemory::host()']]]
+  ['host_8',['host',['../structhce_1_1sharedmemory_1_1connection.html#afd94b9396fc61fe43fe38ac1c5c43edf',1,'hce::sharedmemory::connection::host()'],['../namespacehce_1_1sharedmemory.html#ab99db476200bd84184f16b694ac378ee',1,'hce::sharedmemory::host()']]]
 ];

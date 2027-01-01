@@ -93,18 +93,18 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:aecd36f3f64f980a877804d59c0031b09" id="r_aecd36f3f64f980a877804d59c0031b09"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structhce_1_1co.html">hce::co</a>&lt; <a class="el" href="structhce_1_1expected.html">hce::expected</a>&lt; <a class="el" href="structhce_1_1sharedmemory_1_1connection.html">sharedmemory::connection</a>, std::error_code &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aecd36f3f64f980a877804d59c0031b09">host</a> (<a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a> tcp, <a class="el" href="structhce_1_1sharedmemory_1_1config.html">config</a> cfg={})</td></tr>
-<tr class="memdesc:aecd36f3f64f980a877804d59c0031b09"><td class="mdescLeft">&#160;</td><td class="mdescRight">the host side of the interprocess shared memory communication.  <br /></td></tr>
-<tr class="memitem:ad61aa7bc2843521839a073ca4f60e951" id="r_ad61aa7bc2843521839a073ca4f60e951"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structhce_1_1co.html">hce::co</a>&lt; <a class="el" href="structhce_1_1expected.html">hce::expected</a>&lt; <a class="el" href="structhce_1_1sharedmemory_1_1connection.html">sharedmemory::connection</a>, std::error_code &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad61aa7bc2843521839a073ca4f60e951">join</a> (<a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a> tcp)</td></tr>
-<tr class="memdesc:ad61aa7bc2843521839a073ca4f60e951"><td class="mdescLeft">&#160;</td><td class="mdescRight">connects to a host side of the interprocess communication.  <br /></td></tr>
+<tr class="memitem:ab99db476200bd84184f16b694ac378ee" id="r_ab99db476200bd84184f16b694ac378ee"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structhce_1_1co.html">hce::co</a>&lt; <a class="el" href="structhce_1_1expected.html">hce::expected</a>&lt; <a class="el" href="structhce_1_1sharedmemory_1_1connection.html">sharedmemory::connection</a>, std::error_code &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab99db476200bd84184f16b694ac378ee">host</a> (<a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a> tcp, <a class="el" href="structhce_1_1sharedmemory_1_1config.html">sharedmemory::config</a> cfg={})</td></tr>
+<tr class="memdesc:ab99db476200bd84184f16b694ac378ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">the host side of the interprocess shared memory communication.  <br /></td></tr>
+<tr class="memitem:a05815fcbce8cabd9236ff007f0ef0c69" id="r_a05815fcbce8cabd9236ff007f0ef0c69"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structhce_1_1co.html">hce::co</a>&lt; <a class="el" href="structhce_1_1expected.html">hce::expected</a>&lt; <a class="el" href="structhce_1_1sharedmemory_1_1connection.html">sharedmemory::connection</a>, std::error_code &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a05815fcbce8cabd9236ff007f0ef0c69">join</a> (<a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a> tcp, <a class="el" href="structhce_1_1sharedmemory_1_1config_1_1connection.html">sharedmemory::config::connection</a> cfg={})</td></tr>
+<tr class="memdesc:a05815fcbce8cabd9236ff007f0ef0c69"><td class="mdescLeft">&#160;</td><td class="mdescRight">connects to a host side of the interprocess communication.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>interprocess mechanisms used to transfer data across programs running on the same device/hardware over shared memory. </p>
 <p>Shared memory transfer is <em>extremely</em> fast compared to network communication, comparable to mutex synchronized thread-to-thread channel communication.</p>
 <p>Because the transferred data is shared memory, everything sent and received needs to be POD (Plain Old Data). </p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
-<a id="aecd36f3f64f980a877804d59c0031b09" name="aecd36f3f64f980a877804d59c0031b09"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aecd36f3f64f980a877804d59c0031b09">&#9670;&#160;</a></span>host()</h2>
+<a id="ab99db476200bd84184f16b694ac378ee" name="ab99db476200bd84184f16b694ac378ee"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab99db476200bd84184f16b694ac378ee">&#9670;&#160;</a></span>host()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -117,7 +117,7 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="structhce_1_1sharedmemory_1_1config.html">config</a></td>          <td class="paramname"><span class="paramname"><em>cfg</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
+          <td class="paramtype"><a class="el" href="structhce_1_1sharedmemory_1_1config.html">sharedmemory::config</a></td>          <td class="paramname"><span class="paramname"><em>cfg</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -134,8 +134,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="ad61aa7bc2843521839a073ca4f60e951" name="ad61aa7bc2843521839a073ca4f60e951"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad61aa7bc2843521839a073ca4f60e951">&#9670;&#160;</a></span>join()</h2>
+<a id="a05815fcbce8cabd9236ff007f0ef0c69" name="a05815fcbce8cabd9236ff007f0ef0c69"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05815fcbce8cabd9236ff007f0ef0c69">&#9670;&#160;</a></span>join()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -143,8 +143,12 @@ Functions</h2></td></tr>
         <tr>
           <td class="memname"><a class="el" href="structhce_1_1co.html">hce::co</a>&lt; <a class="el" href="structhce_1_1expected.html">hce::expected</a>&lt; <a class="el" href="structhce_1_1sharedmemory_1_1connection.html">sharedmemory::connection</a>, std::error_code &gt; &gt; hce::sharedmemory::join </td>
           <td>(</td>
-          <td class="paramtype"><a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a></td>          <td class="paramname"><span class="paramname"><em>tcp</em></span></td><td>)</td>
+          <td class="paramtype"><a class="el" href="structhce_1_1network_1_1connection.html">network::connection</a></td>          <td class="paramname"><span class="paramname"><em>tcp</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype"><a class="el" href="structhce_1_1sharedmemory_1_1config_1_1connection.html">sharedmemory::config::connection</a></td>          <td class="paramname"><span class="paramname"><em>cfg</em></span><span class="paramdefsep"> = </span><span class="paramdefval">{}</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
