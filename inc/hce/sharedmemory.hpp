@@ -66,7 +66,7 @@ struct connection : transmit::connection {
 
          This is a configurable trade-off left to the user's needs.
          */
-        const int spin = 16; 
+        int spin = 16; 
     };
 
     connection() = default;
