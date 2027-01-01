@@ -87,80 +87,80 @@ $
 Coroutines are very, very fast. Here's a comparison of POD (plain old data) transfer comparisons taken from a run of this project's unit tests between coroutines, system threads, shared memory and tcp/ip:
 ```
 $ ./build/tst/hce_ut-sharedmemory --gtest_filter="*pod*"
-Note: Google Test filter = *pod*
+Note: Google Test filter = *compa*
 [==========] Running 3 tests from 1 test suite.
 [----------] Global test environment set-up.
 [----------] 3 tests from comparison_pod_suite
 [ RUN      ] comparison_pod_suite.round_trip_performance_gap
 Starting coroutine bench...
-Coroutine done: 1140.97 us
+Coroutine done: 1121.87 us
 Starting system thread bench...
-System thread done: 20172 us
+System thread done: 19757.7 us
 Starting shared memory bench...
-Shared Memory done: 118520 us
+Shared Memory done: 10567.4 us
 Starting TCP bench...
-TCP/IP done: 35223.3 us
+TCP/IP done: 39130.4 us
 
 === POD Round-Trip Comparison (lower is better) ===
 Mechanism            Time (us)  Avg lat (us)      Msgs/s     Rel
 ----------------------------------------------------------------
-Coroutines              1141.0           1.1     1752899   1.00x ##########
-System Threads        20172.03         20.17       99147  17.68x ########################################
-Shared Memory        118519.52        118.52       16874 103.88x ########################################
-TCP/IP                35223.27         35.22       56780  30.87x ########################################
+Coroutines              1121.9           1.1     1782736   1.00x ##########
+System Threads        19757.66         19.76      101226  17.61x ########################################
+Shared Memory         10567.37         10.57      189261   9.42x ########################################
+TCP/IP                39130.44         39.13       51111  34.88x ########################################
 ----------------------------------------------------------------
 Bars scaled so ~4x the fastest fills the bar.
 Round-trips: 1000  (each round-trip = send + receive of one PodMessage)
 
-[       OK ] comparison_pod_suite.round_trip_performance_gap (178 ms)
+[       OK ] comparison_pod_suite.round_trip_performance_gap (74 ms)
 [ RUN      ] comparison_pod_suite.large_payload_performance_gap
 Starting large coroutine channel bench (4096 B)...
-  done: 43.15 us
+  done: 67.12 us
 Starting large system thread channel bench...
-  done: 324.11 us
+  done: 326.77 us
 Starting large shared memory bench...
-  done: 3673.06 us
+  done: 333.57 us
 Starting large TCP bench...
-  done: 1307.86 us
+  done: 1012.82 us
 
 === Large Payload Round-Trip (4096 B, 20 round-trips) ===
 Mechanism            Time (us)  Avg lat (us)        MB/s     Rel
 ----------------------------------------------------------------
-Coroutines                43.1           2.2      3621.2   1.00x ##########
-System Threads          324.11         16.21      482.09   7.51x ########################################
-Shared Memory          3673.06        183.65       42.54  85.13x ########################################
-TCP/IP                 1307.86         65.39      119.47  30.31x ########################################
+Coroutines                67.1           3.4      2327.8   1.00x ##########
+System Threads          326.77         16.34      478.16   4.87x ########################################
+Shared Memory           333.57         16.68      468.42   4.97x ########################################
+TCP/IP                 1012.82         50.64      154.27  15.09x ########################################
 ----------------------------------------------------------------
 Bandwidth counts both directions (send + receive).
 Bars scaled so ~4x the fastest fills the bar.
 
-[       OK ] comparison_pod_suite.large_payload_performance_gap (8 ms)
+[       OK ] comparison_pod_suite.large_payload_performance_gap (4 ms)
 [ RUN      ] comparison_pod_suite.bulk_one_way_shm_advantage
 Starting bulk coroutine channel (131072 B)...
-  Coroutines done: 8768.48 us
+  Coroutines done: 10947.55 us
 Starting bulk system thread channel...
-  System Threads done: 1186.78 us
+  System Threads done: 1210.72 us
 Starting bulk shared memory...
-  Shared Memory done: 7950.40 us
+  Shared Memory done: 4845.69 us
 Starting bulk TCP/IP...
-  TCP/IP done: 10181.59 us
+  TCP/IP done: 8084.35 us
 
 === Bulk One-Way Stream (131072 B x 200, higher MB/s is better) ===
 Mechanism            Time (us)        MB/s   vs best
 ----------------------------------------------------
-Coroutines              8768.5      2851.1    0.14  #####
-System Threads         1186.78    21065.42    1.00  ########################################
-Shared Memory          7950.40     3144.50    0.15  ######
-TCP/IP                10181.59     2455.41    0.12  #####
+Coroutines             10947.5      2283.6    0.11  ####
+System Threads         1210.72    20648.94    1.00  ########################################
+Shared Memory          4845.69     5159.23    0.25  ##########
+TCP/IP                 8084.35     3092.39    0.15  ######
 ----------------------------------------------------
 One direction only. Bars scale to the fastest.
-Shared memory is 1.28x the throughput of TCP/IP on this bulk stream.
+Shared memory is 1.67x the throughput of TCP/IP on this bulk stream.
 
-[       OK ] comparison_pod_suite.bulk_one_way_shm_advantage (48 ms)
-[----------] 3 tests from comparison_pod_suite (235 ms total)
+[       OK ] comparison_pod_suite.bulk_one_way_shm_advantage (47 ms)
+[----------] 3 tests from comparison_pod_suite (126 ms total)
 
 [----------] Global test environment tear-down
-[==========] 3 tests from 1 test suite ran. (235 ms total)
+[==========] 3 tests from 1 test suite ran. (126 ms total)
 [  PASSED  ] 3 tests.
 ```
 
