@@ -655,8 +655,8 @@ private:
         auto client_awt = hce::schedule(
             [](uint16_t port, const std::string payload, hce::chan<bool> result_ch) -> hce::co<void> {
                 auto& net = hce::service<hce::network>::get();
-                auto conn_exp = co_await net.connect(
-                    {"127.0.0.1", port, hce::network::address::type_e::tcp});
+                hce::network::address client_addr{"127.0.0.1", port, hce::network::address::type_e::tcp};
+                auto conn_exp = co_await net.connect(client_addr);
 
                 if(!conn_exp) {
                     co_await result_ch.send(false);

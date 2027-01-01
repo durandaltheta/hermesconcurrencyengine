@@ -86,6 +86,7 @@ struct send_awaitable :
         sock(s),
         data(d)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&send_awaitable::on_suspend_impl);
         this->set_on_ready(&send_awaitable::on_ready_impl);
         this->set_on_resume(&send_awaitable::on_resume_impl);
@@ -180,6 +181,7 @@ struct send_all_awaitable :
         sock(s),
         data(d)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&send_all_awaitable::on_suspend_impl);
         this->set_on_ready(&send_all_awaitable::on_ready_impl);
         this->set_on_resume(&send_all_awaitable::on_resume_impl);
@@ -289,6 +291,7 @@ struct recv_awaitable :
         sock(s),
         buf(b)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&recv_awaitable::on_suspend_impl);
         this->set_on_ready(&recv_awaitable::on_ready_impl);
         this->set_on_resume(&recv_awaitable::on_resume_impl);
@@ -370,6 +373,7 @@ struct recv_all_awaitable :
         sock(s),
         buf(b)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&recv_all_awaitable::on_suspend_impl);
         this->set_on_ready(&recv_all_awaitable::on_ready_impl);
         this->set_on_resume(&recv_all_awaitable::on_resume_impl);
@@ -511,6 +515,7 @@ struct accept_awaitable :
                 hce::awaitable::resume::policy::lock),
         sock(s)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&accept_awaitable::on_suspend_impl);
         this->set_on_ready(&accept_awaitable::on_ready_impl);
         this->set_on_resume(&accept_awaitable::on_resume_impl);
@@ -621,6 +626,7 @@ struct connect_awaitable :
                 hce::awaitable::resume::policy::lock),
         addr(a)
     {
+        this->set_on_destroy(*this);
         this->set_on_suspend(&connect_awaitable::on_suspend_impl);
         this->set_on_ready(&connect_awaitable::on_ready_impl);
         this->set_on_resume(&connect_awaitable::on_resume_impl);

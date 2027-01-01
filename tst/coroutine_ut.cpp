@@ -1,6 +1,7 @@
 //SPDX-License-Identifier: Apache-2.0
 //Author: Blayne Dennis 
 #include "hce/atomic.hpp"
+#include "hce/type.hpp"
 #include "hce/coroutine.hpp"
 #include "hce/awaitable.hpp"
 
@@ -170,6 +171,7 @@ TEST(coroutine, co_await_void) {
                 hdl_(hdl),
                 ready_(ready)
             { 
+                this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
                 this->set_on_ready(&ai::on_ready_impl);
                 this->set_on_resume(&ai::on_resume_impl);
@@ -265,6 +267,7 @@ TEST(coroutine, co_await_int) {
                 ready_(ready),
                 i_(i)
             { 
+                this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
                 this->set_on_ready(&ai::on_ready_impl);
                 this->set_on_resume(&ai::on_resume_impl);
@@ -370,6 +373,7 @@ TEST(coroutine, co_await_string) {
                 ready_(ready),
                 s_(std::to_string(i))
             { 
+                this->set_on_destroy(*this);
                 this->set_to_destination(&ai::to_destination_test);
                 this->set_on_ready(&ai::on_ready_impl);
                 this->set_on_resume(&ai::on_resume_impl);

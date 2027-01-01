@@ -14,7 +14,6 @@
 // local
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/memory.hpp"
 #include "hce/atomic.hpp"
 #include "hce/alloc.hpp"
@@ -59,10 +58,7 @@ struct chan : public channel::interface<T> {
     chan<T>& operator=(const chan<T>& rhs) = default;
     chan<T>& operator=(chan<T>&& rhs) = default;
 
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::chan"); 
-    }
-
+    static inline std::string info_name() { return "hce::chan"; }
     inline std::string name() const { return chan<T>::info_name(); }
 
     inline std::string content() const { 

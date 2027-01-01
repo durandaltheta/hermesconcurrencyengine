@@ -83,7 +83,8 @@ struct sync_partial<void> : public
                 lf_,
                 hce::awaitable::await::policy::defer,
                 hce::awaitable::resume::policy::lock)
-    { }
+    { 
+    }
 
 private:
     hce::lockfree lf_;
@@ -298,15 +299,10 @@ private:
             hce::detail::blocking::sync_partial<T>(
                 std::forward<As>(as)...)
         { 
+            this->set_on_destroy(*this);
         }
 
-        virtual ~sync() { }
-        
-        static inline std::string info_name() { 
-            return type::templatize<T>("hce::blocking::sync"); 
-        }
-
-        inline std::string name() const { return sync<T>::info_name(); }
+        ~sync() { }
     };
 
     // awaitable implementation for returning an asynchronously available value
@@ -318,20 +314,16 @@ private:
             hce::detail::blocking::async_partial<T>(),
             // on construction get a worker
             wkr_(hce::service<blocking>::get().checkout_worker_())
-        { }
+        { 
+            this->set_on_destroy(*this);
+        }
 
-        virtual ~async() {
+        ~async() {
             // return the worker to its scheduler
             if(wkr_) [[likely]] { 
                 hce::service<blocking>::get().checkin_worker_(std::move(wkr_));
             }
         }
-        
-        static inline std::string info_name() { 
-            return type::templatize<T>("hce::blocking::async"); 
-        }
-
-        inline std::string name() const { return async<T>::info_name(); }
 
         // return the contractor's worker
         inline blocking::worker& worker() { return *wkr_; }

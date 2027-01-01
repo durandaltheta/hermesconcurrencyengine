@@ -12,7 +12,6 @@
 // local
 #include "hce/utility.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/atomic.hpp"
 #include "hce/alloc.hpp"
 #include "hce/list.hpp"
@@ -48,9 +47,7 @@ struct buffered : public interface<T> {
     buffered<T,LOCK,ALLOCATOR>& operator=(const buffered<T,LOCK,ALLOCATOR>&) = delete;
     buffered<T,LOCK,ALLOCATOR>& operator=(buffered<T,LOCK,ALLOCATOR>&&) = delete;
 
-    static inline std::string info_name() { 
-        return type::templatize<T,LOCK,ALLOCATOR>("hce::channel::buffered"); 
-    }
+    static inline std::string info_name() { return "hce::channel::buffered"; }
 
     inline std::string name() const { 
         return buffered<T,LOCK,ALLOCATOR>::info_name(); 
@@ -150,6 +147,7 @@ private:
             detail::base_send_interface<LOCK>(p.lk_, tx),
             parent_(p)
         { 
+            this->set_on_destroy(*this);
             this->set_on_ready(&send_interface::on_ready_impl);
         }
 
@@ -190,6 +188,7 @@ private:
             detail::base_recv_interface<LOCK>(p.lk_, destination),
             parent_(p)
         { 
+            this->set_on_destroy(*this);
             this->set_on_ready(&recv_interface::on_ready_impl);
         }
 

@@ -404,6 +404,7 @@ struct controllable_awaitable :
                 hce::awaitable::resume::policy::lock),
         completed_(completed_flag)
     {
+        this->set_on_destroy(*this);
         this->set_on_ready(&controllable_awaitable::on_ready_impl);
         this->set_on_resume(&controllable_awaitable::on_resume_impl);
         this->set_get_result(&controllable_awaitable::get_result_impl);

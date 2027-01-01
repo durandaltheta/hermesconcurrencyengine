@@ -185,6 +185,7 @@ private:
                 lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock),
             token_(std::move(t)) 
         {
+            this->set_on_destroy(*this);
             this->set_get_result(&token_ready::get_result_impl);
         }
 
@@ -202,7 +203,9 @@ private:
     {
         void_ready() :
             hce::awaitable::lockable<hce::lockfree, hce::awt_interface<void>>(
-                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {}
+                lf_, hce::awaitable::await::policy::defer, hce::awaitable::resume::policy::lock) {
+            this->set_on_destroy(*this);
+        }
 
         hce::lockfree lf_;
     };
@@ -218,6 +221,7 @@ private:
             parent_(parent),
             token_(std::move(token)) 
         {
+            this->set_on_destroy(*this);
             this->set_on_ready(&wait_awt::on_ready_impl);
         }
 

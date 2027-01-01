@@ -11,13 +11,13 @@
  */
 
 #include <type_traits>
+#include <limits>
+#include <memory>
 #include <string>
 #include <sstream>
 #include <vector>
 
 #include "hce/utility.hpp"
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/memory.hpp"
 
 namespace hce {
@@ -362,7 +362,7 @@ size_t default_block_limit();
  - allocated pool can only grow, never shrink
  */
 template <typename T>
-struct pool_allocator : public printable {
+struct pool_allocator {
     using value_type = T;
     using pointer = T*;
     using const_pointer = const T*;
@@ -409,12 +409,6 @@ struct pool_allocator : public printable {
             pool_.pop_back();
         }
     }
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::pool_allocator"); 
-    }
-
-    inline std::string name() const { return pool_allocator<T>::info_name(); }
 
     pool_allocator<T>& operator=(const pool_allocator<T>& rhs) {
         block_limit_ = rhs.block_limit_;

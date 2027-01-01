@@ -48,6 +48,7 @@ struct ready_awt :
             hce::awaitable::await::policy::defer,
             hce::awaitable::resume::policy::lock)
     {
+        this->set_on_destroy(*this);
         this->set_on_ready(&ready_awt::on_ready_impl);
         this->set_on_resume(&ready_awt::on_resume_impl);
     }

@@ -7,8 +7,6 @@
 #include <tuple>
 
 #include "hce/utility.hpp"
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/alloc.hpp"
 
 namespace hce {
@@ -46,21 +44,15 @@ namespace hce {
  synchronization cost of frequent allocations/deallocations. 
  */
 template <typename T, typename Allocator = hce::pool_allocator<T>>
-struct list : printable {
+struct list {
     using value_type = T;
 
     // element in the list
-    struct node : public printable {
+    struct node {
         template <typename... As>
         node(As&&... as) : value(std::forward<As>(as)...), next(nullptr) { }
 
-        virtual ~node() { }
-
-        static inline std::string info_name() { 
-            return hce::list<T>::info_name() + "::node"; 
-        }
-
-        inline std::string name() const { return node::info_name(); }
+        ~node() { }
 
         T value;
         node* next;
@@ -116,7 +108,7 @@ struct list : printable {
         move_(std::move(rhs));
     }
 
-    virtual ~list() { 
+    ~list() { 
         node* cur = head_;
 
         // destruct and deallocate all nodes
@@ -126,18 +118,6 @@ struct list : printable {
             old->~node();
             allocator_.deallocate(old,1); 
         } 
-    }
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::list"); 
-    }
-
-    inline std::string name() const { return list<T>::info_name(); }
-
-    inline std::string content() const {
-        std::stringstream ss;
-        ss << "size:" << size_ << ", " << allocator_;
-        return ss.str();
     }
 
     inline list<T>& operator=(const list<T>& rhs) { 

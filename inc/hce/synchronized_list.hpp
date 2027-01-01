@@ -5,8 +5,6 @@
 #include <mutex>
 #include <condition_variable>
 
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/atomic.hpp"
 #include "hce/list.hpp"
 
@@ -22,7 +20,7 @@ namespace hce {
  not coroutine safe and is intended for comunication between system threads.
  */
 template <typename T, typename Allocator = hce::pool_allocator<T>>
-struct synchronized_list : public printable {
+struct synchronized_list {
     using value_type = T;
 
     synchronized_list() : 
@@ -40,16 +38,7 @@ struct synchronized_list : public printable {
     synchronized_list(const synchronized_list<T>&) = delete;
     synchronized_list(synchronized_list<T>&&) = delete;
 
-    virtual ~synchronized_list() { 
-    }
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::synchronized_list"); 
-    }
-
-    inline std::string name() const { 
-        return synchronized_list<T>::info_name(); 
-    }
+    ~synchronized_list() { }
 
     inline synchronized_list<T>& operator=(const synchronized_list<T>&) = delete;
     inline synchronized_list<T>& operator=(synchronized_list<T>&&) = delete;

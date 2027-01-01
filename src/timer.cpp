@@ -73,6 +73,7 @@ hce::timer::awaitable::awaitable() :
     result_(false)
 { 
     HCE_MED_CONSTRUCTOR();
+    this->set_on_destroy(*this);
     this->set_on_ready(&awaitable::on_ready_impl);
     this->set_on_resume(&awaitable::on_resume_impl);
     this->set_get_result(&awaitable::get_result_impl);
@@ -83,8 +84,8 @@ hce::timer::awaitable::~awaitable(){
 
     if(!ready_) {
         std::stringstream ss;
-        ss << *this << "was not awaited nor resumed";
-        HCE_FATAL_METHOD_BODY("~awaitable",ss.str());
+        ss << "hce::timer::awaitable was not awaited nor resumed";
+        HCE_FATAL_FUNCTION_BODY("~awaitable",ss.str());
         std::terminate();
     }
 }

@@ -3,9 +3,8 @@
 //Author: Blayne Dennis 
 
 #include <coroutine>
+#include <ostream>
 
-#include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/alloc.hpp"
 #include "hce/fatal.hpp"
 
@@ -23,13 +22,13 @@ namespace hce {
  result (if in a coroutine), immediately convert to output `T` (or let the 
  awaitable go out of scope, blocking the thread or the operation completes).
 
- This object manages an implementation of a pure virtual interface. It does 
- this as a type erasure strategy that allows for maintenance of a single unique 
- pointer type. It can be a bit awkward to write new implementations, but the 
- higher level objects and utilities in this library should accomodate most user 
- needs without requiring the user to implement their own.
+ This object manages an implementation of an interface. It does this as a type 
+ erasure strategy that allows for maintenance of a single unique pointer type. 
+ It can be a bit awkward to write new implementations, but the higher level 
+ objects and utilities in this library should accomodate most user needs without 
+ requiring the user to implement their own.
  */
-struct awaitable : public printable {
+struct awaitable {
     struct await {
         /// determines how locking is accomplished by an awaiter of an awaitable
         enum policy {
@@ -48,18 +47,14 @@ struct awaitable : public printable {
     };
 
     /**
-     @brief pure virtual interface for an awaitable's implementation 
+     @brief interface for an awaitable's implementation 
 
      Implements methods required by an awaitable to function in a simultaneously 
      coroutine-safe and thread-safe way. 
 
-     This object is quite complex. The easiest way to understand it is to 
-     realize that various blocking operations need to have an object which 
-     implement this interface, because this mechanism is responsible for 
-     implementating generic and safe coroutine AND thread blocking operations.
-
-     The pure virtual functions are used within *other* functions which can be 
-     considered this object's "true" API.
+     Blocking operations need to have an object which implement this interface, 
+     because this mechanism is responsible for implementating generic coroutine 
+     AND thread blocking operations.
 
      IE, the following are called indirectly by the compiler when the `co_await` 
      keyword is used:
@@ -70,41 +65,65 @@ struct awaitable : public printable {
      it can unblock:
      - void resume()
 
-     Some mechanisms are not virtual, but still require an implementation. This 
-     is to lower the amount of virtual calls in the framework hot-path. Examples:
-     - lock() & set_lock()
-     - unlock() & set_unlock()
+     Some mechanisms require an implementation. Examples:
+     - set_on_destroy()
      - await_policy() & set_await_policy()
-     - resume_policy() & set_resume_policy
+     - resume_policy() & set_resume_policy()
+     - lock() & set_lock() // if await or resume policy locks
+     - unlock() & set_unlock() // if await or resume policy unlocks
 
      Typically, an implementation of interface doesn't need to directly 
-     implement every pure virtual function or call every setter, it can inherit 
-     a sequence of partial sub-implementations. For example, implementations of 
+     implement every call every setter, it can inherit a sequence of partial 
+     sub-implementations which call the setters. For example, implementations of 
      `lock()`, `unlock()` and the locking policies are provided by partial 
      implementation `awaitable::lockable<INTERFACE,LOCK>`, which can be 
      inheritted by other objects.
      */
-    struct interface : public printable {
+    struct interface {
         interface();
         interface(const interface& rhs) = delete;
         interface(interface&& rhs) = delete;
+        ~interface();
 
-        virtual ~interface();
+        /// a function which can destroy the implementation when passed `this`
+        typedef void(*on_destroy_f)(void*);
+
+        /// the default destroy function
+        static void on_destroy_default(void*);
 
         /**
-         @brief implement custom new to make use of thread local allocation caching
+         @brief set the destructor function based on the argument type. 
 
-         This has the same constructor argument limitations as 
-         `hce::coroutine::promise_type`
+         This mechanism allows for avoid virtual destructors. Virtual tables 
+         are heavier and slower than pure function pointers.
+
+         The method set by this method will be called when the owning 
+         hce::awaitable destroys it.
+
+         This should be called by the final implementation's constructor:
+         ```
+         struct my_type : hce::awaitable::interface {
+            my_type() {
+                set_on_destroy(*this);
+                // ...
+            }
+            // ...
+         };
+         ```
          */
+        template <typename CRTP> 
+        void set_on_destroy(const CRTP& /* no-op */) {
+            on_destroy_ = [](void* v) { ((CRTP*)v)->~CRTP(); };
+        }
+       
+        /// return the destroy function to the caller
+        on_destroy_f get_on_destroy() const { return on_destroy_; }
+
         void* operator new(std::size_t n) noexcept;
         void operator delete(void* ptr) noexcept;
         
         interface& operator=(const interface& rhs) = delete;
         interface& operator=(interface&& rhs) = delete;
-
-        static inline std::string info_name();
-        std::string name() const;
 
         /// return true if this has been co_await/thread awaited, else false
         bool awaited();
@@ -149,20 +168,27 @@ struct awaitable : public printable {
         /// set the resume policy
         void set_resume_policy(resume::policy p) { resume_policy_ = p; }
 
-        /// a function which can lock/unlock when passed `this`
-        typedef void(*lockable_f)(void*);
+        /// a function which can lock when passed `this`
+        typedef void(*lock_f)(void*);
+
+        /// a function which can unlock when passed `this`
+        typedef void(*unlock_f)(void*);
 
         /// acquire the awaitable's lock
         void lock() { lock_(this); }
 
         /// set the lock function
-        void set_lock(lockable_f l) { lock_ = l; }
+        void set_lock(lock_f l) { lock_ = l; }
+
+        static void lock_default(void*);
 
         /// release the awaitable's lock
         void unlock() { unlock_(this); }
 
         /// set the unlock function
-        void set_unlock(lockable_f l) { unlock_ = l; }
+        void set_unlock(unlock_f l) { unlock_ = l; }
+
+        static void unlock_default(void*);
 
         /// function capable of sending a resumed coroutine to its destination 
         /// when passed `this` and the coroutine
@@ -178,7 +204,7 @@ struct awaitable : public printable {
         void to_destination(std::coroutine_handle<> h) { to_destination_(this, h); }
 
         /**
-         This does *NOT* need to be called typically in production code. 
+         This should *NOT* need to be called typically in production code. 
 
          The default implementation is fully functional. It is provided via 
          an interface for alternative implementations and testing.
@@ -268,12 +294,12 @@ struct awaitable : public printable {
         bool detached();
 
     private:
-
         bool awaited_ = false;
         await::policy await_policy_ = await::policy::defer;
-        resume::policy resume_policy_ = resume::policy::lock;
-        lockable_f lock_ = nullptr;
-        lockable_f unlock_ = nullptr; 
+        resume::policy resume_policy_ = resume::policy::no_lock;
+        lock_f lock_ = &lock_default;
+        unlock_f unlock_ = &unlock_default;
+        on_destroy_f on_destroy_ = &on_destroy_default;
         on_suspend_f on_suspend_ = &on_suspend_default;
         on_ready_f on_ready_ = &on_ready_default;
         on_resume_f on_resume_ = &on_resume_default;
@@ -311,7 +337,7 @@ struct awaitable : public printable {
         }
 
         /// ensure lock is unlocked when we go out of scope
-        virtual ~lockable() { if(locked_){ this->unlock(); } }
+        ~lockable() { if(locked_){ this->unlock(); } }
 
     private:
         static inline void lock_impl(void* p) { 
@@ -334,15 +360,10 @@ struct awaitable : public printable {
     awaitable(const awaitable&) = delete;
     awaitable(awaitable&& rhs) = default;
     
-    virtual ~awaitable();
+    ~awaitable();
 
     awaitable& operator=(const awaitable&) = delete;
     awaitable& operator=(awaitable&& rhs) = default;
-    
-    static std::string info_name();
-    std::string name() const;
-
-    std::string content() const;
 
     /**
      Can't use conversion `operator bool()` because descendent awaitables are 
@@ -355,7 +376,7 @@ struct awaitable : public printable {
     bool valid() const;
     
     /// return the underlying implementation
-    interface* get();
+    interface* get() const;
 
     /// return the underlying implementation
     interface& implementation();
@@ -464,14 +485,7 @@ struct awt : public awaitable {
 
     // the necessary additional operations required by an instance of awt<T>
     struct interface : public awaitable::interface {
-        // Ensure destructor is virtual to properly destruct 
-        virtual ~interface() { }
-
-        static inline std::string info_name() { 
-            return hce::awt<T>::info_name() + "::interface"; 
-        }
-
-        inline std::string name() const { return interface::info_name(); }
+        ~interface() { }
 
         ///return the final result of the `awaitable<T>`
         typedef T(*get_result_f)(void*);
@@ -492,16 +506,10 @@ struct awt : public awaitable {
     template <typename IMPLEMENTATION>
     awt(IMPLEMENTATION* i) : awaitable(dynamic_cast<interface*>(i)) { }
 
-    virtual ~awt(){ }
+    ~awt(){ }
     
     inline awt& operator=(const awt<T>& rhs) = delete;
     inline awt& operator=(awt<T>&& rhs) = default;
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::awt"); 
-    }
-
-    inline std::string name() const { return awt<T>::info_name(); }
 
     /// construct an awt<T> from an interface implementation
     template <typename IMPLEMENTATION, typename... As>
@@ -554,15 +562,7 @@ template <>
 struct awt<void> : public awaitable {
     typedef void value_type;
 
-    struct interface : public awaitable::interface {
-        virtual ~interface() { }
-
-        static inline std::string info_name() { 
-            return hce::awt<void>::info_name() + "::interface"; 
-        }
-
-        inline std::string name() const { return interface::info_name(); }
-    };
+    struct interface : public awaitable::interface { };
 
     awt(){}
     awt(const awt<void>& rhs) = delete;
@@ -573,16 +573,10 @@ struct awt<void> : public awaitable {
     template <typename IMPLEMENTATION>
     awt(IMPLEMENTATION* i) : awaitable(i) { }
 
-    virtual ~awt() { }
+    ~awt() { }
     
     inline awt<void>& operator=(const awt<void>& rhs) = delete;
     inline awt<void>& operator=(awt<void>&& rhs) = default;
-    
-    static inline std::string info_name() { 
-        return type::templatize<void>("hce::awt"); 
-    }
-
-    inline std::string name() const { return awt<void>::info_name(); }
 
     /// construct an awt<T> from an interface implementation
     template <typename IMPLEMENTATION, typename... As>
@@ -600,4 +594,21 @@ struct awt<void> : public awaitable {
 template <typename T>
 using awt_interface = typename hce::awt<T>::interface; 
 
-} // hce
+} // hce 
+
+/// provide limited printing to support to ensure object is non-virtual
+namespace std {
+
+inline std::ostream& operator<<(std::ostream& out, const hce::awaitable& awt) {
+    out << "hce::awaitable@" << &awt << "[" << awt.get() << "]";
+    return out;
+}
+
+inline std::ostream& operator<<(std::ostream& out, const hce::awaitable::interface* awt) {
+    out << "hce::awaitable::interface@";
+    if(awt) { out << (void*)awt; }
+    else { out << "nullptr"; }
+    return out;
+}
+
+} // std

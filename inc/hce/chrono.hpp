@@ -8,8 +8,6 @@
  */
 #include <chrono>
 
-#include "hce/type.hpp"
-
 namespace hce {
 namespace chrono {
 
@@ -40,7 +38,15 @@ inline Duration to(const std::chrono::duration<Rep,Period>& dur) {
 
 } // chrono
 
+// time-to-string conversions
+namespace chrono {
+namespace detail {
 namespace type {
+
+template <typename T, typename = void>
+struct info {
+    static inline std::string name() { return "unknown"; }
+};
 
 template <>
 struct info<std::chrono::steady_clock,void> {
@@ -51,22 +57,18 @@ struct info<std::chrono::steady_clock,void> {
 template <typename Rep, typename Period>
 struct info<std::chrono::duration<Rep,Period>,void> {
     static inline std::string name(){ 
-        return templatize<Rep,Period>("std::chrono::duration");
+        return "std::chrono::duration";
     }
 };
 
 template <typename Clock, typename Duration>
 struct info<std::chrono::time_point<Clock,Duration>,void> {
     static inline std::string name(){ 
-        return templatize<Clock,Duration>("std::chrono::time_point"); 
+        return "std::chrono::time_point"; 
     }
 };
 
 } // type
-
-// time-to-string conversions
-namespace chrono {
-namespace detail {
 
 template <typename Rep, typename Period>
 inline void ingest_duration_ticks(
@@ -97,7 +99,7 @@ inline void ingest_duration_ticks(
 template <typename Rep, typename Period>
 inline std::string to_string(const std::chrono::duration<Rep, Period>& d) {
     std::stringstream ss;
-    ss << hce::type::name<const std::chrono::duration<Rep, Period>&>() << "[";
+    ss << hce::chrono::detail::type::info<const std::chrono::duration<Rep, Period>&>::name() << "[";
     detail::ingest_duration_ticks(ss, d);
     ss << "]";
     return ss.str();
@@ -107,67 +109,11 @@ template <typename Clock, typename Duration>
 inline std::string to_string(const std::chrono::time_point<Clock, Duration>& t) 
 {
     std::stringstream ss;
-    ss << hce::type::name<const std::chrono::time_point<Clock, Duration>&>() << "[";
+    ss << hce::chrono::detail::type::info<const std::chrono::time_point<Clock, Duration>&>::name() << "[";
     detail::ingest_duration_ticks(ss, t.time_since_epoch());
     ss << "]";
     return ss.str();
 }
 
 } // chrono
-
-namespace detail {
-namespace logger {
-
-// template specializations for duration
-template <class Rep, class Period>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        const std::chrono::duration<Rep,Period>& d) 
-{
-    ss << hce::chrono::to_string(d);
-}
-
-template <class Rep, class Period>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        std::chrono::duration<Rep,Period>& d) 
-{
-    ss << hce::chrono::to_string(d);
-}
-
-template <class Rep, class Period>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        std::chrono::duration<Rep,Period>&& d) 
-{
-    ss << hce::chrono::to_string(d);
-}
-
-// template specializations for time_point
-template <class Clock, class Duration>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        const std::chrono::time_point<Clock, Duration>& tp) 
-{
-    ss << hce::chrono::to_string(tp);
-}
-
-template <class Clock, class Duration>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        std::chrono::time_point<Clock, Duration>& tp) 
-{
-    ss << hce::chrono::to_string(tp);
-}
-
-template <class Clock, class Duration>
-static inline void ingest_item_(
-        std::stringstream& ss, 
-        std::chrono::time_point<Clock, Duration>&& tp) 
-{
-    ss << hce::chrono::to_string(tp);
-}
-
-} // logger 
-} // detail
 } // hce

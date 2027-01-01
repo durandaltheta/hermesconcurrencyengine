@@ -166,7 +166,7 @@ private:
             hce::awt<bool>::interface>
     {
         awaitable();
-        virtual ~awaitable();
+        ~awaitable();
         static std::string info_name();
         std::string name() const;
 

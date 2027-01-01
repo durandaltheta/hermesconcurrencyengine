@@ -20,7 +20,6 @@
 #include "hce/base.hpp"
 #include "hce/owner.hpp"
 #include "hce/printable.hpp"
-#include "hce/type.hpp"
 #include "hce/utility.hpp"
 #include "hce/service.hpp"
 #include "hce/atomic.hpp"
@@ -90,7 +89,7 @@ struct joiner_base :
         this->set_on_ready(&joiner_base::on_ready_impl);
     }
 
-    virtual ~joiner_base(){}
+    ~joiner_base(){}
     inline void* address() const { return address_; }
 
     static bool on_ready_impl(void* v) {
@@ -118,15 +117,10 @@ struct joiner : joiner_base<T> {
     { 
         this->set_on_resume(&joiner::on_resume_impl);
         this->set_get_result(&joiner::get_result_impl);
+        this->set_on_destroy(*this);
     }
 
-    virtual ~joiner(){}
-
-    static inline std::string info_name() { 
-        return type::templatize<T>("hce::detail::scheduler::joiner"); 
-    }
-
-    inline std::string name() const { return joiner<T>::info_name(); }
+    ~joiner(){}
 
     static void on_resume_impl(void* v, void* m) { 
         auto self = (joiner<T>*)v;
@@ -210,16 +204,11 @@ struct joiner<void> : joiner_base<void> {
         joiner_base<void>(co.address(), hce::get_promise(co), &joiner<void>::cleanup)
     { 
         this->set_on_resume(&joiner::on_resume_impl);
+        this->set_on_destroy(*this);
     }
 
-    virtual ~joiner(){}
+    ~joiner(){}
     
-    static inline std::string info_name() { 
-        return type::templatize<void>("hce::detail::scheduler::joiner"); 
-    }
-
-    inline std::string name() const { return joiner<void>::info_name(); }
-
     static void on_resume_impl(void* v, void* m) { 
         auto self = (joiner<void>*)v;
         self->ready_ = true; 
@@ -323,31 +312,13 @@ struct scheduler : printable {
      `hce::scheduler::schedule()` operations.
      */
     template <typename T>
-    struct joiner : 
-        hce::detail::scheduler::joiner<T>
-    { 
+    struct joiner : hce::detail::scheduler::joiner<T> { 
         /**
          Join the coroutine and resume any suspended coroutine on a selected
          scheduler
          */
-        joiner(hce::co<T>& co) :
-            hce::detail::scheduler::joiner<T>(co)
-        { 
-        }
-
-        virtual ~joiner() { }
-
-        static inline std::string info_name() { 
-            return type::templatize<T>("hce::scheduler::joiner"); 
-        }
-
-        inline std::string name() const { return joiner<T>::info_name(); }
-
-        inline std::string content() const {
-            std::stringstream ss;
-            ss << std::coroutine_handle<>::from_address(this->address());
-            return ss.str();
-        }
+        joiner(hce::co<T>& co) : hce::detail::scheduler::joiner<T>(co) { }
+        ~joiner() { }
     };
 
     /**
