@@ -67,7 +67,11 @@ private:
         bool cancelled = false;
     };
 
-    using op_node = hce::intrusive::node<op_data>;
+    struct op_node {
+        op_data value;
+        hce::intrusive::hook h;
+        op_node() { h.set_parent(this); }
+    };
 
     struct fd_ops {
         op_node* read_op = nullptr;
@@ -104,7 +108,7 @@ private:
         // from the active list via the hook destructor.
         std::unordered_map<hce::interface::network::backend::op_id, op_ptr> owned_ops;
         std::unordered_map<int, fd_ops> ops_by_fd;
-        hce::intrusive::list<> active;
+        hce::intrusive::list active;
     };
 
     void io_thread_main(size_t index);
