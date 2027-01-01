@@ -11,7 +11,5 @@
 namespace hce {
 namespace channel {
 
-bool acquire_default(void* /*noop*/) { return true; }
-
 } // channel
 } // hce

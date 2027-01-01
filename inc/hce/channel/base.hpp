@@ -77,11 +77,11 @@ template <typename INTERFACE>
 struct acquireable {
     template <typename... As>
     acquireable(
-            acquire& a
+            acquire& a,
             As&&... as) : 
         INTERFACE(std::forward<As>(as)...) 
     { 
-        acquire_ = a;
+        acq_ = a;
     }
 
     /**
@@ -91,10 +91,10 @@ struct acquireable {
 
      @return true if a cancellable node was successfully acquired, else false 
      */
-    bool acquire() { return acquire_.f(acquire_.arg); }
+    bool acquire() { return acq_.f(acq_.arg); }
 
 private:
-    acquire acquire_;
+    hce::channel::acquire acq_;
 };
 
 /**
@@ -188,7 +188,7 @@ struct interface : printable {
         /// return an awaitable for a cancellable recv
         virtual hce::awt<channel::result> recv(T& t, const acquire& a) = 0;
 
-        hce::awt<channel::result> recv(T&& t) { 
+        hce::awt<channel::result> recv(T& t) { 
             return recv(t, acquire{}); 
         }
 
@@ -261,10 +261,10 @@ struct dual_queue {
 
         // oldest generation wins
         if(older(f->generation, i->generation)) {
-            cancellable = true;
+            cancellable = false;
             return take_fifo();
         } else {
-            cancellable = false;
+            cancellable = true;
             return take_intrusive();
         }
     }
@@ -272,7 +272,8 @@ struct dual_queue {
     /// drain all parked awaitables, calling fn(awt) for each
     template <typename Fn>
     void drain(Fn fn) {
-        while(auto* awt = next()) {
+        bool cancellable = false;
+        while(auto* awt = next(cancellable)) {
             fn(awt);
         }
     }

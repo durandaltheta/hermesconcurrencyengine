@@ -185,13 +185,13 @@ private:
                     return true;
                 } else if(auto* awt = self->parent_.parked_recv_.next(cancellable)) [[likely]] {
                     if(cancellable) {
-                        parent_.lk_.unlock();
+                        self->parent_.lk_.unlock();
 
                         if(!awt->acquire()) {
-                            parent_.lk_.lock();
+                            self->parent_.lk_.lock();
                             continue; 
                         } else {
-                            parent_.lk_.lock();
+                            self->parent_.lk_.lock();
                         }
                     }
 
@@ -234,13 +234,13 @@ private:
                     return true;
                 } else if(auto* awt = self->parent_.parked_send_.next(cancellable)) [[likely]] {
                     if(cancellable) {
-                        parent_.lk_.unlock();
+                        self->parent_.lk_.unlock();
 
                         if(!awt->acquire()) {
-                            parent_.lk_.lock();
+                            self->parent_.lk_.lock();
                             continue; 
                         } else {
-                            parent_.lk_.lock();
+                            self->parent_.lk_.lock();
                         }
                     }
 
@@ -289,18 +289,18 @@ private:
     struct cancellable_impl : public cancellable_t {
         explicit cancellable_impl(unbuffered& parent) : parent_(parent) {}
 
-        hce::awt<channel::result> send(const T& t) override {
+        hce::awt<channel::result> send(const T& t, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::pointer_send<const T&>, (void*)&t)));
+                parent_, detail::transfer(detail::pointer_send<const T&>, (void*)&t), a));
         }
 
-        hce::awt<channel::result> send(T&& t) override {
+        hce::awt<channel::result> send(T&& t, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::pointer_send<T&&>, (void*)&t)));
+                parent_, detail::transfer(detail::pointer_send<T&&>, (void*)&t), a));
         }
 
-        hce::awt<channel::result> recv(T& t) override {
-            return hce::awt<channel::result>(new cancellable_recv(parent_, &t));
+        hce::awt<channel::result> recv(T& t, const acquire& a) override {
+            return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a));
         }
 
         void cancel(hce::awt<channel::result> awt) override {
@@ -321,16 +321,23 @@ private:
 
     private:
         struct cancellable_base : public hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>> {
-            cancellable_base(LOCK& lk, bool send)
+            cancellable_base(LOCK& lk, bool send, const acquire& a)
                 : hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>(
                     lk,
                     hce::awaitable::await::policy::defer,
                     hce::awaitable::resume::policy::no_lock),
-                  is_send(send)
+                  is_send(send),
+                  acq_(a)
             {
                 this->set_on_resume(&cancellable_base::on_resume_impl);
                 this->set_get_result(&cancellable_base::get_result_impl);
                 this->set_on_destroy(*this);
+                this->set_acquire(&cancellable_base::acquire_impl);
+            }
+
+            static bool acquire_impl(void* v) {
+                auto self = (cancellable_base*)v;
+                return self->acq_.f(self->acq_.arg);
             }
 
             static void on_resume_impl(void* v, void* m) {
@@ -349,11 +356,12 @@ private:
             parked_cancellable_node node;
             bool is_send;
             channel::result result_ = channel::result::failure;
+            acquire acq_;
         };
 
         struct cancellable_send : public cancellable_base {
-            cancellable_send(unbuffered& p, detail::transfer tx)
-                : cancellable_base(p.lk_, true), parent_(p), tx(tx)
+            cancellable_send(unbuffered& p, detail::transfer tx, const acquire& a)
+                : cancellable_base(p.lk_, true, a), parent_(p), tx(tx)
             {
                 this->set_on_ready(&cancellable_send::on_ready_impl);
             }
@@ -368,13 +376,13 @@ private:
                         return true;
                     } else if(auto* awt = self->parent_.parked_recv_.next(cancellable)) [[likely]] {
                         if(cancellable) {
-                            parent_.lk_.unlock();
+                            self->parent_.lk_.unlock();
 
                             if(!awt->acquire()) {
-                                parent_.lk_.lock();
+                                self->parent_.lk_.lock();
                                 continue; 
                             } else {
-                                parent_.lk_.lock();
+                                self->parent_.lk_.lock();
                             }
                         }
 
@@ -393,8 +401,8 @@ private:
         };
 
         struct cancellable_recv : public cancellable_base {
-            cancellable_recv(unbuffered& p, void* dest)
-                : cancellable_base(p.lk_, false), parent_(p), destination(dest)
+            cancellable_recv(unbuffered& p, void* dest, const acquire& a)
+                : cancellable_base(p.lk_, false, a), parent_(p), destination(dest)
             {
                 this->set_on_ready(&cancellable_recv::on_ready_impl);
             }
@@ -409,13 +417,13 @@ private:
                         return true;
                     } else if(auto* awt = self->parent_.parked_send_.next(cancellable)) [[likely]] {
                         if(cancellable) {
-                            parent_.lk_.unlock();
+                            self->parent_.lk_.unlock();
 
                             if(!awt->acquire()) {
-                                parent_.lk_.lock();
+                                self->parent_.lk_.lock();
                                 continue; 
                             } else {
-                                parent_.lk_.lock();
+                                self->parent_.lk_.lock();
                             }
                         }
 
