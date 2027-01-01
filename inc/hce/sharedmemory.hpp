@@ -113,7 +113,7 @@ private:
     host(network::connection tcp, sharedmemory::config cfg);
 
     friend hce::co<hce::expected<connection, std::error_code>>
-    join(network::connection tcp);
+    join(network::connection tcp, sharedmemory::config::connection cfg);
 };
 
 } // sharedmemory
