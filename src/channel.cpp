@@ -11,7 +11,7 @@
 namespace hce {
 namespace channel {
 
-// cancellable_t destructor is defaulted in the header
+bool acquire_default(void* /*noop*/) { return true; }
 
 } // channel
 } // hce

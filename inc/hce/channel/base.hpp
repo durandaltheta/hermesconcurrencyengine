@@ -37,15 +37,63 @@ inline bool older(generation_t a, generation_t b) {
     return static_cast<std::int64_t>(a - b) < 0;
 }
 
-/// node stored in the FIFO parked list (hook unused for non-cancellable ops)
+/// node stored in the FIFO parked list 
 struct parked_node {
     parked_node() = default;
-    parked_node(hce::awaitable::interface* a, generation_t g)
-        : awt(a), generation(g) {}
+
+    parked_node(hce::awaitable::interface* a, generation_t g) :
+        awt(a), 
+        generation(g) 
+    { }
 
     hce::awaitable::interface* awt = nullptr;
     generation_t generation = 0;
-    hce::intrusive::hook hook; // unused in normal (non-cancellable) operations
+};
+
+/// node stored in the cancellable intrusive list
+struct parked_cancellable_node : parked_node {
+    template <typename... As>
+    parked_cancellable_node(As&&... as) : 
+        parked_node(std::forward<As>(as)...) 
+    { }
+
+    hce::intrusive::hook hook; 
+};
+
+/// default acquire implementation
+static bool acquire_default(void* v) { return true; }
+
+/// information for acquiring an awaitable
+struct acquire {
+    /// a function called by acquire()
+    typedef bool(*acquire_f)(void*);
+
+    acquire_f f = &acquire_default; /// the acquire function
+    void* arg = nullptr; /// the acquire function argument
+};
+
+/// object for channel awaitables to inherit 
+template <typename INTERFACE>
+struct acquireable {
+    template <typename... As>
+    acquireable(
+            acquire& a
+            As&&... as) : 
+        INTERFACE(std::forward<As>(as)...) 
+    { 
+        acquire_ = a;
+    }
+
+    /**
+     Must be called outside the lock. If this returns true, the resume can 
+     continue else the awaitable must be thrown out and a new one acquired.
+
+     @return true if a cancellable node was successfully acquired, else false 
+     */
+    bool acquire() { return acquire_.f(acquire_.arg); }
+
+private:
+    acquire acquire_;
 };
 
 /**
@@ -123,13 +171,25 @@ struct interface : printable {
         cancellable_t& operator=(cancellable_t&&) = delete;
 
         /// return an awaitable for a cancellable send 
-        virtual hce::awt<channel::result> send(const T& t) = 0;
+        virtual hce::awt<channel::result> send(const T& t, const acquire& a) = 0;
+
+        hce::awt<channel::result> send(const T& t) { 
+            return send(t, acquire{}); 
+        }
 
         /// return an awaitable for a cancellable send 
-        virtual hce::awt<channel::result> send(T&& t) = 0;
+        virtual hce::awt<channel::result> send(T&& t, const acquire& a) = 0;
+
+        hce::awt<channel::result> send(T&& t) { 
+            return send(std::move(t), acquire{}); 
+        }
 
         /// return an awaitable for a cancellable recv
-        virtual hce::awt<channel::result> recv(T& t) = 0;
+        virtual hce::awt<channel::result> recv(T& t, const acquire& a) = 0;
+
+        hce::awt<channel::result> recv(T&& t) { 
+            return recv(t, acquire{}); 
+        }
 
         /// cancel the cancellable awaitable
         virtual void cancel(hce::awt<channel::result> awt) = 0;
@@ -150,6 +210,7 @@ namespace detail {
 template <typename ALLOCATOR>
 struct dual_queue {
     using node = parked_node;
+    using cancel_node = parked_cancellable_node;
 
     hce::list<node, ALLOCATOR> fifo;
     hce::intrusive::list intrusive;
@@ -164,7 +225,7 @@ struct dual_queue {
     }
 
     /// park a cancellable awaitable (node must outlive the parking)
-    void park_cancellable(node& n, hce::awaitable::interface* awt) {
+    void park_cancellable(cancel_node& n, hce::awaitable::interface* awt) {
         n.awt = awt;
         n.generation = next_generation++;
         n.hook.set_parent(&n);
@@ -176,17 +237,33 @@ struct dual_queue {
         return static_cast<node*>(h.parent());
     }
 
-    /// take the oldest awaitable, or nullptr if both queues are empty
-    hce::awaitable::interface* next() {
+    /**
+     @brief take the oldest awaitable, or nullptr if both queues are empty
+     @param cancellable out parameter set to true if the returned awaitable is cancellable, else set to false 
+     @param next awaitable if not nullptr
+     */
+    hce::awaitable::interface* next(bool& cancellable) {
         auto* i = intrusive.empty() ? nullptr : recover(*intrusive.begin());
+
         // order of checks matter here, 99.9999% of the time i==nullptr
-        if(!i) [[likely]] { return take_fifo(); }
+        if(!i) [[likely]] { 
+            cancellable = false;
+            return take_fifo(); 
+        }
+
         auto* f = fifo.empty() ? nullptr : &fifo.front();
-        if(!f) { return take_intrusive(); }
+
+        if(!f) { 
+            cancellable = true;
+            return take_intrusive(); 
+        }
+
         // oldest generation wins
         if(older(f->generation, i->generation)) {
+            cancellable = true;
             return take_fifo();
         } else {
+            cancellable = false;
             return take_intrusive();
         }
     }
@@ -202,6 +279,7 @@ struct dual_queue {
 private:
     hce::awaitable::interface* take_fifo() {
         if(fifo.empty()) { return nullptr; }
+
         auto* awt = fifo.front().awt;
         fifo.pop();
         return awt;
@@ -209,6 +287,7 @@ private:
 
     hce::awaitable::interface* take_intrusive() {
         if(intrusive.empty()) { return nullptr; }
+
         auto it = intrusive.begin();
         auto* n = recover(*it);
         intrusive.erase(it);

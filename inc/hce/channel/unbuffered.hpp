@@ -110,16 +110,29 @@ struct unbuffered : public interface<T> {
     }
 
     inline hce::yield<result> try_recv(T& r) {
-        std::lock_guard<LOCK> lk(lk_);
+        bool cancellable = false;
 
-        if(closed_flag_) [[unlikely]] {
-            return { result::closed };
-        } else if(auto* awt = parked_send_.next()) [[likely]] {
-            awt->resume((void*)&r);
+        std::unique_lock<LOCK> lk(lk_);
 
-            // return an awaitable which immediately returns true
-            return { result::success };
-        } else [[unlikely]] { return { result::failure }; }
+        do {
+            if(closed_flag_) [[unlikely]] {
+                return { result::closed };
+            } else if(auto* awt = parked_send_.next(cancellable)) [[likely]] {
+                if(cancellable) {
+                    lk.unlock();
+
+                    if(!awt->acquire()) {
+                        lk.lock();
+                        continue; 
+                    }  // yields don't need to relock here
+                }
+
+                awt->resume((void*)&r);
+
+                // return an awaitable which immediately returns true
+                return { result::success };
+            } else [[unlikely]] { return { result::failure }; }
+        } while(true);
     }
 
     lock_f get_lock_impl() override {
@@ -165,16 +178,31 @@ private:
 
         static bool on_ready_impl(void* v) {
             auto self = (send_interface*)v;
-            if(self->parent_.closed_flag_) [[unlikely]] {
-                return true;
-            } else if(auto* awt = self->parent_.parked_recv_.next()) [[likely]] {
-                awt->resume((void*)&(self->tx));
-                self->success = true;
-                return true;
-            } else [[unlikely]] {
-                self->parent_.parked_send_.park(self);
-                return false;
-            }
+            bool cancellable = false;
+
+            do {
+                if(self->parent_.closed_flag_) [[unlikely]] {
+                    return true;
+                } else if(auto* awt = self->parent_.parked_recv_.next(cancellable)) [[likely]] {
+                    if(cancellable) {
+                        parent_.lk_.unlock();
+
+                        if(!awt->acquire()) {
+                            parent_.lk_.lock();
+                            continue; 
+                        } else {
+                            parent_.lk_.lock();
+                        }
+                    }
+
+                    awt->resume((void*)&(self->tx));
+                    self->success = true;
+                    return true;
+                } else [[unlikely]] {
+                    self->parent_.parked_send_.park(self);
+                    return false;
+                }
+            } while(true);
         }
 
     private:
@@ -199,16 +227,31 @@ private:
 
         static bool on_ready_impl(void* v) {
             auto self = (recv_interface*)v;
-            if(self->parent_.closed_flag_) [[unlikely]] {
-                return true;
-            } else if(auto* awt = self->parent_.parked_send_.next()) [[likely]] {
-                awt->resume(self->destination);
-                self->success = true;
-                return true;
-            } else [[unlikely]] {
-                self->parent_.parked_recv_.park(self);
-                return false;
-            }
+            bool cancellable = false;
+
+            do {
+                if(self->parent_.closed_flag_) [[unlikely]] {
+                    return true;
+                } else if(auto* awt = self->parent_.parked_send_.next(cancellable)) [[likely]] {
+                    if(cancellable) {
+                        parent_.lk_.unlock();
+
+                        if(!awt->acquire()) {
+                            parent_.lk_.lock();
+                            continue; 
+                        } else {
+                            parent_.lk_.lock();
+                        }
+                    }
+
+                    awt->resume(self->destination);
+                    self->success = true;
+                    return true;
+                } else [[unlikely]] {
+                    self->parent_.parked_recv_.park(self);
+                    return false;
+                }
+            } while(true);
         }
 
     private:
@@ -217,16 +260,29 @@ private:
 
     template <typename U>
     inline hce::yield<result> try_send_(U&& s) {
-        std::lock_guard<LOCK> lk(lk_);
+        bool cancellable = false;
 
-        if(closed_flag_) [[unlikely]] {
-            return { result::closed };
-        } else if(auto* awt = parked_recv_.next()) [[likely]] {
-            detail::transfer tx(detail::pointer_send<U>,&s);
-            awt->resume((void*)(&tx));
+        std::unique_lock<LOCK> lk(lk_);
 
-            return { result::success };
-        } else [[unlikely]] { return { result::failure }; }
+        do {
+            if(closed_flag_) [[unlikely]] {
+                return { result::closed };
+            } else if(auto* awt = parked_recv_.next(cancellable)) [[likely]] {
+                if(cancellable) {
+                    lk.unlock();
+
+                    if(!awt->acquire()) {
+                        lk.lock();
+                        continue; 
+                    }  // yields don't need to relock here
+                }
+
+                detail::transfer tx(detail::pointer_send<U>,&s);
+                awt->resume((void*)(&tx));
+
+                return { result::success };
+            } else [[unlikely]] { return { result::failure }; }
+        } while(true);
     }
 
     // cancellable operations implementation
@@ -290,7 +346,7 @@ private:
                 return ((cancellable_base*)v)->result_;
             }
 
-            parked_node node;
+            parked_cancellable_node node;
             bool is_send;
             channel::result result_ = channel::result::failure;
         };
@@ -304,17 +360,32 @@ private:
 
             static bool on_ready_impl(void* v) {
                 auto self = (cancellable_send*)v;
-                if(self->parent_.closed_flag_) [[unlikely]] {
-                    self->result_ = channel::result::closed;
-                    return true;
-                } else if(auto* awt = self->parent_.parked_recv_.next()) [[likely]] {
-                    awt->resume((void*)&(self->tx));
-                    self->result_ = channel::result::success;
-                    return true;
-                } else [[unlikely]] {
-                    self->parent_.parked_send_.park_cancellable(self->node, self);
-                    return false;
-                }
+                bool cancellable = false;
+
+                do {
+                    if(self->parent_.closed_flag_) [[unlikely]] {
+                        self->result_ = channel::result::closed;
+                        return true;
+                    } else if(auto* awt = self->parent_.parked_recv_.next(cancellable)) [[likely]] {
+                        if(cancellable) {
+                            parent_.lk_.unlock();
+
+                            if(!awt->acquire()) {
+                                parent_.lk_.lock();
+                                continue; 
+                            } else {
+                                parent_.lk_.lock();
+                            }
+                        }
+
+                        awt->resume((void*)&(self->tx));
+                        self->result_ = channel::result::success;
+                        return true;
+                    } else [[unlikely]] {
+                        self->parent_.parked_send_.park_cancellable(self->node, self);
+                        return false;
+                    }
+                } while(true);
             }
 
             unbuffered& parent_;
@@ -330,17 +401,32 @@ private:
 
             static bool on_ready_impl(void* v) {
                 auto self = (cancellable_recv*)v;
-                if(self->parent_.closed_flag_) [[unlikely]] {
-                    self->result_ = channel::result::closed;
-                    return true;
-                } else if(auto* awt = self->parent_.parked_send_.next()) [[likely]] {
-                    awt->resume(self->destination);
-                    self->result_ = channel::result::success;
-                    return true;
-                } else [[unlikely]] {
-                    self->parent_.parked_recv_.park_cancellable(self->node, self);
-                    return false;
-                }
+                bool cancellable = false;
+
+                do {
+                    if(self->parent_.closed_flag_) [[unlikely]] {
+                        self->result_ = channel::result::closed;
+                        return true;
+                    } else if(auto* awt = self->parent_.parked_send_.next(cancellable)) [[likely]] {
+                        if(cancellable) {
+                            parent_.lk_.unlock();
+
+                            if(!awt->acquire()) {
+                                parent_.lk_.lock();
+                                continue; 
+                            } else {
+                                parent_.lk_.lock();
+                            }
+                        }
+
+                        awt->resume(self->destination);
+                        self->result_ = channel::result::success;
+                        return true;
+                    } else [[unlikely]] {
+                        self->parent_.parked_recv_.park_cancellable(self->node, self);
+                        return false;
+                    }
+                } while(true);
             }
 
             unbuffered& parent_;
