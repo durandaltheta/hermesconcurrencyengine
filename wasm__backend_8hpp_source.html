@@ -131,60 +131,64 @@ $(function() {
 <div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>        <span class="keywordtype">bool</span> cancelled = <span class="keyword">false</span>;</div>
 <div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>    };</div>
 <div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span> </div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    <span class="keyword">using </span>op_node = <a class="code hl_struct" href="structhce_1_1intrusive_1_1node.html">hce::intrusive::node&lt;op_data&gt;</a>;</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span> </div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>    <span class="keyword">struct </span>fd_ops {</div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>        op_node* read_op = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>        op_node* write_op = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>    };</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span> </div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>    <span class="comment">// Custom deleter that returns the node to the pool instead of delete.</span></div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>    <span class="comment">// Mutex protects the non-thread-safe pool.</span></div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>    <span class="keyword">struct </span>op_deleter {</div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>        <a class="code hl_struct" href="structhce_1_1pool__allocator.html">hce::pool_allocator&lt;op_node&gt;</a>* pool = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>        std::mutex* mutex = <span class="keyword">nullptr</span>;</div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>        <span class="keywordtype">void</span> operator()(op_node* p) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>            <span class="keywordflow">if</span> (p &amp;&amp; pool &amp;&amp; mutex) {</div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>                std::lock_guard&lt;std::mutex&gt; lk(*mutex);</div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>                p-&gt;~op_node();</div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>                pool-&gt;<a class="code hl_function" href="structhce_1_1pool__allocator.html#ac849629465ccb32e0a0ccb4d746bd7c8">deallocate</a>(p, 1);</div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>            }</div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>        }</div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>    };</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span> </div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>    <span class="keyword">using </span>op_ptr = std::unique_ptr&lt;op_node, op_deleter&gt;;</div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span> </div>
-<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>    <span class="keywordtype">void</span> io_thread_main();</div>
-<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>    <span class="keywordtype">void</span> set_nonblocking(<span class="keywordtype">int</span> fd);</div>
-<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>    <span class="keywordtype">void</span> rebuild_pfds();</div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    <span class="keyword">struct </span>op_node {</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>        op_data value;</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        <a class="code hl_struct" href="structhce_1_1intrusive_1_1hook.html">hce::intrusive::hook</a> h;</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>        op_node() { h.set_parent(<span class="keyword">this</span>); }</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>    };</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span> </div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>    <span class="keyword">struct </span>fd_ops {</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>        op_node* read_op = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>        op_node* write_op = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>    };</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span> </div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>    <span class="comment">// Custom deleter that returns the node to the pool instead of delete.</span></div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>    <span class="comment">// Mutex protects the non-thread-safe pool.</span></div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>    <span class="keyword">struct </span>op_deleter {</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>        <a class="code hl_struct" href="structhce_1_1pool__allocator.html">hce::pool_allocator&lt;op_node&gt;</a>* pool = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>        std::mutex* mutex = <span class="keyword">nullptr</span>;</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>        <span class="keywordtype">void</span> operator()(op_node* p) <span class="keyword">const</span> <span class="keyword">noexcept</span> {</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>            <span class="keywordflow">if</span> (p &amp;&amp; pool &amp;&amp; mutex) {</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>                std::lock_guard&lt;std::mutex&gt; lk(*mutex);</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>                p-&gt;~op_node();</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>                pool-&gt;<a class="code hl_function" href="structhce_1_1pool__allocator.html#ac849629465ccb32e0a0ccb4d746bd7c8">deallocate</a>(p, 1);</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>            }</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>        }</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>    };</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span> </div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>    <span class="keyword">using </span>op_ptr = std::unique_ptr&lt;op_node, op_deleter&gt;;</div>
 <div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span> </div>
-<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>    op_ptr extract_op(op_node* node);</div>
-<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>    op_ptr allocate_node();</div>
-<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span> </div>
-<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> thread_count_;</div>
-<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>    hce::thread thread_;</div>
-<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>    std::atomic&lt;bool&gt; running_{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    std::atomic&lt;bool&gt; started_{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    std::atomic&lt;bool&gt; stopped_{<span class="keyword">false</span>};</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    std::atomic&lt;op_id&gt; next_id_{1};</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span> </div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    std::mutex mutex_;</div>
-<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    hce::pool_allocator&lt;op_node&gt; node_pool_{256};</div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>    std::unordered_map&lt;op_id, op_ptr&gt; owned_ops_;</div>
-<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>    std::unordered_map&lt;int, fd_ops&gt; ops_by_fd_;</div>
-<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>    hce::intrusive::list&lt;&gt; active_;</div>
-<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>    <span class="keywordtype">bool</span> dirty_ = <span class="keyword">true</span>;</div>
-<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span> </div>
-<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>    <span class="comment">// Cached poll set. Rebuilt only when dirty_ is set.</span></div>
-<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>    std::vector&lt;pollfd&gt; pfds_;</div>
-<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span> </div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>    <span class="keywordtype">int</span> wake_pipe_[2] = {-1, -1};</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>};</div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>    <span class="keywordtype">void</span> io_thread_main();</div>
+<div class="line"><a id="l00101" name="l00101"></a><span class="lineno">  101</span>    <span class="keywordtype">void</span> set_nonblocking(<span class="keywordtype">int</span> fd);</div>
+<div class="line"><a id="l00102" name="l00102"></a><span class="lineno">  102</span>    <span class="keywordtype">void</span> rebuild_pfds();</div>
+<div class="line"><a id="l00103" name="l00103"></a><span class="lineno">  103</span> </div>
+<div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>    op_ptr extract_op(op_node* node);</div>
+<div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span>    op_ptr allocate_node();</div>
+<div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> thread_count_;</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    hce::thread thread_;</div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    std::atomic&lt;bool&gt; running_{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    std::atomic&lt;bool&gt; started_{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    std::atomic&lt;bool&gt; stopped_{<span class="keyword">false</span>};</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>    std::atomic&lt;op_id&gt; next_id_{1};</div>
+<div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span> </div>
+<div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>    std::mutex mutex_;</div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>    hce::pool_allocator&lt;op_node&gt; node_pool_{256};</div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>    std::unordered_map&lt;op_id, op_ptr&gt; owned_ops_;</div>
+<div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span>    std::unordered_map&lt;int, fd_ops&gt; ops_by_fd_;</div>
+<div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>    hce::intrusive::list active_;</div>
+<div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>    <span class="keywordtype">bool</span> dirty_ = <span class="keyword">true</span>;</div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span> </div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    <span class="comment">// Cached poll set. Rebuilt only when dirty_ is set.</span></div>
+<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span>    std::vector&lt;pollfd&gt; pfds_;</div>
+<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span> </div>
+<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    <span class="keywordtype">int</span> wake_pipe_[2] = {-1, -1};</div>
+<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>};</div>
 </div>
-<div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span> </div>
-<div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>} <span class="comment">// network</span></div>
-<div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>} <span class="comment">// impl</span></div>
-<div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>} <span class="comment">// hce</span></div>
+<div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span> </div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>} <span class="comment">// network</span></div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>} <span class="comment">// impl</span></div>
+<div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>} <span class="comment">// hce</span></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1wasm__backend_html_a16595b091407b88b938918ddbd91ba70"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a16595b091407b88b938918ddbd91ba70">hce::impl::network::wasm_backend::register_op</a></div><div class="ttdeci">op_id register_op(int fd, interest i, void *user, completion_fn complete) override</div><div class="ttdoc">Register interest on a non-blocking socket.</div></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1wasm__backend_html_a1e9452f9539315acd5f90e30132baa76"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a1e9452f9539315acd5f90e30132baa76">hce::impl::network::wasm_backend::cancel</a></div><div class="ttdeci">bool cancel(op_id id) override</div><div class="ttdoc">Cancel a previously registered operation.</div></div>
 <div class="ttc" id="astructhce_1_1impl_1_1network_1_1wasm__backend_html_a4d433a5dae6765e075ff233a88aa1391"><div class="ttname"><a href="structhce_1_1impl_1_1network_1_1wasm__backend.html#a4d433a5dae6765e075ff233a88aa1391">hce::impl::network::wasm_backend::stop</a></div><div class="ttdeci">void stop() override</div><div class="ttdoc">Stop the IO threads and wait for them to exit.</div></div>
@@ -195,7 +199,7 @@ $(function() {
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_a00b34a18976c00bb4bd9fb27e69e71c5"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#a00b34a18976c00bb4bd9fb27e69e71c5">hce::interface::network::backend::op_id</a></div><div class="ttdeci">uint64_t op_id</div><div class="ttdoc">Unique identifier for a registered operation (for cancellation).</div><div class="ttdef"><b>Definition</b> interface.hpp:67</div></div>
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_a46502000ced700b583a8d19ea79b8716"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#a46502000ced700b583a8d19ea79b8716">hce::interface::network::backend::interest</a></div><div class="ttdeci">interest</div><div class="ttdoc">Interest mask for a registered operation.</div><div class="ttdef"><b>Definition</b> interface.hpp:43</div></div>
 <div class="ttc" id="astructhce_1_1interface_1_1network_1_1backend_html_af7fb4be120a2edf2abd19e2e59af8c94"><div class="ttname"><a href="structhce_1_1interface_1_1network_1_1backend.html#af7fb4be120a2edf2abd19e2e59af8c94">hce::interface::network::backend::completion_fn</a></div><div class="ttdeci">std::function&lt; void( int fd, std::error_code ec, uint32_t events, void *user)&gt; completion_fn</div><div class="ttdoc">Completion callback invoked from an IO thread.</div><div class="ttdef"><b>Definition</b> interface.hpp:58</div></div>
-<div class="ttc" id="astructhce_1_1intrusive_1_1node_html"><div class="ttname"><a href="structhce_1_1intrusive_1_1node.html">hce::intrusive::node</a></div><div class="ttdoc">an intrusive node</div><div class="ttdef"><b>Definition</b> intrusive_list.hpp:123</div></div>
+<div class="ttc" id="astructhce_1_1intrusive_1_1hook_html"><div class="ttname"><a href="structhce_1_1intrusive_1_1hook.html">hce::intrusive::hook</a></div><div class="ttdoc">a linkage hook for intrusive lists</div><div class="ttdef"><b>Definition</b> intrusive_list.hpp:25</div></div>
 <div class="ttc" id="astructhce_1_1pool__allocator_html"><div class="ttname"><a href="structhce_1_1pool__allocator.html">hce::pool_allocator</a></div><div class="ttdoc">a pool allocator</div><div class="ttdef"><b>Definition</b> alloc.hpp:365</div></div>
 <div class="ttc" id="astructhce_1_1pool__allocator_html_ac849629465ccb32e0a0ccb4d746bd7c8"><div class="ttname"><a href="structhce_1_1pool__allocator.html#ac849629465ccb32e0a0ccb4d746bd7c8">hce::pool_allocator::deallocate</a></div><div class="ttdeci">void deallocate(T *t, std::size_t n)</div><div class="ttdoc">deallocate a block of memory</div><div class="ttdef"><b>Definition</b> alloc.hpp:448</div></div>
 <div class="ttc" id="athread_8hpp_html"><div class="ttname"><a href="thread_8hpp.html">thread.hpp</a></div><div class="ttdoc">hce::thread — a std::thread-compatible wrapper that ensures correct pthread creation on Emscripten/WA...</div></div>

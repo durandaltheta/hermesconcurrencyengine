@@ -1,7 +1,7 @@
-<map id="hce::intrusive::list&lt; HOOK_COUNT &gt;::base_iterator" name="hce::intrusive::list&lt; HOOK_COUNT &gt;::base_iterator">
-<area shape="rect" id="Node000001" title=" " alt="" coords="5,36,189,97"/>
-<area shape="rect" id="Node000002" href="$structhce_1_1intrusive_1_1list_1_1iterator.html" title=" " alt="" coords="237,5,438,50"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="203,47,239,43,234,45,205,52"/>
-<area shape="rect" id="Node000003" href="$structhce_1_1intrusive_1_1list_1_1reverse__iterator.html" title=" " alt="" coords="237,74,438,136"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="204,81,239,89,233,89,204,86"/>
+<map id="hce::intrusive::list::base_iterator" name="hce::intrusive::list::base_iterator">
+<area shape="rect" id="Node000001" title=" " alt="" coords="85,5,223,50"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1intrusive_1_1list_1_1iterator.html" title=" " alt="" coords="5,98,143,143"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="127,61,95,100,91,96,123,63"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1intrusive_1_1list_1_1reverse__iterator.html" title=" " alt="" coords="167,98,304,143"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="184,59,219,98,214,98,182,64"/>
 </map>

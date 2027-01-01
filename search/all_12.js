@@ -16,7 +16,7 @@ var searchData=
   ['ticks_13',['ticks',['../structhce_1_1timer_1_1ticks.html',1,'hce::timer']]],
   ['timer_14',['timer',['../structhce_1_1lifecycle_1_1config_1_1timer.html',1,'hce::lifecycle::config::timer'],['../structhce_1_1timer.html',1,'hce::timer']]],
   ['timers_15',['Timers',['../index.html#autotoc_md25',1,'']]],
-  ['to_16',['to',['../structhce_1_1intrusive_1_1node.html#a2ef9c7e93106b91c195565a7a1c98939',1,'hce::intrusive::node::to()'],['../chrono_8hpp.html#a486c0484c7e2e4845fcabd5943c91d38',1,'hce::chrono::to()']]],
+  ['to_16',['to',['../chrono_8hpp.html#a486c0484c7e2e4845fcabd5943c91d38',1,'hce::chrono']]],
   ['to_5fdestination_17',['to_destination',['../structhce_1_1awaitable_1_1interface.html#aa919da40d7ec49f16350dba9fba1d83b',1,'hce::awaitable::interface']]],
   ['to_5fdestination_5fdefault_18',['to_destination_default',['../structhce_1_1awaitable_1_1interface.html#aa210c56c026e87919ef5299ba7854389',1,'hce::awaitable::interface']]],
   ['to_5fdestination_5ff_19',['to_destination_f',['../structhce_1_1awaitable_1_1interface.html#aea0b1f25ee694ce378d223a5854cd8d0',1,'hce::awaitable::interface']]],

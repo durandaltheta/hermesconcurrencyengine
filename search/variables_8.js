@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['loglevel_0',['loglevel',['../structhce_1_1lifecycle_1_1config_1_1logging.html#a843d916a6988deac86621b3151033cf1',1,'hce::lifecycle::config::logging::loglevel'],['../structhce_1_1config_1_1scheduler_1_1config.html#ab1058ce46dcc04e2f569f0b8cefd0c28',1,'hce::config::scheduler::config::loglevel']]]
+  ['max_5fpayload_0',['max_payload',['../structhce_1_1transmit_1_1protocol_1_1length__prefixed_1_1byte.html#aac4e43c6fe2129e8c5a43474c28163e8',1,'hce::transmit::protocol::length_prefixed::byte::max_payload'],['../structhce_1_1transmit_1_1protocol_1_1length__prefixed_1_1base64.html#a7378009d2498b4745c983b6f781da75d',1,'hce::transmit::protocol::length_prefixed::base64::max_payload']]]
 ];

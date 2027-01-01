@@ -42,7 +42,7 @@ var searchData=
   ['info_3c_20wchar_5ft_2c_20void_20_3e_39',['info&lt; wchar_t, void &gt;',['../structhce_1_1type_1_1info_3_01wchar__t_00_01void_01_4.html',1,'hce::type']]],
   ['init_40',['init',['../structhce_1_1timer.html#afabcb3c5ee9f8dfeac1aac977967364c',1,'hce::timer']]],
   ['initialize_41',['initialize',['../structhce_1_1lifecycle.html#a3c0637bb537d3b6b61a6869fc0e3d17e',1,'hce::lifecycle']]],
-  ['insert_42',['insert',['../structhce_1_1intrusive_1_1list.html#a9c82c1784a9c6bf542e2c516a5c25751',1,'hce::intrusive::list::insert(const iterator &amp;it, node_type &amp;n)'],['../structhce_1_1intrusive_1_1list.html#a801e62f5758e3375703c519ccfa2e527',1,'hce::intrusive::list::insert(const reverse_iterator &amp;it, node_type &amp;n)']]],
+  ['insert_42',['insert',['../structhce_1_1intrusive_1_1list.html#ab0af7973580586f7103768bc1e779687',1,'hce::intrusive::list::insert(const iterator &amp;it, hook_type &amp;h)'],['../structhce_1_1intrusive_1_1list.html#a60a7eb296dcaecf2ffc3830c6c2770f8',1,'hce::intrusive::list::insert(const reverse_iterator &amp;it, hook_type &amp;h)']]],
   ['install_43',['install',['../structhce_1_1cleanup.html#afb2d3320b5a748f2b4140bf1ed26f3f5',1,'hce::cleanup::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()'],['../structhce_1_1environment.html#a64b6eaf55e5d381529fc036d4948c33a',1,'hce::environment::install()']]],
   ['install_5fbackend_44',['install_backend',['../structhce_1_1network.html#a2e97c31232db239a9e062da08cb0a26b',1,'hce::network']]],
   ['integration_45',['Continuous Integration',['../index.html#autotoc_md10',1,'']]],
@@ -52,6 +52,5 @@ var searchData=
   ['interface_3c_20std_3a_3abasic_5fstring_3c_20char_2c_20std_3a_3achar_5ftraits_3c_20char_20_3e_2c_20std_3a_3aallocator_3c_20char_20_3e_20_3e_20_3e_49',['interface&lt; std::basic_string&lt; char, std::char_traits&lt; char &gt;, std::allocator&lt; char &gt; &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
   ['interface_3c_20std_3a_3avector_3c_20std_3a_3abyte_20_3e_20_3e_50',['interface&lt; std::vector&lt; std::byte &gt; &gt;',['../structhce_1_1transmit_1_1protocol_1_1interface.html',1,'hce::transmit::protocol']]],
   ['interface_3c_20void_20_2a_20_3e_51',['interface&lt; void * &gt;',['../structhce_1_1channel_1_1interface.html',1,'hce::channel']]],
-  ['is_52',['is',['../structhce_1_1intrusive_1_1node.html#a476b159593fd14d3ce3ebb82cddb6c83',1,'hce::intrusive::node']]],
-  ['iterator_53',['iterator',['../structhce_1_1intrusive_1_1list_1_1iterator.html',1,'hce::intrusive::list&lt; HOOK_COUNT &gt;::iterator'],['../structhce_1_1list_1_1iterator.html',1,'hce::list&lt; T, Allocator &gt;::iterator']]]
+  ['iterator_52',['iterator',['../structhce_1_1intrusive_1_1list_1_1iterator.html',1,'hce::intrusive::list::iterator'],['../structhce_1_1list_1_1iterator.html',1,'hce::list&lt; T, Allocator &gt;::iterator']]]
 ];

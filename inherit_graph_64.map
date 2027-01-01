@@ -1,3 +1,97 @@
 <map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
-<area shape="rect" id="Node000000" href="$structhce_1_1pool__allocator.html" title="a pool allocator" alt="" coords="5,5,188,33"/>
+<area shape="rect" id="Node000000" href="$structhce_1_1printable.html" title=" " alt="" coords="50,689,160,717"/>
+<area shape="rect" id="Node000001" href="$structhce_1_1channel_1_1interface.html" title=" " alt="" coords="276,265,446,310"/>
+<area shape="poly" id="edge44_Node000000_Node000001" title=" " alt="" coords="106,673,118,602,142,508,161,457,185,407,215,361,251,320,277,304,274,308,254,324,219,364,190,410,166,459,147,509,123,603,112,674"/>
+<area shape="rect" id="Node000003" href="$structhce_1_1channel_1_1interface.html" title=" " alt="" coords="276,334,446,379"/>
+<area shape="poly" id="edge46_Node000000_Node000003" title=" " alt="" coords="109,673,124,614,152,538,170,498,193,458,220,422,251,389,277,374,274,378,254,393,224,425,197,461,175,500,156,540,130,616,115,674"/>
+<area shape="rect" id="Node000005" href="$structhce_1_1slab__allocator.html" title=" " alt="" coords="269,403,452,430"/>
+<area shape="poly" id="edge48_Node000000_Node000005" title=" " alt="" coords="112,674,129,623,157,560,198,496,223,466,251,441,276,429,273,433,254,445,226,470,202,499,162,563,134,625,117,675"/>
+<area shape="rect" id="Node000006" href="$structhce_1_1blocking.html" title="singleton service maintaining worker threads for executing blocking calls" alt="" coords="307,5,414,33"/>
+<area shape="poly" id="edge49_Node000000_Node000006" title=" " alt="" coords="108,673,132,530,170,331,212,146,232,80,251,44,277,27,309,19,305,23,279,32,255,48,237,82,217,147,175,332,138,531,114,674"/>
+<area shape="rect" id="Node000008" href="$structhce_1_1channel_1_1interface.html" title="interface for coroutine&#45;safe channel implementations" alt="" coords="257,455,464,482"/>
+<area shape="poly" id="edge50_Node000000_Node000008" title=" " alt="" coords="115,675,136,633,165,584,204,535,251,493,278,481,275,485,254,497,208,538,170,587,140,636,121,676"/>
+<area shape="rect" id="Node000017" href="$structhce_1_1condition__variable.html" title="condition_variable variant which only accepts hce::unique_lock&lt;hce::mutex&gt;" alt="" coords="275,507,447,534"/>
+<area shape="poly" id="edge59_Node000000_Node000017" title=" " alt="" coords="122,675,174,609,211,574,251,545,282,533,278,537,254,549,214,578,178,613,126,678"/>
+<area shape="rect" id="Node000018" href="$structhce_1_1condition__variable__any.html" title="a united coroutine and non&#45;coroutine condition_variable accepting any templated Lock" alt="" coords="259,559,462,586"/>
+<area shape="poly" id="edge60_Node000000_Node000018" title=" " alt="" coords="132,677,185,636,252,597,288,585,285,589,254,602,188,640,136,680"/>
+<area shape="rect" id="Node000019" href="$structhce_1_1environment.html" title="an object capable of representing and installing an hce environment" alt="" coords="293,611,428,638"/>
+<area shape="poly" id="edge61_Node000000_Node000019" title=" " alt="" coords="156,681,252,649,300,637,296,641,253,654,160,685"/>
+<area shape="rect" id="Node000020" href="$structhce_1_1global.html" title="the object managing the process&#45;wide global scheduler instance" alt="" coords="315,57,407,85"/>
+<area shape="poly" id="edge62_Node000000_Node000020" title=" " alt="" coords="107,673,123,549,152,376,171,287,194,207,221,141,235,115,251,96,280,77,316,70,312,74,282,82,254,100,240,118,225,143,199,209,177,289,157,377,128,550,112,674"/>
+<area shape="rect" id="Node000022" href="$structhce_1_1id.html" title="identifier object interface" alt="" coords="329,663,393,690"/>
+<area shape="poly" id="edge63_Node000000_Node000022" title=" " alt="" coords="174,694,330,678,326,682,177,698"/>
+<area shape="rect" id="Node000025" href="$structhce_1_1lifecycle.html" title="RAII configuration and management object for this framework." alt="" coords="307,109,414,137"/>
+<area shape="poly" id="edge66_Node000000_Node000025" title=" " alt="" coords="107,674,125,559,155,401,175,321,197,248,223,189,251,148,277,131,309,123,305,127,279,136,255,152,227,191,202,250,180,323,160,403,130,560,113,675"/>
+<area shape="rect" id="Node000027" href="$structhce_1_1lifecycle_1_1manager.html" title="process&#45;wide object responsible for managing scheduler lifecycles" alt="" coords="274,1183,448,1210"/>
+<area shape="poly" id="edge67_Node000000_Node000027" title=" " alt="" coords="107,730,114,818,122,875,134,936,153,999,178,1061,212,1118,254,1168,276,1184,271,1184,251,1172,207,1121,173,1063,148,1001,129,937,117,876,109,819,106,735"/>
+<area shape="rect" id="Node000029" href="$structhce_1_1lockfree.html" title="no&#45;op lockable for use only when all access is already serialized on the same thread (e...." alt="" coords="308,715,414,742"/>
+<area shape="poly" id="edge68_Node000000_Node000029" title=" " alt="" coords="174,708,310,722,306,725,177,713"/>
+<area shape="rect" id="Node000030" href="$structhce_1_1migrater.html" title="object responsible for scheduling and executing coroutines" alt="" coords="307,767,415,794"/>
+<area shape="poly" id="edge69_Node000000_Node000030" title=" " alt="" coords="158,720,253,751,309,767,304,770,252,756,160,725"/>
+<area shape="rect" id="Node000031" href="$structhce_1_1mutex.html" title="a mutex capable of synchronizing any combination of coroutines and non&#45;coroutines" alt="" coords="314,819,408,846"/>
+<area shape="poly" id="edge70_Node000000_Node000031" title=" " alt="" coords="133,725,188,765,254,803,315,824,311,826,252,808,185,770,134,730"/>
+<area shape="rect" id="Node000032" href="$structhce_1_1network.html" title="a tcp networking service" alt="" coords="308,1235,414,1262"/>
+<area shape="poly" id="edge71_Node000000_Node000032" title=" " alt="" coords="111,729,132,840,163,987,182,1061,205,1129,229,1183,255,1220,280,1236,311,1246,305,1247,277,1241,251,1224,224,1186,200,1130,177,1063,158,988,126,841,110,735"/>
+<area shape="rect" id="Node000034" href="$structhce_1_1opaque__pointer.html" title="a type erased unique pointer" alt="" coords="284,871,438,898"/>
+<area shape="poly" id="edge72_Node000000_Node000034" title=" " alt="" coords="124,727,178,793,214,827,254,856,286,870,281,872,251,860,211,831,175,796,124,732"/>
+<area shape="rect" id="Node000035" href="$structhce_1_1priority_1_1scheduler.html" title="manages schedulers configured for priority" alt="" coords="276,923,446,950"/>
+<area shape="poly" id="edge73_Node000000_Node000035" title=" " alt="" coords="118,729,141,770,170,819,208,867,254,908,279,921,274,923,251,912,204,871,166,822,136,773,119,734"/>
+<area shape="rect" id="Node000036" href="$structhce_1_1scope.html" title="awaitable synchronization object capable of awaiting zero or more awaitables" alt="" coords="253,975,469,1002"/>
+<area shape="poly" id="edge74_Node000000_Node000036" title=" " alt="" coords="114,730,134,781,162,843,202,907,227,935,254,960,277,973,272,975,251,964,223,939,198,910,158,846,129,783,114,735"/>
+<area shape="rect" id="Node000037" href="$structhce_1_1slab__allocator.html" title="a slab allocator of one or more blocks of contiguous memory" alt="" coords="270,1027,452,1054"/>
+<area shape="poly" id="edge75_Node000000_Node000037" title=" " alt="" coords="111,730,128,791,155,867,174,907,196,945,223,981,254,1012,275,1026,270,1027,251,1016,219,985,192,948,169,909,150,869,123,793,111,735"/>
+<area shape="rect" id="Node000038" href="$structhce_1_1spinlock.html" title="core mechanism for atomic synchronization." alt="" coords="308,1079,414,1106"/>
+<area shape="poly" id="edge76_Node000000_Node000038" title=" " alt="" coords="109,730,123,800,148,890,166,938,190,984,219,1027,254,1064,279,1079,310,1088,305,1090,277,1084,251,1068,215,1030,185,987,162,940,143,892,118,802,109,735"/>
+<area shape="rect" id="Node000039" href="$structhce_1_1threadpool.html" title="an object providing access to a pool of worker schedulers" alt="" coords="300,1287,422,1314"/>
+<area shape="poly" id="edge77_Node000000_Node000039" title=" " alt="" coords="113,730,178,1029,220,1187,239,1243,255,1272,276,1286,302,1297,297,1297,273,1291,251,1276,234,1245,214,1189,173,1030,110,734"/>
+<area shape="rect" id="Node000041" href="$structhce_1_1timer.html" title="an namespace object with static methods capable of starting, cancelling, and handling timer timeouts" alt="" coords="317,1339,404,1366"/>
+<area shape="poly" id="edge78_Node000000_Node000041" title=" " alt="" coords="114,730,186,1065,228,1240,244,1298,255,1324,268,1334,284,1342,320,1352,314,1352,282,1347,265,1339,251,1327,239,1300,223,1241,181,1066,110,734"/>
+<area shape="rect" id="Node000043" href="$structhce_1_1transfer.html" title="a simple, single&#45;shot mechanism to send a value to an awaitable receiver" alt="" coords="269,1131,453,1158"/>
+<area shape="poly" id="edge79_Node000000_Node000043" title=" " alt="" coords="108,730,119,809,141,913,159,968,184,1022,215,1072,254,1116,273,1130,268,1130,251,1120,211,1076,179,1025,154,970,136,915,113,810,107,735"/>
+<area shape="rect" id="Node000044" href="$structhce_1_1transmit_1_1connection.html" title="an interface for connections" alt="" coords="268,161,454,189"/>
+<area shape="poly" id="edge80_Node000000_Node000044" title=" " alt="" coords="103,674,106,582,113,521,125,455,143,386,169,318,205,255,251,200,271,187,268,192,254,204,209,258,174,320,148,387,130,456,118,522,112,583,108,674"/>
+<area shape="rect" id="Node000047" href="$structhce_1_1unique__lock.html" title="a united coroutine and non&#45;coroutine unique_lock" alt="" coords="266,213,456,241"/>
+<area shape="poly" id="edge83_Node000000_Node000047" title=" " alt="" coords="104,673,110,590,118,535,131,476,149,414,175,355,208,299,251,251,270,239,267,244,254,254,213,302,180,357,154,416,136,477,123,536,115,590,109,674"/>
+<area shape="rect" id="Node000002" href="$structhce_1_1chan.html" title=" " alt="" coords="540,167,692,194"/>
+<area shape="poly" id="edge45_Node000001_Node000002" title=" " alt="" coords="457,256,468,250,482,239,491,228,500,216,516,205,547,193,543,197,518,209,504,220,495,231,485,243,470,255,461,260"/>
+<area shape="rect" id="Node000004" href="$structhce_1_1chan.html" title=" " alt="" coords="540,219,691,246"/>
+<area shape="poly" id="edge47_Node000003_Node000004" title=" " alt="" coords="457,326,467,320,482,304,490,288,499,272,515,256,542,244,538,248,519,260,503,275,495,291,487,307,471,324,461,330"/>
+<area shape="rect" id="Node000009" href="$structhce_1_1channel_1_1buffered.html" title=" " alt="" coords="522,685,709,730"/>
+<area shape="poly" id="edge51_Node000008_Node000009" title=" " alt="" coords="464,489,471,493,488,515,496,538,497,583,497,627,504,649,519,671,534,684,528,685,515,674,499,651,492,628,491,583,491,539,483,518,467,497,465,494"/>
+<area shape="rect" id="Node000010" href="$structhce_1_1channel_1_1unbuffered.html" title=" " alt="" coords="522,754,709,799"/>
+<area shape="poly" id="edge52_Node000008_Node000010" title=" " alt="" coords="465,489,471,493,493,524,501,556,501,587,497,618,493,648,492,679,500,709,519,740,533,753,528,754,515,744,495,711,487,679,487,648,492,617,496,586,496,556,488,527,467,497,466,494"/>
+<area shape="rect" id="Node000011" href="$structhce_1_1channel_1_1unlimited.html" title=" " alt="" coords="522,270,709,315"/>
+<area shape="poly" id="edge53_Node000008_Node000011" title=" " alt="" coords="461,445,467,440,479,427,486,413,491,385,496,355,503,340,515,325,534,313,531,318,519,329,507,343,501,357,496,386,491,415,484,430,471,444,465,448"/>
+<area shape="rect" id="Node000012" href="$structhce_1_1channel_1_1unlimited.html" title=" " alt="" coords="517,339,714,401"/>
+<area shape="poly" id="edge54_Node000008_Node000012" title=" " alt="" coords="445,448,468,439,492,426,516,412,545,399,541,403,518,416,495,431,470,444,448,452"/>
+<area shape="rect" id="Node000013" href="$structhce_1_1chan.html" title="communication object which can represent any object which implements channel::interface&lt;T&gt;" alt="" coords="555,425,676,453"/>
+<area shape="poly" id="edge55_Node000008_Node000013" title=" " alt="" coords="479,452,557,445,552,448,482,457"/>
+<area shape="rect" id="Node000014" href="$structhce_1_1channel_1_1buffered.html" title="buffered interface implementation" alt="" coords="522,477,709,522"/>
+<area shape="poly" id="edge56_Node000008_Node000014" title=" " alt="" coords="479,480,524,487,519,489,481,485"/>
+<area shape="rect" id="Node000015" href="$structhce_1_1channel_1_1unbuffered.html" title="unbuffered interface implementation" alt="" coords="522,546,709,591"/>
+<area shape="poly" id="edge57_Node000008_Node000015" title=" " alt="" coords="451,485,470,493,485,502,495,512,518,532,544,545,539,546,516,536,491,516,482,507,468,498,453,490"/>
+<area shape="rect" id="Node000016" href="$structhce_1_1channel_1_1unlimited.html" title="unlimited interface implementation" alt="" coords="522,616,709,660"/>
+<area shape="poly" id="edge58_Node000008_Node000016" title=" " alt="" coords="462,488,471,493,483,506,491,520,496,548,501,575,508,588,519,601,536,615,531,616,515,605,503,591,496,577,491,549,486,522,479,510,467,497,463,493"/>
+<area shape="rect" id="Node000023" href="$structhce_1_1sid.html" title="shared identifier object" alt="" coords="580,823,651,850"/>
+<area shape="poly" id="edge64_Node000022_Node000023" title=" " alt="" coords="408,677,441,685,471,701,483,715,490,729,496,757,501,784,507,797,519,809,548,825,582,834,577,836,546,830,515,813,503,800,496,786,490,758,485,730,479,718,467,705,439,689,409,682"/>
+<area shape="rect" id="Node000024" href="$structhce_1_1uid.html" title="unique identifier object" alt="" coords="580,875,652,902"/>
+<area shape="poly" id="edge65_Node000022_Node000024" title=" " alt="" coords="407,675,441,683,471,701,487,721,494,742,496,782,497,822,504,841,519,860,548,877,582,886,577,888,546,882,515,864,500,844,492,823,491,782,489,743,482,724,467,705,439,688,409,680"/>
+<area shape="rect" id="Node000045" href="$structhce_1_1network_1_1connection.html" title="a connected TCP stream." alt="" coords="524,47,708,74"/>
+<area shape="poly" id="edge81_Node000044_Node000045" title=" " alt="" coords="456,153,467,146,483,132,491,116,499,100,515,84,540,73,537,77,519,88,503,103,495,118,487,135,471,151,460,156"/>
+<area shape="rect" id="Node000046" href="$structhce_1_1sharedmemory_1_1connection.html" title="a shared memory interprocess connection" alt="" coords="536,98,695,143"/>
+<area shape="poly" id="edge82_Node000044_Node000046" title=" " alt="" coords="441,156,538,136,534,139,445,160"/>
+<area shape="rect" id="Node000007" href="$structhce_1_1service.html" title=" " alt="" coords="13,5,197,33"/>
+<area shape="poly" id="edge84_Node000007_Node000006" title=" " alt="" coords="211,17,309,17,305,21,215,21"/>
+<area shape="rect" id="Node000021" href="$structhce_1_1service.html" title=" " alt="" coords="20,57,190,85"/>
+<area shape="poly" id="edge85_Node000021_Node000020" title=" " alt="" coords="204,69,316,69,312,73,207,73"/>
+<area shape="rect" id="Node000026" href="$structhce_1_1service.html" title=" " alt="" coords="13,109,197,137"/>
+<area shape="poly" id="edge86_Node000026_Node000025" title=" " alt="" coords="211,121,309,121,305,125,214,125"/>
+<area shape="rect" id="Node000028" href="$structhce_1_1service.html" title=" " alt="" coords="11,1183,199,1210"/>
+<area shape="poly" id="edge87_Node000028_Node000027" title=" " alt="" coords="214,1194,276,1195,271,1198,215,1199"/>
+<area shape="rect" id="Node000033" href="$structhce_1_1service.html" title=" " alt="" coords="14,1235,196,1262"/>
+<area shape="poly" id="edge88_Node000033_Node000032" title=" " alt="" coords="211,1246,310,1247,305,1250,212,1251"/>
+<area shape="rect" id="Node000040" href="$structhce_1_1service.html" title=" " alt="" coords="5,1287,205,1314"/>
+<area shape="poly" id="edge89_Node000040_Node000039" title=" " alt="" coords="220,1298,302,1300,297,1301,221,1303"/>
+<area shape="rect" id="Node000042" href="$structhce_1_1service.html" title=" " alt="" coords="23,1339,187,1366"/>
+<area shape="poly" id="edge90_Node000042_Node000041" title=" " alt="" coords="203,1350,319,1352,314,1353,203,1355"/>
 </map>

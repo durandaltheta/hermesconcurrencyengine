@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.15.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Hermes Concurrency Engine: hce::intrusive::hook&lt; HOOK_COUNT &gt; Struct Template Reference</title>
+<title>Hermes Concurrency Engine: hce::intrusive::hook Struct Reference</title>
 <link href="tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="jquery.js"></script>
 <script type="text/javascript" src="dynsections.js"></script>
@@ -80,65 +80,58 @@ $(function() {
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#friends">Friends</a> &#124;
 <a href="structhce_1_1intrusive_1_1hook-members.html">List of all members</a>  </div>
-  <div class="headertitle"><div class="title">hce::intrusive::hook&lt; HOOK_COUNT &gt; Struct Template Reference</div></div>
+  <div class="headertitle"><div class="title">hce::intrusive::hook Struct Reference</div></div>
 </div><!--header-->
 <div class="contents">
 
-<p>a hook inside the node  
+<p>a linkage hook for intrusive lists  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="intrusive__list_8hpp_source.html">intrusive_list.hpp</a>&gt;</code></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-types" class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
-<tr class="memitem:ae01d2d746a9e6547d0b2246d3b9191b9" id="r_ae01d2d746a9e6547d0b2246d3b9191b9"><td class="memItemLeft" align="right" valign="top"><a id="ae01d2d746a9e6547d0b2246d3b9191b9" name="ae01d2d746a9e6547d0b2246d3b9191b9"></a>
-using&#160;</td><td class="memItemRight" valign="bottom"><b>self_type</b> = hook&lt;HOOK_COUNT&gt;</td></tr>
-<tr class="memitem:aaf7dc0c8b75ea0ee462870cdeefa5f49" id="r_aaf7dc0c8b75ea0ee462870cdeefa5f49"><td class="memItemLeft" align="right" valign="top"><a id="aaf7dc0c8b75ea0ee462870cdeefa5f49" name="aaf7dc0c8b75ea0ee462870cdeefa5f49"></a>
-using&#160;</td><td class="memItemRight" valign="bottom"><b>parent_type</b> = base_node&lt;HOOK_COUNT&gt;</td></tr>
-<tr class="memitem:a4586d61fb54cb61c11155e1e1938cbb1" id="r_a4586d61fb54cb61c11155e1e1938cbb1"><td class="memItemLeft" align="right" valign="top"><a id="a4586d61fb54cb61c11155e1e1938cbb1" name="a4586d61fb54cb61c11155e1e1938cbb1"></a>
-using&#160;</td><td class="memItemRight" valign="bottom"><b>list_type</b> = list&lt;HOOK_COUNT&gt;</td></tr>
+<tr class="memitem:ae9d7d1081ef6915f2b54c4da890b210d" id="r_ae9d7d1081ef6915f2b54c4da890b210d"><td class="memItemLeft" align="right" valign="top"><a id="ae9d7d1081ef6915f2b54c4da890b210d" name="ae9d7d1081ef6915f2b54c4da890b210d"></a>
+using&#160;</td><td class="memItemRight" valign="bottom"><b>self_type</b> = hook</td></tr>
+<tr class="memitem:a513e9bcea6d5941cd8b591e99a0f1ddb" id="r_a513e9bcea6d5941cd8b591e99a0f1ddb"><td class="memItemLeft" align="right" valign="top"><a id="a513e9bcea6d5941cd8b591e99a0f1ddb" name="a513e9bcea6d5941cd8b591e99a0f1ddb"></a>
+using&#160;</td><td class="memItemRight" valign="bottom"><b>list_type</b> = list</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:aaeff088a856f9ad9b29f309cd605e842" id="r_aaeff088a856f9ad9b29f309cd605e842"><td class="memItemLeft" align="right" valign="top"><a id="aaeff088a856f9ad9b29f309cd605e842" name="aaeff088a856f9ad9b29f309cd605e842"></a>
-&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (parent_type *p)</td></tr>
-<tr class="memitem:ac94003d49435da08bd14343b5e3540d1" id="r_ac94003d49435da08bd14343b5e3540d1"><td class="memItemLeft" align="right" valign="top"><a id="ac94003d49435da08bd14343b5e3540d1" name="ac94003d49435da08bd14343b5e3540d1"></a>
-&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (const self_type &amp;other)=delete</td></tr>
-<tr class="memitem:a47433412abe51941e814384ef72716ef" id="r_a47433412abe51941e814384ef72716ef"><td class="memItemLeft" align="right" valign="top"><a id="a47433412abe51941e814384ef72716ef" name="a47433412abe51941e814384ef72716ef"></a>
-&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (self_type &amp;&amp;other)=delete</td></tr>
-<tr class="memitem:ae6b7befb0f8a8d0aaff806632f63f2ca" id="r_ae6b7befb0f8a8d0aaff806632f63f2ca"><td class="memItemLeft" align="right" valign="top"><a id="ae6b7befb0f8a8d0aaff806632f63f2ca" name="ae6b7befb0f8a8d0aaff806632f63f2ca"></a>
-self_type &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const self_type &amp;other)=delete</td></tr>
-<tr class="memitem:ae233260e6694f65a4a574397a061aaa0" id="r_ae233260e6694f65a4a574397a061aaa0"><td class="memItemLeft" align="right" valign="top"><a id="ae233260e6694f65a4a574397a061aaa0" name="ae233260e6694f65a4a574397a061aaa0"></a>
-self_type &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (self_type &amp;&amp;other)=delete</td></tr>
-<tr class="memitem:ac74d456ce5a49a032683dd84d65c16e6" id="r_ac74d456ce5a49a032683dd84d65c16e6"><td class="memItemLeft" align="right" valign="top"><a id="ac74d456ce5a49a032683dd84d65c16e6" name="ac74d456ce5a49a032683dd84d65c16e6"></a>
-std::size_t&#160;</td><td class="memItemRight" valign="bottom"><b>index</b> () const</td></tr>
-<tr class="memitem:af529a99b9316af86ede0457f63ba2588" id="r_af529a99b9316af86ede0457f63ba2588"><td class="memItemLeft" align="right" valign="top"><a id="af529a99b9316af86ede0457f63ba2588" name="af529a99b9316af86ede0457f63ba2588"></a>
-parent_type *&#160;</td><td class="memItemRight" valign="bottom"><b>parent</b> () const</td></tr>
-<tr class="memitem:a1799201d8ac596aef8cab66a025e367b" id="r_a1799201d8ac596aef8cab66a025e367b"><td class="memItemLeft" align="right" valign="top"><a id="a1799201d8ac596aef8cab66a025e367b" name="a1799201d8ac596aef8cab66a025e367b"></a>
+<tr class="memitem:a07553b11875550e1428f89a66ccbbcf1" id="r_a07553b11875550e1428f89a66ccbbcf1"><td class="memItemLeft" align="right" valign="top"><a id="a07553b11875550e1428f89a66ccbbcf1" name="a07553b11875550e1428f89a66ccbbcf1"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (void *<a class="el" href="#adbb5c4db3820a8ced58debadd44b8126">parent</a>)</td></tr>
+<tr class="memitem:a2aaec37e569b8b2433c4811b0ba6adc6" id="r_a2aaec37e569b8b2433c4811b0ba6adc6"><td class="memItemLeft" align="right" valign="top"><a id="a2aaec37e569b8b2433c4811b0ba6adc6" name="a2aaec37e569b8b2433c4811b0ba6adc6"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (const self_type &amp;)=delete</td></tr>
+<tr class="memitem:a995afd6700de1ab94b6c48d0dd907534" id="r_a995afd6700de1ab94b6c48d0dd907534"><td class="memItemLeft" align="right" valign="top"><a id="a995afd6700de1ab94b6c48d0dd907534" name="a995afd6700de1ab94b6c48d0dd907534"></a>
+&#160;</td><td class="memItemRight" valign="bottom"><b>hook</b> (self_type &amp;&amp;)=delete</td></tr>
+<tr class="memitem:a28126a8f0d6d03d60f2200ee5a626823" id="r_a28126a8f0d6d03d60f2200ee5a626823"><td class="memItemLeft" align="right" valign="top"><a id="a28126a8f0d6d03d60f2200ee5a626823" name="a28126a8f0d6d03d60f2200ee5a626823"></a>
+self_type &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (const self_type &amp;)=delete</td></tr>
+<tr class="memitem:a511eeeec311286819479def9e1350850" id="r_a511eeeec311286819479def9e1350850"><td class="memItemLeft" align="right" valign="top"><a id="a511eeeec311286819479def9e1350850" name="a511eeeec311286819479def9e1350850"></a>
+self_type &amp;&#160;</td><td class="memItemRight" valign="bottom"><b>operator=</b> (self_type &amp;&amp;)=delete</td></tr>
+<tr class="memitem:adbb5c4db3820a8ced58debadd44b8126" id="r_adbb5c4db3820a8ced58debadd44b8126"><td class="memItemLeft" align="right" valign="top"><a id="adbb5c4db3820a8ced58debadd44b8126" name="adbb5c4db3820a8ced58debadd44b8126"></a>
+void *&#160;</td><td class="memItemRight" valign="bottom"><b>parent</b> () const</td></tr>
+<tr class="memdesc:adbb5c4db3820a8ced58debadd44b8126"><td class="mdescLeft">&#160;</td><td class="mdescRight">optional user-managed parent pointer (e.g. the containing object) <br /></td></tr>
+<tr class="memitem:aca61773391805e0720894a79de03a17b" id="r_aca61773391805e0720894a79de03a17b"><td class="memItemLeft" align="right" valign="top"><a id="aca61773391805e0720894a79de03a17b" name="aca61773391805e0720894a79de03a17b"></a>
+void&#160;</td><td class="memItemRight" valign="bottom"><b>set_parent</b> (void *p)</td></tr>
+<tr class="memitem:aaa7818b4620502a032fb4cc9a2ae10f9" id="r_aaa7818b4620502a032fb4cc9a2ae10f9"><td class="memItemLeft" align="right" valign="top"><a id="aaa7818b4620502a032fb4cc9a2ae10f9" name="aaa7818b4620502a032fb4cc9a2ae10f9"></a>
 list_type *&#160;</td><td class="memItemRight" valign="bottom"><b>owning_list</b> () const</td></tr>
-<tr class="memitem:a192cfbd4dd79e43fe618352253fb48e5" id="r_a192cfbd4dd79e43fe618352253fb48e5"><td class="memItemLeft" align="right" valign="top"><a id="a192cfbd4dd79e43fe618352253fb48e5" name="a192cfbd4dd79e43fe618352253fb48e5"></a>
+<tr class="memitem:a95af6934597bc7c9a66f8861c9037cb3" id="r_a95af6934597bc7c9a66f8861c9037cb3"><td class="memItemLeft" align="right" valign="top"><a id="a95af6934597bc7c9a66f8861c9037cb3" name="a95af6934597bc7c9a66f8861c9037cb3"></a>
 self_type *&#160;</td><td class="memItemRight" valign="bottom"><b>prev</b> () const</td></tr>
-<tr class="memitem:af15b47417123eb0030cee4b1d87efc69" id="r_af15b47417123eb0030cee4b1d87efc69"><td class="memItemLeft" align="right" valign="top"><a id="af15b47417123eb0030cee4b1d87efc69" name="af15b47417123eb0030cee4b1d87efc69"></a>
+<tr class="memitem:a74a03c5241f73e9245a695648eb98e5d" id="r_a74a03c5241f73e9245a695648eb98e5d"><td class="memItemLeft" align="right" valign="top"><a id="a74a03c5241f73e9245a695648eb98e5d" name="a74a03c5241f73e9245a695648eb98e5d"></a>
 self_type *&#160;</td><td class="memItemRight" valign="bottom"><b>next</b> () const</td></tr>
-<tr class="memitem:a76397a81d688bda02dddad4998b59948" id="r_a76397a81d688bda02dddad4998b59948"><td class="memItemLeft" align="right" valign="top"><a id="a76397a81d688bda02dddad4998b59948" name="a76397a81d688bda02dddad4998b59948"></a>
+<tr class="memitem:ad7cd69225e92c736c251c4f98ba0645e" id="r_ad7cd69225e92c736c251c4f98ba0645e"><td class="memItemLeft" align="right" valign="top"><a id="ad7cd69225e92c736c251c4f98ba0645e" name="ad7cd69225e92c736c251c4f98ba0645e"></a>
 bool&#160;</td><td class="memItemRight" valign="bottom"><b>embedded</b> () const</td></tr>
-<tr class="memdesc:a76397a81d688bda02dddad4998b59948"><td class="mdescLeft">&#160;</td><td class="mdescRight">return true if embedded in a list, else false <br /></td></tr>
+<tr class="memdesc:ad7cd69225e92c736c251c4f98ba0645e"><td class="mdescLeft">&#160;</td><td class="mdescRight">true if currently linked into a list <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-friends" class="groupheader"><a id="friends" name="friends"></a>
 Friends</h2></td></tr>
-<tr class="memitem:a324cdeda1b3bd0e2b17fddca2b5660a7" id="r_a324cdeda1b3bd0e2b17fddca2b5660a7"><td class="memTemplParams" colspan="2"><a id="a324cdeda1b3bd0e2b17fddca2b5660a7" name="a324cdeda1b3bd0e2b17fddca2b5660a7"></a>
-template&lt;std::size_t HC&gt; </td></tr>
-<tr class="memitem:a324cdeda1b3bd0e2b17fddca2b5660a7 template"><td class="memItemLeft" align="right" valign="top">struct&#160;</td><td class="memItemRight" valign="bottom"><b>base_node</b></td></tr>
-<tr class="memitem:a407fac8ed9b14bdb313397241061939d" id="r_a407fac8ed9b14bdb313397241061939d"><td class="memTemplParams" colspan="2"><a id="a407fac8ed9b14bdb313397241061939d" name="a407fac8ed9b14bdb313397241061939d"></a>
-template&lt;std::size_t HC&gt; </td></tr>
-<tr class="memitem:a407fac8ed9b14bdb313397241061939d template"><td class="memItemLeft" align="right" valign="top">struct&#160;</td><td class="memItemRight" valign="bottom"><b>list</b></td></tr>
-<tr class="memitem:a2a27059daa4ad8b56a9e545569264536" id="r_a2a27059daa4ad8b56a9e545569264536"><td class="memTemplParams" colspan="2"><a id="a2a27059daa4ad8b56a9e545569264536" name="a2a27059daa4ad8b56a9e545569264536"></a>
-template&lt;typename T, std::size_t HC&gt; </td></tr>
-<tr class="memitem:a2a27059daa4ad8b56a9e545569264536 template"><td class="memItemLeft" align="right" valign="top">struct&#160;</td><td class="memItemRight" valign="bottom"><b>node</b></td></tr>
+<tr class="memitem:a2cf117927ffaf58fc70e9a877976e544" id="r_a2cf117927ffaf58fc70e9a877976e544"><td class="memItemLeft" align="right" valign="top"><a id="a2cf117927ffaf58fc70e9a877976e544" name="a2cf117927ffaf58fc70e9a877976e544"></a>
+struct&#160;</td><td class="memItemRight" valign="bottom"><b>list</b></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><div class="compoundTemplParams">template&lt;std::size_t HOOK_COUNT&gt;<br />
-struct hce::intrusive::hook&lt; HOOK_COUNT &gt;</div><p>a hook inside the node </p>
+<div class="textblock"><p>a linkage hook for intrusive lists </p>
+<p>Hooks are embedded by user types. A single object may contain any number of independent hooks, allowing it to participate in any number of lists simultaneously. The list itself has no knowledge of the containing type or how many hooks that type has.</p>
+<p>The destructor automatically unlinks the hook from any list it currently belongs to. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>inc/hce/<a class="el" href="intrusive__list_8hpp_source.html">intrusive_list.hpp</a></li>
 </ul>
