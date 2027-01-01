@@ -87,7 +87,7 @@ $
 Coroutines are very, very fast. Here's a comparison of POD (plain old data) transfer comparisons taken from a run of this project's unit tests between coroutines, system threads, shared memory and tcp/ip:
 ```
 $ ./build/tst/hce_ut-sharedmemory --gtest_filter="*pod*"
-Note: Google Test filter = *compa*
+Note: Google Test filter = *pod*
 [==========] Running 3 tests from 1 test suite.
 [----------] Global test environment set-up.
 [----------] 3 tests from comparison_pod_suite

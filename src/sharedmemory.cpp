@@ -883,7 +883,6 @@ struct connection::write_op {
         {
             result = std::make_error_code(std::errc::not_connected);
             finished = true;
-            ready_ = true;
             return true;
         }
 
@@ -923,14 +922,12 @@ struct connection::write_op {
 
         result = {};
         finished = true;
-        ready_ = true;
         return true;
     }
 
     bool fail(std::errc ec) {
         result = std::make_error_code(ec);
         finished = true;
-        ready_ = true;
         return true;
     }
 
@@ -965,7 +962,6 @@ struct connection::write_op {
             if(rc < 0 && errno != EAGAIN && errno != EINTR) {
                 result = std::error_code(errno, std::system_category());
                 finished = true;
-                ready_ = true;
                 clear_wait();
                 return;
             }
@@ -982,13 +978,11 @@ struct connection::write_op {
             std::memory_order_relaxed);
     }
 
-    hce::spinlock slk_;
     std::shared_ptr<state> st_;
     std::span<const std::byte> data;
     uint32_t* space_wait = nullptr;
     uint32_t* space_seq = nullptr;
     size_t offset = 0;
-    bool ready_ = false;
     bool finished = false;
     bool fill_all = false;
     std::error_code result;
@@ -1025,7 +1019,6 @@ struct connection::read_op {
         if(buf.empty()) {
             result = size_t{0};
             finished = true;
-            ready_ = true;
             return true;
         }
 
@@ -1053,7 +1046,6 @@ struct connection::read_op {
 
         result = got;
         finished = true;
-        ready_ = true;
         return true;
     }
 
@@ -1065,7 +1057,6 @@ struct connection::read_op {
         if(eof) {
             result = got;
             finished = true;
-            ready_ = true;
             return true;
         }
 
@@ -1078,7 +1069,6 @@ struct connection::read_op {
             }
 
             finished = true;
-            ready_ = true;
             return true;
         }
 
@@ -1088,7 +1078,6 @@ struct connection::read_op {
     bool fail(std::errc ec) {
         result = hce::unexpected(std::make_error_code(ec));
         finished = true;
-        ready_ = true;
         return true;
     }
 
@@ -1122,7 +1111,6 @@ struct connection::read_op {
                 result = hce::unexpected(
                     std::error_code(errno, std::system_category()));
                 finished = true;
-                ready_ = true;
                 clear_wait();
                 return;
             }
@@ -1139,14 +1127,12 @@ struct connection::read_op {
             std::memory_order_relaxed);
     }
 
-    hce::spinlock slk_;
     std::shared_ptr<state> st_;
     std::span<std::byte> buf;
     bool fill_all = false;
     uint32_t* data_wait = nullptr;
     uint32_t* data_seq = nullptr;
     size_t got = 0;
-    bool ready_ = false;
     bool finished = false;
     hce::expected<size_t, std::error_code> result;
 };
