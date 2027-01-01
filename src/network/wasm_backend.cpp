@@ -149,7 +149,7 @@ wasm_backend::extract_op(op_node* node) {
         }
     }
     // O(1) unlink via the intrusive hook
-    active_.erase(*node);
+    active_.erase(node->h);
     auto owned = std::move(it->second);
     owned_ops_.erase(it);
     dirty_ = true;
@@ -184,7 +184,7 @@ wasm_backend::register_op(int fd,
     {
         std::lock_guard<std::mutex> lk(mutex_);
         owned_ops_[id] = std::move(node);
-        active_.push_back(*raw);
+        active_.push_back(raw->h);
 
         auto& fdops = ops_by_fd_[fd];
         short wanted = to_poll_events(i);
@@ -244,7 +244,7 @@ void wasm_backend::rebuild_pfds() {
     }
 
     for (auto it = active_.begin(); it != active_.end(); ++it) {
-        auto& data = static_cast<op_node&>(*it).value;
+        auto& data = static_cast<op_node*>(it->parent())->value;
         if (data.cancelled) {
             continue;
         }

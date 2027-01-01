@@ -70,7 +70,11 @@ private:
         bool cancelled = false;
     };
 
-    using op_node = hce::intrusive::node<op_data>;
+    struct op_node {
+        op_data value;
+        hce::intrusive::hook h;
+        op_node() { h.set_parent(this); }
+    };
 
     struct fd_ops {
         op_node* read_op = nullptr;
@@ -111,7 +115,7 @@ private:
     hce::pool_allocator<op_node> node_pool_{256};
     std::unordered_map<op_id, op_ptr> owned_ops_;
     std::unordered_map<int, fd_ops> ops_by_fd_;
-    hce::intrusive::list<> active_;
+    hce::intrusive::list active_;
     bool dirty_ = true;
 
     // Cached poll set. Rebuilt only when dirty_ is set.
