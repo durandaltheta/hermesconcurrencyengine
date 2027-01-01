@@ -1143,3 +1143,191 @@ TEST(sharedmemory, send_waits_until_space_available) {
     (void)more_awt;
     (void)drain_awt;
 }
+
+
+// ---------------------------------------------------------------------------
+// connection::config (spin) API
+// ---------------------------------------------------------------------------
+
+TEST(sharedmemory, connection_config_default) {
+    hce::sharedmemory::connection::config cfg;
+    EXPECT_EQ(cfg.spin, 16);
+
+    hce::sharedmemory::connection c;
+    EXPECT_EQ(c.get_config().spin, 16);
+}
+
+TEST(sharedmemory, connection_config_roundtrip) {
+    hce::sharedmemory::connection c;
+
+    hce::sharedmemory::connection::config cfg;
+
+    cfg.spin = 0;
+    c.configure(cfg);
+    EXPECT_EQ(c.get_config().spin, 0);
+
+    cfg.spin = 1;
+    c.configure(cfg);
+    EXPECT_EQ(c.get_config().spin, 1);
+
+    cfg.spin = 64;
+    c.configure(cfg);
+    EXPECT_EQ(c.get_config().spin, 64);
+
+    // Reconfigure back to the documented default.
+    cfg.spin = 16;
+    c.configure(cfg);
+    EXPECT_EQ(c.get_config().spin, 16);
+}
+
+TEST(sharedmemory, connection_config_survives_move) {
+    hce::sharedmemory::connection c;
+    hce::sharedmemory::connection::config cfg;
+    cfg.spin = 42;
+    c.configure(cfg);
+
+    hce::sharedmemory::connection moved = std::move(c);
+    EXPECT_EQ(moved.get_config().spin, 42);
+
+    hce::sharedmemory::connection assigned;
+    assigned = std::move(moved);
+    EXPECT_EQ(assigned.get_config().spin, 42);
+}
+
+TEST(sharedmemory, connection_config_after_negotiate) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen(
+        {"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp) << acc_exp.error().message();
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::sharedmemory::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::sharedmemory::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+    ASSERT_TRUE(host_conn.valid());
+    ASSERT_TRUE(join_conn.valid());
+
+    // Fresh negotiated connections use the documented default.
+    EXPECT_EQ(host_conn.get_config().spin, 16);
+    EXPECT_EQ(join_conn.get_config().spin, 16);
+
+    hce::sharedmemory::connection::config cfg;
+    cfg.spin = 8;
+    host_conn.configure(cfg);
+    cfg.spin = 32;
+    join_conn.configure(cfg);
+
+    EXPECT_EQ(host_conn.get_config().spin, 8);
+    EXPECT_EQ(join_conn.get_config().spin, 32);
+
+    // Independent per-connection configuration.
+    cfg.spin = 4;
+    host_conn.configure(cfg);
+    EXPECT_EQ(host_conn.get_config().spin, 4);
+    EXPECT_EQ(join_conn.get_config().spin, 32);
+
+    (void)host_awt;
+    (void)join_awt;
+}
+
+/// Verify that send/recv still complete when the caller overrides spin.
+/// spin == 0 skips the yield loop and goes straight to the block path;
+/// a large spin exercises the yield path. Both must transfer correctly.
+hce::co<void> transfer_with_spin(
+    hce::sharedmemory::connection& host_conn,
+    hce::sharedmemory::connection& join_conn,
+    std::vector<std::byte> payload,
+    test::queue<std::string>& status)
+{
+    auto send_ec = co_await host_conn.send_all(std::span(payload));
+    if(send_ec) {
+        status.push("send_all failed: " + send_ec.message());
+        co_return;
+    }
+
+    std::vector<std::byte> buf(payload.size());
+    auto recv_exp = co_await join_conn.recv_all(std::span(buf));
+    if(!recv_exp) {
+        status.push("recv_all failed: " + recv_exp.error().message());
+        co_return;
+    }
+    if(recv_exp.value() != payload.size()) {
+        status.push("size mismatch");
+        co_return;
+    }
+    if(payload.size() &&
+        std::memcmp(buf.data(), payload.data(), payload.size()) != 0) {
+        status.push("data mismatch");
+        co_return;
+    }
+
+    status.push("ok");
+    co_return;
+}
+
+TEST(sharedmemory, transfer_with_custom_spin) {
+    auto& net = hce::service<hce::network>::get();
+    auto acc_exp = net.listen(
+        {"127.0.0.1", 0, hce::network::address::type_e::tcp});
+    ASSERT_TRUE(acc_exp);
+
+    auto acc = std::move(acc_exp.value());
+    uint16_t port = test::sharedmemory::get_local_port(acc);
+    ASSERT_GT(port, 0);
+
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> host_q;
+    test::queue<hce::expected<hce::sharedmemory::connection, std::error_code>> join_q;
+    test::queue<std::string> dummy;
+
+    auto host_awt = hce::schedule(
+        test::sharedmemory::host_side(std::move(acc), {}, host_q, dummy));
+    auto join_awt = hce::schedule(
+        test::sharedmemory::join_side(
+            {"127.0.0.1", port, hce::network::address::type_e::tcp},
+            join_q, dummy));
+
+    auto host_conn = std::move(host_q.pop().value());
+    auto join_conn = std::move(join_q.pop().value());
+    ASSERT_TRUE(host_conn.valid());
+    ASSERT_TRUE(join_conn.valid());
+
+    const int spins[] = {0, 1, 16, 64};
+    for(int spin : spins) {
+        hce::sharedmemory::connection::config cfg;
+        cfg.spin = spin;
+        host_conn.configure(cfg);
+        join_conn.configure(cfg);
+        EXPECT_EQ(host_conn.get_config().spin, spin);
+        EXPECT_EQ(join_conn.get_config().spin, spin);
+
+        const std::string payload_str =
+            std::string("spin=") + std::to_string(spin);
+        std::vector<std::byte> payload(payload_str.size());
+        std::memcpy(payload.data(), payload_str.data(), payload_str.size());
+
+        test::queue<std::string> xfer_status;
+        auto xfer_awt = hce::schedule(
+            transfer_with_spin(
+                host_conn, join_conn, payload, xfer_status));
+
+        EXPECT_EQ(xfer_status.pop(), "ok") << "spin=" << spin;
+
+        (void)xfer_awt;
+    }
+
+    (void)host_awt;
+    (void)join_awt;
+}
