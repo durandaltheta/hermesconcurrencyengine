@@ -277,13 +277,17 @@ struct interface : printable {
 
 namespace detail {
 
-/// co_awaits the cancellable operation then cancels the timer
+/// co_awaits the cancellable operation then cancels the timer.
+/// The awt stays alive until `release` is resumed, so the timeout path
+/// can safely call cancel_impl on the implementation pointer.
 inline hce::co<channel::result> cancellable_operation_co(
         hce::sid sid, 
-        hce::awt<channel::result> awt) 
+        hce::awt<channel::result> awt,
+        hce::awt<bool> release) 
 {
     auto res = co_await std::move(awt);
     hce::timer::cancel(sid);
+    co_await std::move(release);
     co_return res;
 }
 
@@ -301,18 +305,20 @@ hce::co<channel::result> timeout_send_co(
     auto op_awt = ch.send(std::forward<U>(value), acq);
     auto* impl = &op_awt.implementation();
 
-    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
+    // release signal: a timer we cancel once we have finished with `impl`
+    hce::sid release_sid;
+    auto release = hce::timer::start(release_sid, hce::chrono::seconds(60));
+
+    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt), std::move(release)));
 
     if(co_await std::move(timeout_awt)) {
-        // timed out
-        if(impl && ch.cancel_impl(impl)) {
-            // cancel succeeded; still join so the awaitable is properly consumed
-            (void)co_await std::move(joiner);
-            co_return channel::result::failure;
-        } else {
-            co_return co_await std::move(joiner);
-        }
+        // timed out; impl is still alive because joiner has not yet co_awaited release
+        bool cancelled = impl && ch.cancel_impl(impl);
+        hce::timer::cancel(release_sid); // allow joiner to finish and destroy awt
+        auto res = co_await std::move(joiner);
+        co_return cancelled ? channel::result::failure : res;
     } else {
+        hce::timer::cancel(release_sid);
         co_return co_await std::move(joiner);
     }
 }
@@ -331,18 +337,18 @@ hce::co<channel::result> timeout_recv_co(
     auto op_awt = ch.recv(value, acq);
     auto* impl = &op_awt.implementation();
 
-    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
+    hce::sid release_sid;
+    auto release = hce::timer::start(release_sid, hce::chrono::seconds(60));
+
+    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt), std::move(release)));
 
     if(co_await std::move(timeout_awt)) {
-        // timed out
-        if(impl && ch.cancel_impl(impl)) {
-            // cancel succeeded; still join so the awaitable is properly consumed
-            (void)co_await std::move(joiner);
-            co_return channel::result::failure;
-        } else {
-            co_return co_await std::move(joiner);
-        }
+        bool cancelled = impl && ch.cancel_impl(impl);
+        hce::timer::cancel(release_sid);
+        auto res = co_await std::move(joiner);
+        co_return cancelled ? channel::result::failure : res;
     } else {
+        hce::timer::cancel(release_sid);
         co_return co_await std::move(joiner);
     }
 }
