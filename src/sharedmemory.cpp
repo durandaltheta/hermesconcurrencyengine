@@ -89,14 +89,16 @@ struct endpt {
 };
 
 long futex_wait(uint32_t* addr, uint32_t expect) {
-    // No timeout. The seq protocol (load + FUTEX_WAIT + EAGAIN on mismatch)
-    // already recovers from lost wakes. A short timeout injected artificial
-    // latency into the comparison benchmarks.
+    // Short timeout so a lost wake (publisher poked before we parked)
+    // is recovered by the caller's recheck loop instead of hanging.
+    struct timespec ts;
+    ts.tv_sec = 0;
+    ts.tv_nsec = 1000 * 1000; // 1 ms
     return ::syscall(SYS_futex,
                      addr,
                      FUTEX_WAIT,
                      expect,
-                     nullptr,
+                     &ts,
                      nullptr,
                      0);
 }
