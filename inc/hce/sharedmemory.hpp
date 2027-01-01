@@ -39,7 +39,7 @@ struct config {
  @param cfg the configuration for this interprocess 
  */
 hce::co<hce::expected<sharedmemory::connection, std::error_code>>
-host(network::connection tcp, config cfg = {});
+host(network::connection tcp, sharedmemory::config cfg = {});
 
 /**
  @brief connects to a host side of the interprocess communication.
@@ -115,7 +115,7 @@ private:
     config cfg_;
 
     friend hce::co<hce::expected<connection, std::error_code>>
-    host(network::connection tcp, config cfg);
+    host(network::connection tcp, sharedmemory::config cfg);
 
     friend hce::co<hce::expected<connection, std::error_code>>
     join(network::connection tcp);

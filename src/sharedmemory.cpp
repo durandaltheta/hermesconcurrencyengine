@@ -1312,7 +1312,7 @@ connection::recv_all(std::span<std::byte> data) {
 }
 
 hce::co<hce::expected<connection, std::error_code>>
-host(network::connection tcp, config cfg) {
+host(network::connection tcp, sharedmemory::config cfg) {
     if(auto ec = ensure_stream(tcp)) {
         co_return hce::unexpected(ec);
     }
