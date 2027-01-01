@@ -35,7 +35,6 @@ constexpr size_t k_frame = 88;
 constexpr size_t k_name_max = 63;
 constexpr size_t k_ring_min = 4096;
 constexpr size_t k_ring_max = size_t{1} << 30;
-constexpr int k_spin = 64;
 
 struct map_header {
     uint32_t magic;
@@ -596,6 +595,7 @@ namespace hce {
 namespace sharedmemory {
 
 struct connection::state {
+    unsigned int spin = 0;
     network::connection tcp;
     segment seg;
     map_header* hdr = nullptr;
@@ -1248,7 +1248,7 @@ hce::co<std::error_code> hce::sharedmemory::connection::write_co(
     connection::write_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<k_spin; ++i) {
+    for(size_t i = 0; i<st_->spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1271,7 +1271,7 @@ hce::co<hce::expected<size_t, std::error_code>> hce::sharedmemory::connection::r
     connection::read_op op(st_, data, all);
     bool ready = false;
     
-    for(int i = 0; i<k_spin; ++i) {
+    for(size_t i = 0; i<st_->spin; ++i) {
         ready = co_await hce::yield<bool>(op.try_progress());
 
         if(ready) {
@@ -1307,7 +1307,7 @@ connection::recv_all(std::span<std::byte> data) {
 }
 
 hce::co<hce::expected<connection, std::error_code>>
-host(network::connection tcp, config cfg) {
+host(network::connection tcp, sharedmemory::config cfg) {
     if(auto ec = ensure_stream(tcp)) {
         co_return hce::unexpected(ec);
     }
@@ -1356,6 +1356,7 @@ host(network::connection tcp, config cfg) {
 
     seg.unlink_name();
     auto st = std::make_shared<connection::state>();
+    st->spin = cfg.conn.spin;
     st->tcp = std::move(tcp);
     st->seg = std::move(seg);
     st->host = true;
@@ -1371,7 +1372,7 @@ host(network::connection tcp, config cfg) {
 }
 
 hce::co<hce::expected<connection, std::error_code>>
-join(network::connection tcp) {
+join(network::connection tcp, sharedmemory::config::connection cfg) {
     if(auto ec = ensure_stream(tcp)) {
         co_return hce::unexpected(ec);
     }
@@ -1411,7 +1412,8 @@ join(network::connection tcp) {
         co_return hce::unexpected(send_ec);
     }
 
-    auto st = std::make_shared<connection::state>();
+    auto st = std::make_shared<sharedmemory::connection::state>();
+    st->spin = cfg.spin;
     st->tcp = std::move(tcp);
     st->seg = std::move(seg);
     st->host = false;

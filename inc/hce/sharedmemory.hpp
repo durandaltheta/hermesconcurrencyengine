@@ -25,8 +25,24 @@ namespace sharedmemory {
 struct connection;
 
 struct config {
+    struct connection {
+        /**
+         The number of hce::yield attempts before blocking. The higher this 
+         number the more reliable rapid communication can happen between two 
+         processes by repeatedly attempting to finish a send/recv instead of 
+         blocking. However, the higher this number the higher coroutine churn, 
+         potentially wasting CPU.
+
+         This is a configurable trade-off left to the user's needs.
+         */
+        size_t spin = 16; 
+    };
+
     /// the maximum size of data used in the byte ring for transmission
     size_t ring_bytes = 1u << 20; // each direction, rounded up to 2^n
+
+    /// connection configuration
+    connection conn;
 };
 
 /**
@@ -39,7 +55,7 @@ struct config {
  @param cfg the configuration for this interprocess 
  */
 hce::co<hce::expected<sharedmemory::connection, std::error_code>>
-host(network::connection tcp, config cfg = {});
+host(network::connection tcp, sharedmemory::config cfg = {});
 
 /**
  @brief connects to a host side of the interprocess communication.
@@ -50,7 +66,7 @@ host(network::connection tcp, config cfg = {});
  @param tcp a tcp connection with some host
  */
 hce::co<hce::expected<sharedmemory::connection, std::error_code>>
-join(network::connection tcp);
+join(network::connection tcp, sharedmemory::config::connection cfg = {});
 
 /**
  @brief a shared memory interprocess connection
@@ -94,10 +110,10 @@ private:
     std::shared_ptr<state> st_;
 
     friend hce::co<hce::expected<connection, std::error_code>>
-    host(network::connection tcp, config cfg);
+    host(network::connection tcp, sharedmemory::config cfg);
 
     friend hce::co<hce::expected<connection, std::error_code>>
-    join(network::connection tcp);
+    join(network::connection tcp, sharedmemory::config::connection cfg);
 };
 
 } // sharedmemory
