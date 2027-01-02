@@ -41,8 +41,8 @@ struct acquire {
 
     /**
      Must be called outside the lock. If this returns true, the resume can 
-     continue else the awaitable must be thrown out (not destroyed!) and a new 
-     one acquired.
+     continue with a valid pointer (resume(!nullptr)). Otherwise resume(nullptr)
+     must be called to indicate a failure.
 
      @return true if a cancellable node was successfully acquired, else false 
      */

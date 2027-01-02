@@ -123,6 +123,7 @@ struct unbuffered : public interface<T> {
 
                     if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                         lk.lock();
+                        awt->resume(nullptr);
                         continue; 
                     }  // yields don't need to relock here
                 }
@@ -189,6 +190,7 @@ private:
 
                         if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                             self->parent_.lk_.lock();
+                            awt->resume(nullptr);
                             continue; 
                         } else {
                             self->parent_.lk_.lock();
@@ -238,6 +240,7 @@ private:
 
                         if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                             self->parent_.lk_.lock();
+                            awt->resume(nullptr);
                             continue; 
                         } else {
                             self->parent_.lk_.lock();
@@ -273,6 +276,7 @@ private:
 
                     if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                         lk.lock();
+                        awt->resume(nullptr);
                         continue; 
                     }  // yields don't need to relock here
                 }
@@ -390,6 +394,7 @@ private:
 
                             if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                                 self->parent_.lk_.lock();
+                                awt->resume(nullptr);
                                 continue; 
                             } else {
                                 self->parent_.lk_.lock();
@@ -447,6 +452,7 @@ private:
 
                             if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
                                 self->parent_.lk_.lock();
+                                awt->resume(nullptr);
                                 continue; 
                             } else {
                                 self->parent_.lk_.lock();
