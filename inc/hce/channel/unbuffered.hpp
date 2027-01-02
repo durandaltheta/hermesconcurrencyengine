@@ -289,51 +289,49 @@ private:
     struct cancellable_impl : public cancellable_t {
         explicit cancellable_impl(unbuffered& parent) : parent_(parent) {}
 
-        hce::awt<channel::result> send(const T& t, const acquire& a) override {
+        hce::awt<channel::result> send(const T& t, token& tk, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::pointer_send<const T&>, (void*)&t), a));
+                parent_, detail::transfer(detail::pointer_send<const T&>, (void*)&t), a, &tk));
         }
 
-        hce::awt<channel::result> send(T&& t, const acquire& a) override {
+        hce::awt<channel::result> send(T&& t, token& tk, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::pointer_send<T&&>, (void*)&t), a));
+                parent_, detail::transfer(detail::pointer_send<T&&>, (void*)&t), a, &tk));
         }
 
-        hce::awt<channel::result> recv(T& t, const acquire& a) override {
-            return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a));
+        hce::awt<channel::result> recv(T& t, token& tk, const acquire& a) override {
+            return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a, &tk));
         }
 
-        bool cancel(hce::awt<channel::result> awt) override {
-            return cancel_impl(&awt.implementation());
-        }
-
-        bool cancel_impl(hce::awaitable::interface* impl_ptr) override {
-            if(!impl_ptr) { return false; }
+        bool cancel(const token& tk) override {
+            if (!tk.value) return false;
+            auto* n = reinterpret_cast<detail::parked_cancellable_node*>(tk.value);
             std::lock_guard<LOCK> lk(parent_.lk_);
-            auto& impl = static_cast<cancellable_base&>(*impl_ptr);
-            if(impl.node.hook.embedded()) {
-                if(impl.is_send) {
-                    parent_.parked_send_.intrusive.erase(impl.node.hook);
-                } else {
-                    parent_.parked_recv_.intrusive.erase(impl.node.hook);
-                }
-                impl.resume(nullptr);
-                return true;
+            if (n->generation != tk.generation || !n->hook.embedded()) {
+                return false;
             }
-            return false;
+            auto* impl = static_cast<cancellable_base*>(n->awt);
+            if (impl->is_send) {
+                parent_.parked_send_.intrusive.erase(n->hook);
+            } else {
+                parent_.parked_recv_.intrusive.erase(n->hook);
+            }
+            impl->resume(nullptr);
+            return true;
         }
 
     public:
         struct cancellable_base : public acquireable<
             hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>> {
-            cancellable_base(LOCK& lk, bool send, const acquire& a)
+            cancellable_base(LOCK& lk, bool send, const acquire& a, token* tk)
                 : acquireable<
                     hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>>(
                     a,
                     lk,
                     hce::awaitable::await::policy::defer,
                     hce::awaitable::resume::policy::no_lock),
-                  is_send(send)
+                  is_send(send),
+                  tk_(tk)
             {
                 this->set_on_resume(&cancellable_base::on_resume_impl);
                 this->set_get_result(&cancellable_base::get_result_impl);
@@ -353,14 +351,15 @@ private:
                 return ((cancellable_base*)v)->result_;
             }
 
-            parked_cancellable_node node;
+            detail::parked_cancellable_node node;
             bool is_send;
+            token* tk_ = nullptr;
             channel::result result_ = channel::result::failure;
         };
 
         struct cancellable_send : public cancellable_base {
-            cancellable_send(unbuffered& p, detail::transfer tx, const acquire& a)
-                : cancellable_base(p.lk_, true, a), parent_(p), tx(tx)
+            cancellable_send(unbuffered& p, detail::transfer tx, const acquire& a, token* tk)
+                : cancellable_base(p.lk_, true, a, tk), parent_(p), tx(tx)
             {
                 this->set_on_ready(&cancellable_send::on_ready_impl);
                 this->set_on_resume(&cancellable_send::on_resume_impl);
@@ -402,6 +401,10 @@ private:
                         return true;
                     } else [[unlikely]] {
                         self->parent_.parked_send_.park_cancellable(self->node, self);
+                        if (self->tk_) {
+                            self->tk_->generation = self->node.generation;
+                            self->tk_->value = reinterpret_cast<std::uintptr_t>(&self->node);
+                        }
                         return false;
                     }
                 } while(true);
@@ -412,8 +415,8 @@ private:
         };
 
         struct cancellable_recv : public cancellable_base {
-            cancellable_recv(unbuffered& p, void* dest, const acquire& a)
-                : cancellable_base(p.lk_, false, a), parent_(p), destination(dest)
+            cancellable_recv(unbuffered& p, void* dest, const acquire& a, token* tk)
+                : cancellable_base(p.lk_, false, a, tk), parent_(p), destination(dest)
             {
                 this->set_on_ready(&cancellable_recv::on_ready_impl);
                 this->set_on_resume(&cancellable_recv::on_resume_impl);
@@ -455,6 +458,10 @@ private:
                         return true;
                     } else [[unlikely]] {
                         self->parent_.parked_recv_.park_cancellable(self->node, self);
+                        if (self->tk_) {
+                            self->tk_->generation = self->node.generation;
+                            self->tk_->value = reinterpret_cast<std::uintptr_t>(&self->node);
+                        }
                         return false;
                     }
                 } while(true);

@@ -253,47 +253,44 @@ private:
     struct cancellable_impl : public cancellable_t {
         explicit cancellable_impl(unlimited& parent) : parent_(parent) {}
 
-        hce::awt<channel::result> send(const T& t, const acquire& a) override {
+        hce::awt<channel::result> send(const T& t, token& tk, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::list_send<const T&, hce::list<T,ALLOCATOR>>, (void*)&t), a));
+                parent_, detail::transfer(detail::list_send<const T&, hce::list<T,ALLOCATOR>>, (void*)&t), a, &tk));
         }
 
-        hce::awt<channel::result> send(T&& t, const acquire& a) override {
+        hce::awt<channel::result> send(T&& t, token& tk, const acquire& a) override {
             return hce::awt<channel::result>(new cancellable_send(
-                parent_, detail::transfer(detail::list_send<T&&, hce::list<T,ALLOCATOR>>, (void*)&t), a));
+                parent_, detail::transfer(detail::list_send<T&&, hce::list<T,ALLOCATOR>>, (void*)&t), a, &tk));
         }
 
-        hce::awt<channel::result> recv(T& t, const acquire& a) override {
-            return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a));
+        hce::awt<channel::result> recv(T& t, token& tk, const acquire& a) override {
+            return hce::awt<channel::result>(new cancellable_recv(parent_, &t, a, &tk));
         }
 
-        bool cancel(hce::awt<channel::result> awt) override {
-            return cancel_impl(&awt.implementation());
-        }
-
-        bool cancel_impl(hce::awaitable::interface* impl_ptr) override {
-            if(!impl_ptr) { return false; }
+        bool cancel(const token& tk) override {
+            if (!tk.value) return false;
+            auto* n = reinterpret_cast<detail::parked_cancellable_node*>(tk.value);
             std::lock_guard<LOCK> lk(parent_.lk_);
-            auto& impl = static_cast<cancellable_base&>(*impl_ptr);
-            if(impl.node.hook.embedded()) {
-                // only recv can be parked
-                parent_.parked_recv_.intrusive.erase(impl.node.hook);
-                impl.resume(nullptr);
-                return true;
+            if (n->generation != tk.generation || !n->hook.embedded()) {
+                return false;
             }
-            return false;
+            // only recv can be parked on unlimited
+            parent_.parked_recv_.intrusive.erase(n->hook);
+            static_cast<cancellable_base*>(n->awt)->resume(nullptr);
+            return true;
         }
 
     public:
         struct cancellable_base : public acquireable<
             hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>> {
-            cancellable_base(LOCK& lk, const acquire& a)
+            cancellable_base(LOCK& lk, const acquire& a, token* tk)
                 : acquireable<
                     hce::awaitable::lockable<LOCK, hce::awt_interface<channel::result>>>(
                     a,
                     lk,
                     hce::awaitable::await::policy::defer,
-                    hce::awaitable::resume::policy::no_lock)
+                    hce::awaitable::resume::policy::no_lock),
+                  tk_(tk)
             {
                 this->set_on_resume(&cancellable_base::on_resume_impl);
                 this->set_get_result(&cancellable_base::get_result_impl);
@@ -309,13 +306,14 @@ private:
                 return ((cancellable_base*)v)->result_;
             }
 
-            parked_cancellable_node node;
+            detail::parked_cancellable_node node;
+            token* tk_ = nullptr;
             channel::result result_ = channel::result::failure;
         };
 
         struct cancellable_send : public cancellable_base {
-            cancellable_send(unlimited& p, detail::transfer tx, const acquire& a)
-                : cancellable_base(p.lk_, a), parent_(p), tx(tx)
+            cancellable_send(unlimited& p, detail::transfer tx, const acquire& a, token* tk)
+                : cancellable_base(p.lk_, a, tk), parent_(p), tx(tx)
             {
                 this->set_on_ready(&cancellable_send::on_ready_impl);
             }
@@ -343,8 +341,8 @@ private:
         };
 
         struct cancellable_recv : public cancellable_base {
-            cancellable_recv(unlimited& p, void* dest, const acquire& a)
-                : cancellable_base(p.lk_, a), parent_(p), destination(dest)
+            cancellable_recv(unlimited& p, void* dest, const acquire& a, token* tk)
+                : cancellable_base(p.lk_, a, tk), parent_(p), destination(dest)
             {
                 this->set_on_ready(&cancellable_recv::on_ready_impl);
                 this->set_on_resume(&cancellable_recv::on_resume_impl);
@@ -368,6 +366,10 @@ private:
                         return true;
                     } else [[likely]] {
                         self->parent_.parked_recv_.park_cancellable(self->node, self);
+                        if (self->tk_) {
+                            self->tk_->generation = self->node.generation;
+                            self->tk_->value = reinterpret_cast<std::uintptr_t>(&self->node);
+                        }
                         return false;
                     }
                 } else [[likely]] {

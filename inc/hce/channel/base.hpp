@@ -82,6 +82,7 @@ struct token {
     std::uintptr_t value = 0;
 };
 
+template <typename T>
 struct cancellable;
 
 /**
@@ -150,7 +151,8 @@ struct interface : printable {
     virtual hce::yield<channel::result> try_recv(T& t) = 0;
 
     /// return the channel's cancellable implementation
-    virtual channel::cancellable<T>& cancellable() = 0;
+    using cancellable_t = channel::cancellable<T>;
+    virtual cancellable_t& cancellable() = 0;
 };
 
 namespace detail {
@@ -198,11 +200,11 @@ inline hce::co<channel::result> cancellable_operation_co(
 }
 
 /// timeout path for send (lvalue or rvalue via forwarding in caller)
-template <typename Cancellable, typename U>
+template <typename Cancellable>
 hce::co<channel::result> timeout_send_co(
         Cancellable& ch,
         hce::awt<channel::result> op_awt,
-        const token& tk,
+        token tk,                          // by value so convenience overloads are safe
         hce::chrono::duration dur,
         acquire acq)
 {
@@ -220,11 +222,11 @@ hce::co<channel::result> timeout_send_co(
 }
 
 /// timeout path for recv
-template <typename Cancellable, typename T>
+template <typename Cancellable>
 hce::co<channel::result> timeout_recv_co(
         Cancellable& ch,
         hce::awt<channel::result> op_awt,
-        const token& tk,
+        token tk,                          // by value so convenience overloads are safe
         hce::chrono::duration dur,
         acquire acq)
 {
@@ -546,7 +548,7 @@ struct cancellable {
             return hce::schedule(
                 hce::channel::detail::timeout_send_co(
                     *this, 
-                    ch.send(std::move(t), tk, acq),
+                    send(std::move(t), tk, a),
                     tk,
                     timeout, 
                     a));
@@ -581,7 +583,7 @@ struct cancellable {
             return hce::schedule(
                 hce::channel::detail::timeout_recv_co(
                     *this, 
-                    ch.recv(value, tk, acq),
+                    recv(t, tk, a),
                     tk,
                     timeout, 
                     a));
@@ -593,6 +595,30 @@ struct cancellable {
             token& tk,
             const hce::chrono::duration timeout = {}) 
     {
+        return recv(t, tk, timeout, acquire{}); 
+    }
+
+    hce::awt<channel::result> send(
+            const T& t,
+            const hce::chrono::duration timeout = {}) 
+    { 
+        token tk;
+        return send(t, tk, timeout, acquire{}); 
+    }
+
+    hce::awt<channel::result> send(
+            T&& t,
+            const hce::chrono::duration timeout = {}) 
+    { 
+        token tk;
+        return send(std::move(t), tk, timeout, acquire{}); 
+    }
+
+    hce::awt<channel::result> recv(
+            T& t,
+            const hce::chrono::duration timeout = {}) 
+    {
+        token tk;
         return recv(t, tk, timeout, acquire{}); 
     }
 
