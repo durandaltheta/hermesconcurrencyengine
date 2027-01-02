@@ -1,6 +1,11 @@
 //SPDX-License-Identifier: Apache-2.0
 //Author: Blayne Dennis 
 #include <mutex>
+#include <thread>
+#include <chrono>
+#include <atomic>
+#include <vector>
+#include <string>
 #include <functional>
 
 #include "hce/atomic.hpp"
@@ -856,3 +861,560 @@ TEST(channel, send_recv_interrupt_close) {
     ASSERT_EQ(5,success_count);
 }
 
+
+// ---------------------------------------------------------------------------
+// Cancellable channel operation tests (including timeouts)
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace channel {
+
+template <typename T>
+hce::co<void> co_cancellable_recv_timeout(
+        hce::chan<T> ch, 
+        T& out, 
+        hce::chrono::duration dur,
+        hce::channel::result& result_out)
+{
+    result_out = co_await ch.cancellable().recv(out, dur);
+    co_return;
+}
+
+template <typename T>
+hce::co<void> co_cancellable_send_timeout(
+        hce::chan<T> ch, 
+        T value, 
+        hce::chrono::duration dur,
+        hce::channel::result& result_out)
+{
+    result_out = co_await ch.cancellable().send(std::move(value), dur);
+    co_return;
+}
+
+} // channel
+} // test
+
+TEST(channel, cancellable_zero_timeout_success) {
+    // Zero-duration (default) cancellable ops should behave like normal send/recv.
+    // Direct thread-blocking style (matches existing channel tests).
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        int val = 0;
+
+        std::thread sender([&]{
+            hce::channel::result r = ch.cancellable().send(42);
+            EXPECT_EQ(r, hce::channel::result::success);
+        });
+
+        hce::channel::result r = ch.cancellable().recv(val);
+        EXPECT_EQ(r, hce::channel::result::success);
+        EXPECT_EQ(val, 42);
+        sender.join();
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(4); // buffered
+        int val = 0;
+        hce::channel::result sr = ch.cancellable().send(7);
+        EXPECT_EQ(sr, hce::channel::result::success);
+        hce::channel::result rr = ch.cancellable().recv(val);
+        EXPECT_EQ(rr, hce::channel::result::success);
+        EXPECT_EQ(val, 7);
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(-1); // unlimited
+        int val = 0;
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(99)), hce::channel::result::success);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val)), hce::channel::result::success);
+        EXPECT_EQ(val, 99);
+    }
+}
+
+TEST(channel, cancellable_timeout_recv_failure) {
+    auto test_timeout = [](hce::chan<int> ch) {
+        int val = -1;
+        hce::channel::result r = ch.cancellable().recv(val, hce::chrono::milliseconds(30));
+        EXPECT_EQ(r, hce::channel::result::failure);
+        EXPECT_EQ(val, -1); // unchanged
+    };
+
+    test_timeout(hce::chan<int>::make());          // unbuffered
+    test_timeout(hce::chan<int>::make(1));         // buffered
+    test_timeout(hce::chan<int>::make(-1));        // unlimited
+}
+
+TEST(channel, cancellable_timeout_send_failure) {
+    // Unbuffered: send with no receiver should timeout
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        hce::channel::result r = ch.cancellable().send(123, hce::chrono::milliseconds(40));
+        EXPECT_EQ(r, hce::channel::result::failure);
+    }
+
+    // Buffered full: fill then timeout on extra send
+    {
+        hce::chan<int> ch = hce::chan<int>::make(1);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1)), hce::channel::result::success); // fills buffer
+        hce::channel::result r = ch.cancellable().send(2, hce::chrono::milliseconds(30));
+        EXPECT_EQ(r, hce::channel::result::failure);
+    }
+}
+
+TEST(channel, cancellable_completes_before_timeout) {
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        int val = 0;
+
+        std::thread sender([&]{
+            hce::channel::result r = ch.cancellable().send(55);
+            EXPECT_EQ(r, hce::channel::result::success);
+        });
+
+        hce::channel::result r = ch.cancellable().recv(val, hce::chrono::milliseconds(200));
+        EXPECT_EQ(r, hce::channel::result::success);
+        EXPECT_EQ(val, 55);
+        sender.join();
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(2);
+        std::thread receiver([&]{
+            int v = 0;
+            EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(v)), hce::channel::result::success);
+            EXPECT_EQ(v, 77);
+        });
+
+        hce::channel::result r = ch.cancellable().send(77, hce::chrono::milliseconds(100));
+        EXPECT_EQ(r, hce::channel::result::success);
+        receiver.join();
+    }
+}
+
+TEST(channel, cancellable_closed) {
+    {
+        hce::chan<int> ch = hce::chan<int>::make();
+        ch.close();
+        int val = 0;
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val)), hce::channel::result::closed);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1)), hce::channel::result::closed);
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(val, hce::chrono::milliseconds(10))), hce::channel::result::closed);
+    }
+
+    {
+        hce::chan<int> ch = hce::chan<int>::make(1);
+        ch.close();
+        EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(1, hce::chrono::milliseconds(5))), hce::channel::result::closed);
+    }
+}
+
+TEST(channel, cancellable_rvalue_and_multiple) {
+    hce::chan<std::string> ch = hce::chan<std::string>::make(2);
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(std::string("hello"))), hce::channel::result::success);
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().send(std::string("world"), hce::chrono::milliseconds(50))), hce::channel::result::success);
+
+    std::string a, b;
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(a)), hce::channel::result::success);
+    EXPECT_EQ(a, "hello");
+    EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(b, hce::chrono::milliseconds(20))), hce::channel::result::success);
+    EXPECT_EQ(b, "world");
+}
+
+
+
+// ---------------------------------------------------------------------------
+// Cancellable waiter acquire rules, exercised on every channel implementation.
+//
+// A cancellable waiter whose acquire() returns false must be resumed with
+// nullptr (it completes with failure) and skipped, and the operation must
+// continue with the next parked candidate.
+// ---------------------------------------------------------------------------
+
+namespace test {
+namespace channel {
+
+enum class kind { unbuffered, buffered, unlimited };
+
+inline const char* kind_name(kind k) {
+    switch(k) {
+        case kind::unbuffered: return "unbuffered";
+        case kind::buffered: return "buffered";
+        default: return "unlimited";
+    }
+}
+
+inline hce::chan<int> make_kind(kind k) {
+    switch(k) {
+        case kind::unbuffered: return hce::chan<int>::make();
+        case kind::buffered: return hce::chan<int>::make(2);
+        default: return hce::chan<int>::make(-1);
+    }
+}
+
+inline bool acquire_false(void*) { return false; }
+
+inline hce::channel::acquire rejecting_acquire() {
+    hce::channel::acquire a;
+    a.f = &acquire_false;
+    return a;
+}
+
+/// wait until pred() is true or the timeout expires; returns pred()
+template <typename Pred>
+bool wait_until(Pred pred, std::chrono::milliseconds timeout = std::chrono::milliseconds(5000)) {
+    auto deadline = std::chrono::steady_clock::now() + timeout;
+    while(!pred()) {
+        if(std::chrono::steady_clock::now() > deadline) { return pred(); }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return true;
+}
+
+/// join a thread, closing the channel if it does not finish in time so a
+/// broken implementation fails the test instead of hanging it
+inline bool join_or_close(std::thread& t, hce::chan<int> ch, std::atomic<bool>& done) {
+    bool finished = wait_until([&]{ return done.load(); });
+    if(!finished) { ch.close(); }
+    t.join();
+    return finished;
+}
+
+} // channel
+} // test
+
+// try_send() must skip a parked cancellable receiver whose acquire() fails and
+// deliver the value to the next parked receiver.
+TEST(channel, acquire_false_try_send_skips_cancellable_receiver) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered, kind::unlimited}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        int rejected_value = -1;
+        int accepted_value = -1;
+        hce::channel::result rejected = hce::channel::result::success;
+        hce::channel::result accepted = hce::channel::result::failure;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().recv(rejected_value, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        // let the first receiver park before starting the second
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            accepted = bool(ch.recv(accepted_value)) ?
+                hce::channel::result::success : hce::channel::result::failure;
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        hce::channel::result sent = ch.try_send(42);
+        EXPECT_EQ(sent, hce::channel::result::success);
+
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_EQ(rejected_value, -1);
+        EXPECT_EQ(accepted, hce::channel::result::success);
+        EXPECT_EQ(accepted_value, 42);
+    }
+}
+
+// A blocking send() must skip a parked cancellable receiver whose acquire()
+// fails and deliver the value to the next parked receiver.
+TEST(channel, acquire_false_send_skips_cancellable_receiver) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered, kind::unlimited}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        int rejected_value = -1;
+        int accepted_value = -1;
+        hce::channel::result rejected = hce::channel::result::success;
+        bool accepted = false;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().recv(rejected_value, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            accepted = bool(ch.recv(accepted_value));
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        bool sent = false;
+        std::atomic<bool> sender_done{false};
+        std::thread sender([&]{
+            sent = bool(ch.send(42));
+            sender_done = true;
+        });
+
+        EXPECT_TRUE(join_or_close(sender, ch, sender_done));
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_TRUE(sent);
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_EQ(rejected_value, -1);
+        EXPECT_TRUE(accepted);
+        EXPECT_EQ(accepted_value, 42);
+    }
+}
+
+// A cancellable send() must skip a parked cancellable receiver whose acquire()
+// fails and deliver the value to the next parked receiver.
+TEST(channel, acquire_false_cancellable_send_skips_cancellable_receiver) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered, kind::unlimited}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        int rejected_value = -1;
+        int accepted_value = -1;
+        hce::channel::result rejected = hce::channel::result::success;
+        hce::channel::result accepted = hce::channel::result::failure;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().recv(rejected_value, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            hce::channel::token tk;
+            accepted = ch.cancellable().recv(accepted_value, tk);
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        hce::channel::result sent = hce::channel::result::failure;
+        std::atomic<bool> sender_done{false};
+        std::thread sender([&]{
+            sent = ch.cancellable().send(42);
+            sender_done = true;
+        });
+
+        EXPECT_TRUE(join_or_close(sender, ch, sender_done));
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_EQ(sent, hce::channel::result::success);
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_EQ(rejected_value, -1);
+        EXPECT_EQ(accepted, hce::channel::result::success);
+        EXPECT_EQ(accepted_value, 42);
+    }
+}
+
+// try_recv() must skip a parked cancellable sender whose acquire() fails and
+// take the value from the next parked sender. Unlimited channels never park
+// senders, so only unbuffered and buffered channels apply.
+TEST(channel, acquire_false_try_recv_skips_cancellable_sender) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        if(k == kind::buffered) {
+            // fill the buffer so later sends park
+            ASSERT_EQ(hce::channel::result(ch.try_send(1)), hce::channel::result::success);
+            ASSERT_EQ(hce::channel::result(ch.try_send(2)), hce::channel::result::success);
+        }
+
+        int rejected_send = 100;
+        int accepted_send = 200;
+        hce::channel::result rejected = hce::channel::result::success;
+        bool accepted = false;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().send(rejected_send, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            accepted = bool(ch.send(accepted_send));
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        int value = -1;
+        hce::channel::result r = ch.try_recv(value);
+        EXPECT_EQ(r, hce::channel::result::success);
+        if(k == kind::buffered) {
+            EXPECT_EQ(value, 1);
+            // drain the second buffered value; this frees the slot for the parked sender
+            int value2 = -1;
+            EXPECT_EQ(hce::channel::result(ch.try_recv(value2)), hce::channel::result::success);
+            EXPECT_EQ(value2, 2);
+        } else {
+            EXPECT_EQ(value, accepted_send);
+        }
+
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+
+        if(k == kind::buffered) {
+            // the accepted sender's value is now buffered; receive it
+            int value3 = -1;
+            EXPECT_TRUE(bool(ch.recv(value3)));
+            EXPECT_EQ(value3, accepted_send);
+        }
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_TRUE(accepted);
+    }
+}
+
+// A blocking recv() must skip a parked cancellable sender whose acquire()
+// fails and take the value from the next parked sender.
+TEST(channel, acquire_false_recv_skips_cancellable_sender) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        if(k == kind::buffered) {
+            ASSERT_EQ(hce::channel::result(ch.try_send(1)), hce::channel::result::success);
+            ASSERT_EQ(hce::channel::result(ch.try_send(2)), hce::channel::result::success);
+        }
+
+        int rejected_send = 100;
+        int accepted_send = 200;
+        hce::channel::result rejected = hce::channel::result::success;
+        bool accepted = false;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().send(rejected_send, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            accepted = bool(ch.send(accepted_send));
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::vector<int> got;
+        int receives = (k == kind::buffered) ? 3 : 1;
+        for(int i=0; i<receives; ++i) {
+            int value = -1;
+            EXPECT_TRUE(bool(ch.recv(value)));
+            got.push_back(value);
+        }
+
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_TRUE(accepted);
+        if(k == kind::buffered) {
+            EXPECT_EQ(got, (std::vector<int>{1, 2, accepted_send}));
+        } else {
+            EXPECT_EQ(got, (std::vector<int>{accepted_send}));
+        }
+    }
+}
+
+// A cancellable recv() must skip a parked cancellable sender whose acquire()
+// fails and take the value from the next parked sender.
+TEST(channel, acquire_false_cancellable_recv_skips_cancellable_sender) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered}) {
+        SCOPED_TRACE(kind_name(k));
+        hce::chan<int> ch = make_kind(k);
+
+        if(k == kind::buffered) {
+            ASSERT_EQ(hce::channel::result(ch.try_send(1)), hce::channel::result::success);
+            ASSERT_EQ(hce::channel::result(ch.try_send(2)), hce::channel::result::success);
+        }
+
+        int rejected_send = 100;
+        int accepted_send = 200;
+        hce::channel::result rejected = hce::channel::result::success;
+        hce::channel::result accepted = hce::channel::result::failure;
+        std::atomic<bool> rejected_done{false};
+        std::atomic<bool> accepted_done{false};
+
+        std::thread first([&]{
+            hce::channel::token tk;
+            rejected = ch.cancellable().send(rejected_send, tk, hce::chrono::duration{}, rejecting_acquire());
+            rejected_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::thread second([&]{
+            hce::channel::token tk;
+            accepted = ch.cancellable().send(accepted_send, tk);
+            accepted_done = true;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+        std::vector<int> got;
+        int receives = (k == kind::buffered) ? 3 : 1;
+        for(int i=0; i<receives; ++i) {
+            int value = -1;
+            hce::channel::token tk;
+            EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(value, tk)), hce::channel::result::success);
+            got.push_back(value);
+        }
+
+        EXPECT_TRUE(join_or_close(first, ch, rejected_done));
+        EXPECT_TRUE(join_or_close(second, ch, accepted_done));
+        EXPECT_EQ(rejected, hce::channel::result::failure);
+        EXPECT_EQ(accepted, hce::channel::result::success);
+        if(k == kind::buffered) {
+            EXPECT_EQ(got, (std::vector<int>{1, 2, accepted_send}));
+        } else {
+            EXPECT_EQ(got, (std::vector<int>{accepted_send}));
+        }
+    }
+}
+
+// try_send() to a single parked receiver (cancellable or not) must deliver the
+// value. Regression test: buffered try_send() used to resume the receiver with
+// the buffer pointer instead of a transfer object.
+TEST(channel, try_send_to_waiting_receiver) {
+    using namespace test::channel;
+    for(kind k : {kind::unbuffered, kind::buffered, kind::unlimited}) {
+        for(bool cancellable : {false, true}) {
+            SCOPED_TRACE(std::string(kind_name(k)) + (cancellable ? " cancellable" : " normal"));
+            hce::chan<int> ch = make_kind(k);
+            int value = -1;
+            bool received = false;
+            std::atomic<bool> done{false};
+            std::thread receiver([&] {
+                if(cancellable) {
+                    hce::channel::token tk;
+                    received = ch.cancellable().recv(value, tk) == hce::channel::result::success;
+                } else {
+                    received = bool(ch.recv(value));
+                }
+                done = true;
+            });
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            EXPECT_EQ(hce::channel::result(ch.try_send(42)), hce::channel::result::success);
+
+            EXPECT_TRUE(join_or_close(receiver, ch, done));
+            EXPECT_TRUE(received);
+            EXPECT_EQ(value, 42);
+        }
+    }
+}

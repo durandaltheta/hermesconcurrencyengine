@@ -49,6 +49,10 @@ template <typename T>
 struct chan : public channel::interface<T> {
     typedef T value_type;
 
+    using lock_f = typename channel::lock_f;
+    using unlock_f = typename channel::unlock_f;
+    using cancellable_t = typename channel::interface<T>::cancellable_t;
+
     chan() = default;
     chan(const chan<T>& rhs) = default;
     chan(chan<T>&& rhs) = default;
@@ -179,6 +183,18 @@ struct chan : public channel::interface<T> {
 
     inline hce::yield<channel::result> try_recv(T& r) {
         return context_->try_recv(r);
+    }
+
+    lock_f get_lock_impl() override {
+        return context_->get_lock_impl();
+    }
+
+    unlock_f get_unlock_impl() override {
+        return context_->get_unlock_impl();
+    }
+
+    cancellable_t& cancellable() override {
+        return context_->cancellable();
     }
 
 private:
