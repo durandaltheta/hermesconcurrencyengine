@@ -118,7 +118,7 @@ struct buffered : public interface<T> {
      as values are available for retrieval from the internal buffer.
      */
     inline hce::yield<result> try_recv(T& r) {
-        std::lock_guard<LOCK> lk(lk_);
+        std::unique_lock<LOCK> lk(lk_);
 
         if(buf_.empty()) [[unlikely]] {
             if(closed_flag_) [[unlikely]] { 
@@ -130,10 +130,7 @@ struct buffered : public interface<T> {
             r = std::move(buf_.front());
             buf_.pop();
 
-            bool cancellable = false;
-            if(auto* awt = parked_send_.next(cancellable)) [[unlikely]] {
-                awt->resume((void*)&buf_);
-            }
+            wake_parked_sender(lk_);
 
             // return an awaitable which immediately returns true
             return { result::success }; 
@@ -182,11 +179,7 @@ private:
                 self->tx.send(&(self->parent_.buf_));
                 self->success = true;
 
-                bool cancellable = false;
-                if(auto* awt = self->parent_.parked_recv_.next(cancellable)) [[unlikely]] {
-                    detail::transfer tx(detail::circular_buffer_recv<T>,&(self->parent_.buf_));
-                    awt->resume((void*)&(tx));
-                }
+                self->parent_.wake_parked_receiver(self->parent_.lk_);
 
                 return true;
             }
@@ -226,10 +219,7 @@ private:
                 tx.send(self->destination);
                 self->success = true;
 
-                bool cancellable = false;
-                if(auto* awt = self->parent_.parked_send_.next(cancellable)) [[unlikely]] {
-                    awt->resume((void*)&(self->parent_.buf_));
-                }
+                self->parent_.wake_parked_sender(self->parent_.lk_);
 
                 return true;
             }
@@ -241,21 +231,95 @@ private:
 
     template <typename U>
     inline hce::yield<result> try_send_(U&& s) {
-        std::lock_guard<LOCK> lk(lk_);
+        std::unique_lock<LOCK> lk(lk_);
 
         if(closed_flag_) [[unlikely]] { 
             return { result::closed }; 
         } else if(!buf_.full()) [[likely]] {
             buf_.push(std::forward<U>(s));
 
-            bool cancellable = false;
-            if(auto* awt = parked_recv_.next(cancellable)) [[unlikely]] {
-                awt->resume((void*)&buf_);
-            }
+            wake_parked_receiver(lk_);
 
             return { result::success }; 
         } else [[unlikely]] { 
             return { result::failure }; 
+        }
+    }
+
+    /**
+     Hand a freed buffer slot to the oldest parked sender, if any.
+     A cancellable sender is acquired outside the lock, following the same
+     rules as the unbuffered channel: if acquire() fails the sender is resumed
+     with nullptr and the next candidate is tried. The lock is held on entry
+     and on return.
+     */
+    void wake_parked_sender(LOCK& lk) {
+        bool cancellable = false;
+
+        while(auto* awt = parked_send_.next(cancellable)) {
+            if(cancellable) {
+                lk.unlock();
+
+                if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
+                    lk.lock();
+                    awt->resume(nullptr);
+                    continue;
+                }
+
+                lk.lock();
+
+                if(closed_flag_) [[unlikely]] {
+                    // closed while unlocked; close() could not see this sender
+                    awt->resume(nullptr);
+                    return;
+                } else if(buf_.full()) [[unlikely]] {
+                    // another sender used the freed slot while unlocked
+                    repark_front(parked_send_, awt);
+                    return;
+                }
+            }
+
+            awt->resume((void*)&buf_);
+            return;
+        }
+    }
+
+    /**
+     Hand a buffered value to the oldest parked receiver, if any.
+     A cancellable receiver is acquired outside the lock, following the same
+     rules as the unbuffered channel: if acquire() fails the receiver is
+     resumed with nullptr and the next candidate is tried. The lock is held on
+     entry and on return.
+     */
+    void wake_parked_receiver(LOCK& lk) {
+        bool cancellable = false;
+
+        while(auto* awt = parked_recv_.next(cancellable)) {
+            if(cancellable) {
+                lk.unlock();
+
+                if(!static_cast<typename cancellable_impl::cancellable_base*>(awt)->acquire()) {
+                    lk.lock();
+                    awt->resume(nullptr);
+                    continue;
+                }
+
+                lk.lock();
+
+                if(buf_.empty()) [[unlikely]] {
+                    // another receiver took the value while unlocked
+                    if(closed_flag_) [[unlikely]] {
+                        awt->resume(nullptr);
+                    } else {
+                        repark_front(parked_recv_, awt);
+                    }
+                    return;
+                }
+            }
+
+            detail::transfer tx(detail::circular_buffer_recv<T>, &buf_);
+            awt->resume((void*)&tx);
+            return;
         }
     }
 
@@ -368,11 +432,7 @@ private:
                 } else [[likely]] {
                     self->tx.send(&(self->parent_.buf_));
                     self->result_ = channel::result::success;
-                    bool cancellable = false;
-                    if(auto* awt = self->parent_.parked_recv_.next(cancellable)) {
-                        detail::transfer rtx(detail::circular_buffer_recv<T>, &(self->parent_.buf_));
-                        awt->resume((void*)&rtx);
-                    }
+                    self->parent_.wake_parked_receiver(self->parent_.lk_);
                     return true;
                 }
             }
@@ -417,10 +477,7 @@ private:
                     detail::transfer tx(detail::circular_buffer_recv<T>, &(self->parent_.buf_));
                     tx.send(self->destination);
                     self->result_ = channel::result::success;
-                    bool cancellable = false;
-                    if(auto* awt = self->parent_.parked_send_.next(cancellable)) {
-                        awt->resume((void*)&(self->parent_.buf_));
-                    }
+                    self->parent_.wake_parked_sender(self->parent_.lk_);
                     return true;
                 }
             }
@@ -431,6 +488,19 @@ private:
 
         buffered& parent_;
     };
+
+    /**
+     Put a cancellable awaitable, previously taken with next(), back at the
+     front of its parked queue, keeping its place in line and its token valid.
+     Used when the buffer state changed while the lock was released for
+     acquire(), so the awaitable cannot proceed yet.
+     */
+    template <typename QUEUE>
+    static void repark_front(QUEUE& q, hce::awaitable::interface* awt) {
+        auto* c = static_cast<typename cancellable_impl::cancellable_base*>(awt);
+        c->node.hook.set_parent(&c->node);
+        q.intrusive.push_front(c->node.hook);
+    }
 
     mutable LOCK lk_;
     bool closed_flag_ = false;
