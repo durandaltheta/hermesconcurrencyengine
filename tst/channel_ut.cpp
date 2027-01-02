@@ -974,7 +974,6 @@ TEST(channel, cancellable_completes_before_timeout) {
 
     {
         hce::chan<int> ch = hce::chan<int>::make(2);
-        int val = 0;
         std::thread receiver([&]{
             int v = 0;
             EXPECT_EQ(static_cast<hce::channel::result>(ch.cancellable().recv(v)), hce::channel::result::success);

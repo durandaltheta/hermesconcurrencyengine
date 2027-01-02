@@ -31,69 +31,26 @@ enum result {
     success /// channel operation success
 };
 
-
-using generation_t = std::uint64_t;
-
-/// true if a is strictly older than b
-/// works across wrap as long as no two *live* generations
-/// differ by >= 2^63 (true for any real workload)
-inline bool older(generation_t a, generation_t b) {
-    return static_cast<std::int64_t>(a - b) < 0;
-}
-
-/// node stored in the FIFO parked list 
-struct parked_node {
-    parked_node() = default;
-
-    parked_node(hce::awaitable::interface* a, generation_t g) :
-        awt(a), 
-        generation(g) 
-    { }
-
-    hce::awaitable::interface* awt = nullptr;
-    generation_t generation = 0;
-};
-
-/// node stored in the cancellable intrusive list
-struct parked_cancellable_node : parked_node {
-    template <typename... As>
-    parked_cancellable_node(As&&... as) : 
-        parked_node(std::forward<As>(as)...) 
-    { }
-
-    hce::intrusive::hook hook; 
-};
-
-/// default acquire implementation
-static bool acquire_default(void* v) { return true; }
-
 /// information for acquiring an awaitable
 struct acquire {
     /// a function called by acquire()
     typedef bool(*acquire_f)(void*);
 
+    /**
+     Must be called outside the lock. If this returns true, the resume can 
+     continue else the awaitable must be thrown out (not destroyed!) and a new 
+     one acquired.
+
+     @return true if a cancellable node was successfully acquired, else false 
+     */
+    inline bool operator()() { return f(arg); }
+
+    /// default acquire implementation
+    static bool acquire_default(void* v) { return true; }
+
     acquire_f f = &acquire_default; /// the acquire function
     void* arg = nullptr; /// the acquire function argument
 };
-namespace detail {
-
-template <typename Cancellable, typename U>
-hce::co<channel::result> timeout_send_co(
-        Cancellable& ch,
-        U value,
-        hce::chrono::duration dur,
-        acquire acq);
-
-template <typename Cancellable, typename T>
-hce::co<channel::result> timeout_recv_co(
-        Cancellable& ch,
-        T& value,
-        hce::chrono::duration dur,
-        acquire acq);
-
-} // detail
-
-
 
 /// mixin for channel awaitables that need an acquire hook
 template <typename INTERFACE>
@@ -108,17 +65,20 @@ struct acquireable : public INTERFACE {
     }
 
     /**
-     Must be called outside the lock. If this returns true, the resume can 
-     continue else the awaitable must be thrown out (not destroyed!) and a new 
-     one acquired.
-
-     @return true if a cancellable node was successfully acquired, else false 
+     @brief invoke the acquire
      */
-    bool acquire() { return acq_.f(acq_.arg); }
+    bool acquire() { return acq_(); }
 
 private:
     hce::channel::acquire acq_;
 };
+
+// token used to hold information
+struct token {
+    std::uintptr_t value = 0;
+};
+
+struct cancellable;
 
 /**
  @brief interface for coroutine-safe channel implementations
@@ -185,109 +145,53 @@ struct interface : printable {
      */
     virtual hce::yield<channel::result> try_recv(T& t) = 0;
 
-    /// interface for cancellable operations
-    struct cancellable_t {
-        cancellable_t() = default;
-        cancellable_t(const cancellable_t&) = delete;
-        cancellable_t(cancellable_t&&) = delete;
-        virtual ~cancellable_t() = default;
-        cancellable_t& operator=(const cancellable_t&) = delete;
-        cancellable_t& operator=(cancellable_t&&) = delete;
-
-        /**
-         @brief a cancellable lvalue send (internal, no timeout)
-         */
-        virtual hce::awt<channel::result> send(const T& t, const acquire& a) = 0;
-
-        hce::awt<channel::result> send(
-                const T& t, 
-                const hce::chrono::duration& timeout,
-                const acquire& a) 
-        {
-            if(timeout == hce::chrono::duration()) {
-                return send(t, a);
-            } else {
-                return hce::schedule(hce::channel::detail::timeout_send_co(*this, t, timeout, a));
-            }
-        }
-
-        hce::awt<channel::result> send(
-                const T& t, 
-                const hce::chrono::duration timeout = {}) 
-        { 
-            return send(t, timeout, acquire{}); 
-        }
-
-        /**
-         @brief a cancellable rvalue send (internal, no timeout)
-         */
-        virtual hce::awt<channel::result> send(T&& t, const acquire& a) = 0;
-
-        hce::awt<channel::result> send(
-                T&& t, 
-                const hce::chrono::duration& timeout,
-                const acquire& a) 
-        {
-            if(timeout == hce::chrono::duration()) {
-                return send(std::move(t), a);
-            } else {
-                return hce::schedule(hce::channel::detail::timeout_send_co(*this, std::move(t), timeout, a));
-            }
-        }
-
-        hce::awt<channel::result> send(
-                T&& t,
-                const hce::chrono::duration timeout = {}) 
-        { 
-            return send(std::move(t), timeout, acquire{}); 
-        }
-
-        /**
-         @brief a cancellable recv (internal, no timeout)
-         */
-        virtual hce::awt<channel::result> recv(T& t, const acquire& a) = 0;
-
-        hce::awt<channel::result> recv(
-                T& t, 
-                const hce::chrono::duration& timeout,
-                const acquire& a) 
-        {
-            if(timeout == hce::chrono::duration()) {
-                return recv(t, a);
-            } else {
-                return hce::schedule(hce::channel::detail::timeout_recv_co(*this, t, timeout, a));
-            }
-        }
-
-        hce::awt<channel::result> recv(
-                T& t,
-                const hce::chrono::duration timeout = {}) 
-        {
-            return recv(t, timeout, acquire{}); 
-        }
-
-        virtual bool cancel(hce::awt<channel::result> awt) = 0;
-
-        /// internal cancel by implementation pointer (used by timeout shims)
-        virtual bool cancel_impl(hce::awaitable::interface* impl) = 0;
-    };
-
-    virtual cancellable_t& cancellable() = 0;
+    /// return the channel's cancellable implementation
+    virtual channel::cancellable& cancellable() = 0;
 };
 
 namespace detail {
 
+using generation_t = std::uint64_t;
+
+/// true if a is strictly older than b
+/// works across wrap as long as no two *live* generations
+/// differ by >= 2^63 (true for any real workload)
+inline bool older(generation_t a, generation_t b) {
+    return static_cast<std::int64_t>(a - b) < 0;
+}
+
+/// node stored in the FIFO parked list 
+struct parked_node {
+    parked_node() = default;
+
+    parked_node(hce::awaitable::interface* a, generation_t g) :
+        awt(a), 
+        generation(g) 
+    { }
+
+    hce::awaitable::interface* awt = nullptr;
+    generation_t generation = 0;
+};
+
+/// node stored in the cancellable intrusive list
+struct parked_cancellable_node : parked_node {
+    template <typename... As>
+    parked_cancellable_node(As&&... as) : 
+        parked_node(std::forward<As>(as)...) 
+    { }
+
+    hce::intrusive::hook hook; 
+};
+
 /// co_awaits the cancellable operation then cancels the timer.
 /// The awt stays alive until `release` is resumed, so the timeout path
-/// can safely call cancel_impl on the implementation pointer.
+/// can safely call cancel on the implementation pointer.
 inline hce::co<channel::result> cancellable_operation_co(
         hce::sid sid, 
-        hce::awt<channel::result> awt,
-        hce::awt<bool> release) 
+        hce::awt<channel::result> awt) 
 {
     auto res = co_await std::move(awt);
     hce::timer::cancel(sid);
-    co_await std::move(release);
     co_return res;
 }
 
@@ -295,30 +199,20 @@ inline hce::co<channel::result> cancellable_operation_co(
 template <typename Cancellable, typename U>
 hce::co<channel::result> timeout_send_co(
         Cancellable& ch,
-        U value,
+        hce::awt<channel::result> op_awt,
+        const token& tk,
         hce::chrono::duration dur,
         acquire acq)
 {
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
-
-    auto op_awt = ch.send(std::move(value), acq);
-    auto* impl = &op_awt.implementation();
-
-    // release signal: a timer we cancel once we have finished with `impl`
-    hce::sid release_sid;
-    auto release = hce::timer::start(release_sid, hce::chrono::seconds(60));
-
-    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt), std::move(release)));
+    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
     if(co_await std::move(timeout_awt)) {
-        // timed out; impl is still alive because joiner has not yet co_awaited release
-        bool cancelled = impl && ch.cancel_impl(impl);
-        hce::timer::cancel(release_sid); // allow joiner to finish and destroy awt
+        bool cancelled = ch.cancel(tk);
         auto res = co_await std::move(joiner);
         co_return cancelled ? channel::result::failure : res;
     } else {
-        hce::timer::cancel(release_sid);
         co_return co_await std::move(joiner);
     }
 }
@@ -327,28 +221,20 @@ hce::co<channel::result> timeout_send_co(
 template <typename Cancellable, typename T>
 hce::co<channel::result> timeout_recv_co(
         Cancellable& ch,
-        T& value,
+        hce::awt<channel::result> op_awt,
+        const token& tk,
         hce::chrono::duration dur,
         acquire acq)
 {
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
-
-    auto op_awt = ch.recv(value, acq);
-    auto* impl = &op_awt.implementation();
-
-    hce::sid release_sid;
-    auto release = hce::timer::start(release_sid, hce::chrono::seconds(60));
-
-    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt), std::move(release)));
+    auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
     if(co_await std::move(timeout_awt)) {
-        bool cancelled = impl && ch.cancel_impl(impl);
-        hce::timer::cancel(release_sid);
+        bool cancelled = ch.cancel(tk);
         auto res = co_await std::move(joiner);
         co_return cancelled ? channel::result::failure : res;
     } else {
-        hce::timer::cancel(release_sid);
         co_return co_await std::move(joiner);
     }
 }
@@ -598,5 +484,117 @@ struct base_recv_interface :
 };
 
 } // detail 
+
+/// interface for cancellable operations
+struct cancellable {
+    cancellable() = default;
+    cancellable(const cancellable&) = delete;
+    cancellable(cancellable&&) = delete;
+    virtual ~cancellable() = default;
+    cancellable& operator=(const cancellable&) = delete;
+    cancellable& operator=(cancellable&&) = delete;
+
+    /**
+     @brief a cancellable lvalue send (internal, no timeout)
+     */
+    virtual hce::awt<channel::result> send(const T& t, token& tk, const acquire& a) = 0;
+
+    hce::awt<channel::result> send(
+            const T& t, 
+            token& tk,
+            const hce::chrono::duration& timeout,
+            const acquire& a) 
+    {
+        if(timeout == hce::chrono::duration()) {
+            return send(t, tk, a);
+        } else {
+            return hce::schedule(
+                hce::channel::detail::timeout_send_co(
+                    *this, 
+                    send(t, tk, a),
+                    tk, 
+                    timeout, 
+                    a));
+        }
+    }
+
+    hce::awt<channel::result> send(
+            const T& t, 
+            token& tk,
+            const hce::chrono::duration timeout = {}) 
+    { 
+        return send(t, tk, timeout, acquire{}); 
+    }
+
+    /**
+     @brief a cancellable rvalue send (internal, no timeout)
+     */
+    virtual hce::awt<channel::result> send(T&& t, token& tk, const acquire& a) = 0;
+
+    hce::awt<channel::result> send(
+            T&& t, 
+            token& tk,
+            const hce::chrono::duration& timeout,
+            const acquire& a) 
+    {
+        if(timeout == hce::chrono::duration()) {
+            return send(std::move(t), tk, a);
+        } else {
+            return hce::schedule(
+                hce::channel::detail::timeout_send_co(
+                    *this, 
+                    ch.send(std::move(t), tk, acq),
+                    tk,
+                    timeout, 
+                    a));
+        }
+    }
+
+    hce::awt<channel::result> send(
+            T&& t,
+            token& tk,
+            const hce::chrono::duration timeout = {}) 
+    { 
+        return send(std::move(t), tk, timeout, acquire{}); 
+    }
+
+    /**
+     @brief a cancellable recv (internal, no timeout)
+     */
+    virtual hce::awt<channel::result> recv(
+            T& t, 
+            token& tk, 
+            const acquire& a) = 0;
+
+    hce::awt<channel::result> recv(
+            T& t, 
+            token& tk,
+            const hce::chrono::duration& timeout,
+            const acquire& a) 
+    {
+        if(timeout == hce::chrono::duration()) {
+            return recv(t, tk, a);
+        } else {
+            return hce::schedule(
+                hce::channel::detail::timeout_recv_co(
+                    *this, 
+                    ch.recv(value, tk, acq),
+                    tk,
+                    timeout, 
+                    a));
+        }
+    }
+
+    hce::awt<channel::result> recv(
+            T& t,
+            token& tk,
+            const hce::chrono::duration timeout = {}) 
+    {
+        return recv(t, tk, timeout, acquire{}); 
+    }
+
+    virtual bool cancel(const token& tk) = 0;
+};
+
 } // channel 
 } // hce
