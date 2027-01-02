@@ -211,16 +211,23 @@ template <typename Cancellable>
 hce::co<channel::result> timeout_send_co(
         Cancellable& ch,
         hce::awt<channel::result> op_awt,
-        token tk,                          // by value so convenience overloads are safe
+        token* tk,
+        bool own_tk,
         hce::chrono::duration dur,
         acquire acq)
 {
+    struct token_guard {
+        token* p;
+        bool own;
+        ~token_guard() { if (own && p) delete p; }
+    } guard{tk, own_tk};
+
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
     auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
     if(co_await std::move(timeout_awt)) {
-        bool cancelled = ch.cancel(tk);
+        bool cancelled = tk ? ch.cancel(*tk) : false;
         auto res = co_await std::move(joiner);
         co_return cancelled ? channel::result::failure : res;
     } else {
@@ -233,16 +240,23 @@ template <typename Cancellable>
 hce::co<channel::result> timeout_recv_co(
         Cancellable& ch,
         hce::awt<channel::result> op_awt,
-        token tk,                          // by value so convenience overloads are safe
+        token* tk,
+        bool own_tk,
         hce::chrono::duration dur,
         acquire acq)
 {
+    struct token_guard {
+        token* p;
+        bool own;
+        ~token_guard() { if (own && p) delete p; }
+    } guard{tk, own_tk};
+
     hce::sid sid;
     auto timeout_awt = hce::timer::start(sid, dur);
     auto joiner = hce::schedule(cancellable_operation_co(sid, std::move(op_awt)));
 
     if(co_await std::move(timeout_awt)) {
-        bool cancelled = ch.cancel(tk);
+        bool cancelled = tk ? ch.cancel(*tk) : false;
         auto res = co_await std::move(joiner);
         co_return cancelled ? channel::result::failure : res;
     } else {
@@ -524,7 +538,8 @@ struct cancellable {
                 hce::channel::detail::timeout_send_co(
                     *this, 
                     send(t, tk, a),
-                    tk, 
+                    &tk, 
+                    false,
                     timeout, 
                     a));
         }
@@ -556,7 +571,8 @@ struct cancellable {
                 hce::channel::detail::timeout_send_co(
                     *this, 
                     send(std::move(t), tk, a),
-                    tk,
+                    &tk,
+                    false,
                     timeout, 
                     a));
         }
@@ -591,7 +607,8 @@ struct cancellable {
                 hce::channel::detail::timeout_recv_co(
                     *this, 
                     recv(t, tk, a),
-                    tk,
+                    &tk,
+                    false,
                     timeout, 
                     a));
         }
@@ -609,24 +626,45 @@ struct cancellable {
             const T& t,
             const hce::chrono::duration timeout = {}) 
     { 
-        token tk;
-        return send(t, tk, timeout, acquire{}); 
+        auto* tk = new token;
+        return hce::schedule(
+            hce::channel::detail::timeout_send_co(
+                *this,
+                send(t, *tk, acquire{}),
+                tk,
+                true,
+                timeout,
+                acquire{}));
     }
 
     hce::awt<channel::result> send(
             T&& t,
             const hce::chrono::duration timeout = {}) 
     { 
-        token tk;
-        return send(std::move(t), tk, timeout, acquire{}); 
+        auto* tk = new token;
+        return hce::schedule(
+            hce::channel::detail::timeout_send_co(
+                *this,
+                send(std::move(t), *tk, acquire{}),
+                tk,
+                true,
+                timeout,
+                acquire{}));
     }
 
     hce::awt<channel::result> recv(
             T& t,
             const hce::chrono::duration timeout = {}) 
     {
-        token tk;
-        return recv(t, tk, timeout, acquire{}); 
+        auto* tk = new token;
+        return hce::schedule(
+            hce::channel::detail::timeout_recv_co(
+                *this,
+                recv(t, *tk, acquire{}),
+                tk,
+                true,
+                timeout,
+                acquire{}));
     }
 
     virtual bool cancel(const token& tk) = 0;
