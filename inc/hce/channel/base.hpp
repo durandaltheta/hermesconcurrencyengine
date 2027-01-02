@@ -24,6 +24,9 @@
 namespace hce {
 namespace channel {
 
+/// differentiating operation generation
+using generation = std::uint64_t;
+
 /// result of a channel try operation
 enum result {
     closed = 0, /// channel is closed
@@ -75,6 +78,7 @@ private:
 
 // token used to hold information
 struct token {
+    channel::generation generation = 0;
     std::uintptr_t value = 0;
 };
 
@@ -151,12 +155,10 @@ struct interface : printable {
 
 namespace detail {
 
-using generation_t = std::uint64_t;
-
 /// true if a is strictly older than b
 /// works across wrap as long as no two *live* generations
 /// differ by >= 2^63 (true for any real workload)
-inline bool older(generation_t a, generation_t b) {
+inline bool older(generation a, generation b) {
     return static_cast<std::int64_t>(a - b) < 0;
 }
 
@@ -164,13 +166,13 @@ inline bool older(generation_t a, generation_t b) {
 struct parked_node {
     parked_node() = default;
 
-    parked_node(hce::awaitable::interface* a, generation_t g) :
+    parked_node(hce::awaitable::interface* a, channel::generation g) :
         awt(a), 
         generation(g) 
     { }
 
     hce::awaitable::interface* awt = nullptr;
-    generation_t generation = 0;
+    channel::generation generation = 0;
 };
 
 /// node stored in the cancellable intrusive list
@@ -253,7 +255,7 @@ struct dual_queue {
 
     hce::list<node, ALLOCATOR> fifo;
     hce::intrusive::list intrusive;
-    generation_t next_generation = 0;
+    channel::generation next_generation = 0;
 
     dual_queue() = default;
     explicit dual_queue(const ALLOCATOR& alloc) : fifo(alloc) {}
