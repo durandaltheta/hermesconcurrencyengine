@@ -49,8 +49,8 @@ template <typename T>
 struct chan : public channel::interface<T> {
     typedef T value_type;
 
-    using lock_f = typename channel::interface<T>::lock_f;
-    using unlock_f = typename channel::interface<T>::unlock_f;
+    using lock_f = typename channel::lock_f;
+    using unlock_f = typename channel::unlock_f;
     using cancellable_t = typename channel::interface<T>::cancellable_t;
 
     chan() = default;

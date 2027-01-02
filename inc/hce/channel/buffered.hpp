@@ -27,8 +27,8 @@ template <typename T, typename LOCK=hce::spinlock, typename ALLOCATOR=hce::pool_
 struct buffered : public interface<T> {
     typedef T value_type;
 
-    using lock_f = typename interface<T>::lock_f;
-    using unlock_f = typename interface<T>::unlock_f;
+    using lock_f = typename channel::lock_f;
+    using unlock_f = typename channel::unlock_f;
     using cancellable_t = typename interface<T>::cancellable_t;
 
     buffered(int sz) : 
@@ -259,11 +259,11 @@ private:
         }
     }
 
-    static void lock_impl(interface<T>& i) {
+    static void lock_impl(base_interface& i) {
         static_cast<buffered&>(i).lk_.lock();
     }
 
-    static void unlock_impl(interface<T>& i) {
+    static void unlock_impl(base_interface& i) {
         static_cast<buffered&>(i).lk_.unlock();
     }
 

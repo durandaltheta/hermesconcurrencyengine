@@ -82,27 +82,22 @@ struct token {
     std::uintptr_t value = 0;
 };
 
-template <typename T>
-struct cancellable;
+struct base_interface;
 
-/**
- @brief interface for coroutine-safe channel implementations
- */
-template <typename T>
-struct interface : printable {
-    virtual ~interface(){}
+/// function which locks the channel that provided the function
+typedef void(*lock_f)(base_interface&);
+
+/// function which unlocks the channel that provided the function
+typedef void(*unlock_f)(base_interface&);
+
+struct base_interface : printable {
+    virtual ~base_interface(){}
 
     /// type_info of the implementation
     virtual const std::type_info& type_info() const = 0;
 
-    /// function which locks the channel that provided the function
-    typedef void(*lock_f)(interface&);
-
     /// retrieve the lock function
     virtual lock_f get_lock_impl() = 0;
-
-    /// function which unlocks the channel that provided the function
-    typedef void(*unlock_f)(interface&);
 
     /// retrieve the unlock function
     virtual unlock_f get_unlock_impl() = 0;
@@ -125,6 +120,17 @@ struct interface : printable {
 
     /// close the implementation, causing future sends/receives to fail
     virtual void close() = 0;
+};
+
+template <typename T>
+struct cancellable;
+
+/**
+ @brief interface for coroutine-safe channel implementations
+ */
+template <typename T>
+struct interface : base_interface {
+    virtual ~interface(){}
 
     /// send a lvalue copy, awaitable returning true on success, else false
     virtual hce::awt<bool> send(const T& t) = 0;
@@ -150,8 +156,9 @@ struct interface : printable {
      */
     virtual hce::yield<channel::result> try_recv(T& t) = 0;
 
-    /// return the channel's cancellable implementation
     using cancellable_t = channel::cancellable<T>;
+
+    /// return the channel's cancellable implementation
     virtual cancellable_t& cancellable() = 0;
 };
 
