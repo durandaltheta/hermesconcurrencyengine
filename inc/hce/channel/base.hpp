@@ -146,7 +146,7 @@ struct interface : printable {
     virtual hce::yield<channel::result> try_recv(T& t) = 0;
 
     /// return the channel's cancellable implementation
-    virtual channel::cancellable& cancellable() = 0;
+    virtual channel::cancellable<T>& cancellable() = 0;
 };
 
 namespace detail {
@@ -486,6 +486,7 @@ struct base_recv_interface :
 } // detail 
 
 /// interface for cancellable operations
+template <typename T>
 struct cancellable {
     cancellable() = default;
     cancellable(const cancellable&) = delete;
